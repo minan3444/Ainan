@@ -32,6 +32,8 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None) 
         if not test:
             raise LookupError("test bulunamadı")
         test.name = case.name
+    test.screen = case.screen.strip()
+    test.tags = sorted({tag.strip() for tag in case.tags if tag.strip()})
     number = test.versions[-1].number + 1 if test.versions else 1
     test.versions.append(TestVersion(number=number, source=source, created_by=actor))
     db.flush()

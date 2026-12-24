@@ -54,6 +54,8 @@ class Test(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     name: Mapped[str] = mapped_column(String(200))
+    screen: Mapped[str] = mapped_column(String(100), default="", server_default="", index=True)
+    tags: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     versions: Mapped[list["TestVersion"]] = relationship(order_by="TestVersion.number",
                                                          back_populates="test")
 
@@ -84,6 +86,8 @@ class Run(Base):
     lease_until: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(Text)
+    batch_id: Mapped[str | None] = mapped_column(
+        ForeignKey("batches.id", name="fk_runs_batch"), index=True)
     version: Mapped[TestVersion] = relationship()
     environment: Mapped[Environment] = relationship()
     steps: Mapped[list["RunStep"]] = relationship(order_by="RunStep.number",
@@ -119,6 +123,33 @@ class LlmSettings(Base):
     model: Mapped[str] = mapped_column(String(100))
     base_url: Mapped[str] = mapped_column(String(200))
     api_key: Mapped[str | None] = mapped_column(Text)  # şifreli
+
+
+class Suite(Base):
+    __tablename__ = "suites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    screen: Mapped[str] = mapped_column(String(100), default="")
+    tag: Mapped[str] = mapped_column(String(50), default="")
+    test_ids: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Plan(Base):
+    __tablename__ = "plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
+    suite_ids: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Batch(Base):
+    """Bir set veya planın toplu koşumu."""
+    __tablename__ = "batches"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
+    requested_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(default=now, index=True)
 
 
 def connect(url: str) -> sessionmaker:

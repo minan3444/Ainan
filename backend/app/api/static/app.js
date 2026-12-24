@@ -3,6 +3,8 @@ const root = document.getElementById("app");
 const LEVELS = ["viewer", "runner", "designer", "admin"];
 const STATUS = { queued: "Sırada", running: "Koşuyor", passed: "Geçti", failed: "Kaldı", error: "Hata" };
 const TEMPLATE = `name: Yeni test
+screen: ""      # ekran / modül, ör. "Kredi Başvurusu"
+tags: []        # ör. [smoke, regresyon]
 steps:
   - action: goto
     url: "{{base_url}}"
@@ -90,14 +92,30 @@ async function testsPage() {
       location.hash = `#/runs/${run.id}`;
     } catch (error) { notice.textContent = error.message; }
   };
+  const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, ekran veya etiket" });
+  const screen = h("select", { "aria-label": "Ekran" }, options(unique(tests.map((t) => t.screen)).map((s) => [s, s]), "Tüm ekranlar"));
+  const count = h("span", { class: "muted" });
+  const list = h("div");
+  const filter = () => {
+    const words = search.value.toLocaleLowerCase("tr");
+    const shown = tests.filter((t) => (!screen.value || t.screen === screen.value)
+      && [t.name, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
+    count.textContent = `${shown.length} / ${tests.length} test`;
+    list.replaceChildren(table(["Test", "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
+      shown.map((t) => [h("a", { href: `#/tests/${t.id}` }, t.name), t.screen, t.tags.join(", "),
+        `v${t.version}`, t.updated_by, when(t.updated_at),
+        can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
+      "Test bulunamadı."));
+  };
+  search.addEventListener("input", filter);
+  screen.addEventListener("change", filter);
+  filter();
   return [
     head("Testler", h("span", { class: "muted" }, "Ortam"), select,
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
-    panel(null, table(["Test", "Sürüm", "Son değiştiren", "Tarih", ""],
-      tests.map((t) => [h("a", { href: `#/tests/${t.id}` }, t.name), `v${t.version}`, t.updated_by, when(t.updated_at),
-        can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
-      "Henüz test yok.")),
+    h("div", { class: "actions" }, search, screen, count),
+    panel(null, list),
   ];
 }
 
@@ -145,7 +163,6 @@ async function draftPanel(source, notice) {
 
 async function settingsPage() {
   const { current, allowed_urls: urls } = await api("/settings/ai");
-  const field = (label, control) => h("label", { class: "field" }, h("span", {}, label), control);
   const provider = h("select", {}, Object.entries(PROVIDERS).map(([id, p]) => h("option", { value: id }, p.label)));
   const model = h("input", { autocomplete: "off" });
   const url = h("select", {}, urls.map((u) => h("option", { value: u }, u)));
@@ -218,7 +235,7 @@ function shell(page, content) {
   return h("div", { class: "shell" },
     h("nav", { class: "side" },
       h("div", { class: "brand" }, "tap"),
-      link("#/", "Genel bakış"), link("#/tests", "Testler"), can("admin") && link("#/audit", "Denetim kaydı"),
+      link("#/", "Genel bakış"), link("#/tests", "Testler"), link("#/suites", "Setler"), link("#/plans", "Planlar"), can("admin") && link("#/audit", "Denetim kaydı"),
       can("admin") && link("#/settings", "Ayarlar"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, content));
@@ -251,6 +268,9 @@ async function render() {
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
+    else if (page === "suites") content = await suitesPage(id);
+    else if (page === "plans") content = await plansPage(id);
+    else if (page === "batches") content = await batchPage(id);
     else if (page === "audit") content = await auditPage();
     else if (page === "settings") content = await settingsPage();
     else content = await dashboardPage();

@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import yaml
 from playwright.sync_api import Error as BrowserError
@@ -23,6 +23,7 @@ from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
+from app.api import planning
 from app.application.generate import draft_test
 
 STATIC = Path(__file__).parent / "static"
@@ -158,10 +159,12 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": t.id, "name": t.name, "version": t.versions[-1].number,
+            return [{"id": t.id, "name": t.name, "screen": t.screen, "tags": t.tags,
+                     "version": t.versions[-1].number,
                      "updated_by": t.versions[-1].created_by,
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}
-                    for t in session.scalars(select(Test).order_by(Test.name))]
+                    for t in session.scalars(select(Test).options(selectinload(Test.versions))
+                                             .order_by(Test.screen, Test.name))]
 
     @app.get("/api/tests/{test_id}")
     def test_detail(test_id: int, user: User = require("viewer")):
@@ -288,5 +291,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         return {"source": yaml.safe_dump(case.model_dump(exclude_none=True, exclude_defaults=True),
                                          allow_unicode=True, sort_keys=False)}
 
+    app.include_router(planning.router(db, require, run_summary))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

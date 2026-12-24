@@ -1,0 +1,109 @@
+// Set, plan ve toplu koşum sayfaları. Ortak yardımcılar app.js içindedir.
+const field = (label, control) => h("label", { class: "field" }, h("span", {}, label), control);
+const unique = (values) => [...new Set(values)].filter(Boolean).sort((a, b) => a.localeCompare(b, "tr"));
+const options = (items, empty) => [empty != null && h("option", { value: "" }, empty),
+  ...items.map(([value, label]) => h("option", { value }, label))];
+
+function checklist(items, selected) {
+  const boxes = items.map(([id, label]) => {
+    const box = h("input", { type: "checkbox", value: id });
+    box.checked = selected.includes(id);
+    return { box, row: h("label", { class: "check" }, box, label) };
+  });
+  return {
+    node: h("div", { class: "checklist" }, boxes.map((b) => b.row)),
+    values: () => boxes.filter((b) => b.box.checked).map((b) => Number(b.box.value)),
+  };
+}
+
+// Kaydet / çalıştır düğmelerinin ortak hata gösterimi
+function action(notice, task) {
+  return async () => {
+    notice.textContent = "";
+    try { await task(); } catch (error) { notice.textContent = error.message; }
+  };
+}
+
+const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
+
+async function suitesPage(id) {
+  const [suites, tests, environments] = await Promise.all([api("/suites"), api("/tests"), api("/environments")]);
+  const current = suites.find((s) => String(s.id) === id);
+  const notice = h("p", { class: "notice", role: "alert" });
+  const environment = h("select", { "aria-label": "Ortam" }, options(environments.map((e) => [e.id, e.name])));
+  const name = h("input", { value: current?.name });
+  const screen = h("select", {}, options(unique(tests.map((t) => t.screen)).map((s) => [s, s]), "—"));
+  const tag = h("select", {}, options(unique(tests.flatMap((t) => t.tags)).map((t) => [t, t]), "—"));
+  screen.value = current?.screen || "";
+  tag.value = current?.tag || "";
+  const picks = checklist(tests.map((t) => [t.id, `${t.screen ? t.screen + " / " : ""}${t.name}`]), current?.test_ids || []);
+  const save = action(notice, async () => {
+    await api(current ? `/suites/${current.id}` : "/suites", current ? "PUT" : "POST",
+      { name: name.value, screen: screen.value, tag: tag.value, test_ids: picks.values() });
+    if (location.hash === "#/suites") render(); else location.hash = "#/suites";
+  });
+  const run = (suite) => action(notice, async () => {
+    const batch = await api(`/suites/${suite.id}/runs`, "POST", { environment_id: Number(environment.value) });
+    location.hash = `#/batches/${batch.id}`;
+  });
+  return [
+    head("Setler", h("span", { class: "muted" }, "Ortam"), environment),
+    notice,
+    panel(null, table(["Set", "Kural", "Test", ""],
+      suites.map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name),
+        [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim",
+        s.count, can("runner") && h("button", { onclick: run(s) }, "Çalıştır")]),
+      "Henüz set yok.")),
+    can("designer") && panel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
+      h("div", { class: "form" }, field("Set adı", name),
+        field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
+        h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node,
+        h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Seti kaydet")))),
+  ];
+}
+
+async function plansPage(id) {
+  const [plans, suites, environments, batches] = await Promise.all(
+    [api("/plans"), api("/suites"), api("/environments"), api("/batches")]);
+  const current = plans.find((p) => String(p.id) === id);
+  const notice = h("p", { class: "notice", role: "alert" });
+  const name = h("input", { value: current?.name });
+  const environment = h("select", {}, options(environments.map((e) => [e.id, e.name])));
+  if (current) environment.value = current.environment_id;
+  const picks = checklist(suites.map((s) => [s.id, `${s.name} (${s.count} test)`]), current?.suite_ids || []);
+  const save = action(notice, async () => {
+    await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST",
+      { name: name.value, environment_id: Number(environment.value), suite_ids: picks.values() });
+    if (location.hash === "#/plans") render(); else location.hash = "#/plans";
+  });
+  const run = (plan) => action(notice, async () => {
+    const batch = await api(`/plans/${plan.id}/runs`, "POST");
+    location.hash = `#/batches/${batch.id}`;
+  });
+  const names = (ids) => suites.filter((s) => ids.includes(s.id)).map((s) => s.name).join(", ");
+  return [
+    head("Planlar"),
+    notice,
+    panel(null, table(["Plan", "Setler", "Ortam", ""],
+      plans.map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), names(p.suite_ids),
+        environments.find((e) => e.id === p.environment_id)?.name,
+        can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır")]),
+      "Henüz plan yok.")),
+    panel("Son toplu koşumlar", table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
+      batches.map((b) => [h("a", { href: `#/batches/${b.id}` }, b.title), batchLine(b), b.requested_by, when(b.created_at)]),
+      "Henüz toplu koşum yok.")),
+    can("designer") && panel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
+      h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
+        h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Planı kaydet")))),
+  ];
+}
+
+async function batchPage(id) {
+  const batch = await api(`/batches/${id}`);
+  if (batch.queued + batch.running) timer = setTimeout(render, 2000);
+  return [
+    head(batch.title),
+    h("p", { class: "muted" }, `${batch.total} test · ${batchLine(batch)}`),
+    panel("Koşumlar", runTable(batch.runs)),
+  ];
+}

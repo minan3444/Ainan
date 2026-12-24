@@ -61,6 +61,8 @@ textarea { width: 100%; min-height: 380px; font-family: Consolas, monospace; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field span { color: var(--muted); }
 .grow { flex: 1; min-width: 240px; }
+.checklist { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.check { display: flex; gap: 8px; align-items: center; }
 .actions { flex-wrap: wrap; }
 .login { max-width: 320px; margin: 14vh auto; display: flex; flex-direction: column; gap: 10px; }
 

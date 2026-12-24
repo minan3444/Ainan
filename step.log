@@ -8,3 +8,4 @@
 [24.12] 05 Dashboard (liste, editör, koşum ekranı, denetim), uçtan uca test | 40 test | fbfa0da
 [24.12] 06 AI: Claude / Gemini / OpenAI uyumlu, Ayarlar ekranı, şifreli anahtar, cümleden taslak (migration 0002) | 52 test | a0896bf
 [24.12] 07 Banka bağlantısı (Claude ağ geçidi / Qwen): Windows sertifika deposu + llm_ca_file, uzak adreste https zorunlu, yönlendirme izlenmez, resmi olmayan Claude adresine beta alanı gönderilmez, Qwen <think> metni ayrılır | 58 test (yerel HTTPS sunucusuyla) ; gerçek anahtar/model ile DENENMEDİ | bu commit
+[24.12] 08 Ekran + etiket, test arama/filtre, set (kural veya elle), plan, toplu koşum ekranı (migration 0003); açılır listelerdeki boş görünme hatası testte yakalanıp düzeltildi | 60 test | bu commit

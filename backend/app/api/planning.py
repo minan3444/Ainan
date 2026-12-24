@@ -1,0 +1,102 @@
+"""Set, plan ve toplu koşum uç noktaları."""
+from collections import Counter
+from collections.abc import Callable
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
+
+from app.adapters import planning
+from app.adapters.db import Batch, Plan, Run, Suite, User
+
+
+class SuiteBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    screen: str = Field(default="", max_length=100)
+    tag: str = Field(default="", max_length=50)
+    test_ids: list[int] = Field(default=[], max_length=2000)
+
+
+class PlanBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    environment_id: int
+    suite_ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class SuiteRun(BaseModel):
+    environment_id: int
+
+
+def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRouter:
+    routes = APIRouter(prefix="/api")
+
+    def write(action, *args):
+        try:
+            with db.begin() as session:
+                return {"id": action(session, *args).id}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    def batch_summary(session, batch: Batch) -> dict:
+        statuses = Counter(session.scalars(select(Run.status).where(Run.batch_id == batch.id)))
+        return {"id": batch.id, "title": batch.title, "requested_by": batch.requested_by,
+                "created_at": batch.created_at.isoformat() + "Z", "total": sum(statuses.values()),
+                **{status: statuses[status] for status in
+                   ("queued", "running", "passed", "failed", "error")}}
+
+    @routes.get("/suites")
+    def suites(user: User = require("viewer")):
+        with db.begin() as session:
+            return [{"id": s.id, "name": s.name, "screen": s.screen, "tag": s.tag,
+                     "test_ids": s.test_ids, "count": len(planning.suite_tests(session, s))}
+                    for s in session.scalars(select(Suite).order_by(Suite.name))]
+
+    @routes.post("/suites", status_code=201)
+    def create_suite(body: SuiteBody, user: User = require("designer")):
+        return write(planning.save_suite, user.username, None, *body.model_dump().values())
+
+    @routes.put("/suites/{suite_id}")
+    def update_suite(suite_id: int, body: SuiteBody, user: User = require("designer")):
+        return write(planning.save_suite, user.username, suite_id, *body.model_dump().values())
+
+    @routes.post("/suites/{suite_id}/runs", status_code=202)
+    def run_suite(suite_id: int, body: SuiteRun, user: User = require("runner")):
+        return write(planning.run_suite, user.username, suite_id, body.environment_id)
+
+    @routes.get("/plans")
+    def plans(user: User = require("viewer")):
+        with db.begin() as session:
+            return [{"id": p.id, "name": p.name, "environment_id": p.environment_id,
+                     "suite_ids": p.suite_ids}
+                    for p in session.scalars(select(Plan).order_by(Plan.name))]
+
+    @routes.post("/plans", status_code=201)
+    def create_plan(body: PlanBody, user: User = require("designer")):
+        return write(planning.save_plan, user.username, None, *body.model_dump().values())
+
+    @routes.put("/plans/{plan_id}")
+    def update_plan(plan_id: int, body: PlanBody, user: User = require("designer")):
+        return write(planning.save_plan, user.username, plan_id, *body.model_dump().values())
+
+    @routes.post("/plans/{plan_id}/runs", status_code=202)
+    def run_plan(plan_id: int, user: User = require("runner")):
+        return write(planning.run_plan, user.username, plan_id)
+
+    @routes.get("/batches")
+    def batches(user: User = require("viewer")):
+        with db.begin() as session:
+            query = select(Batch).order_by(Batch.created_at.desc()).limit(20)
+            return [batch_summary(session, b) for b in session.scalars(query)]
+
+    @routes.get("/batches/{batch_id}")
+    def batch_detail(batch_id: str, user: User = require("viewer")):
+        with db.begin() as session:
+            batch = session.get(Batch, batch_id)
+            if not batch:
+                raise LookupError("koşum grubu bulunamadı")
+            runs = session.scalars(select(Run).where(Run.batch_id == batch_id)
+                                   .order_by(Run.created_at)).all()
+            return {**batch_summary(session, batch), "runs": [run_summary(r) for r in runs]}
+
+    return routes
