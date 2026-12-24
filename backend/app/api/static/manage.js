@@ -1,6 +1,48 @@
 // Ortam ve kullanıcı yönetimi, parola değiştirme.
 const ROLE_NAMES = { viewer: "İzleyici", runner: "Koşucu", designer: "Tasarımcı", admin: "Yönetici" };
 
+const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
+
+// Anahtar yalnız oluşturulduğu anda gösterilir.
+async function machinesPanel(teams, notice) {
+  const machines = await api("/agents");
+  const kind = h("select", { "aria-label": "Tür" }, Object.entries(KINDS).map(([v, t]) => h("option", { value: v }, t)));
+  const name = h("input", { "aria-label": "Makine adı", placeholder: "Ad (ör. vm01)" });
+  const group = h("input", { "aria-label": "Grup", placeholder: "Grup (isteğe bağlı)" });
+  const team = h("select", { "aria-label": "Anahtar ekibi" }, teams.map((t) => h("option", { value: t.id }, t.name)));
+  team.hidden = true;
+  kind.addEventListener("change", () => {
+    team.hidden = kind.value !== "pipeline";
+    group.hidden = kind.value === "pipeline";
+  });
+  const created = h("div", { role: "status" });
+  const add = action(notice, async () => {
+    const agent = kind.value === "agent";
+    const reply = await api("/agents", "POST", { name: name.value, kind: kind.value,
+      group: agent ? group.value : "", team_id: agent ? null : Number(team.value) });
+    const variable = agent ? "TAP_AGENT_TOKEN" : "TAP_PIPELINE_TOKEN";
+    const command = agent ? `tap agent --server ${location.origin}` : `tap plan "<plan adı>" --server ${location.origin} --junit sonuc.xml`;
+    created.replaceChildren(
+      h("p", {}, "Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez."),
+      h("pre", {}, `${variable}=${reply.token}\n${command}`));
+  });
+  const row = (m) => {
+    const active = h("input", { type: "checkbox", "aria-label": `${m.name} etkin` });
+    active.checked = m.active;
+    const groupName = h("input", { "aria-label": `${m.name} grubu`, value: m.group || "" });
+    groupName.hidden = m.kind === "pipeline";
+    return [m.name, KINDS[m.kind], groupName, m.last_seen ? when(m.last_seen) : "hiç", active,
+      h("button", { onclick: action(notice, async () => {
+        await api(`/agents/${m.id}`, "PUT", { group: groupName.value, active: active.checked });
+        notice.textContent = "Makine güncellendi";
+      }) }, "Kaydet")];
+  };
+  return panel("Koşum makineleri ve pipeline anahtarları",
+    table(["Ad", "Tür", "Grup", "Son görülme", "Etkin", ""], machines.map(row), "Henüz uzak makine yok; testler sunucuda koşar."),
+    h("div", { class: "actions" }, kind, name, group, team, h("button", { onclick: add }, "Anahtar oluştur")),
+    created);
+}
+
 async function managePage() {
   const admin = can("admin");
   const notice = h("p", { class: "notice", role: "status" });
@@ -71,6 +113,7 @@ async function managePage() {
         h("p", { class: "muted" }, "Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür."),
         h("p", {}, teams.map((t) => t.name).join(", ")),
         h("div", { class: "actions" }, teamName, h("button", { onclick: addTeam }, "Ekip ekle"))),
+      await machinesPanel(teams, notice),
       panel("Kullanıcılar",
         table(["Kullanıcı", "Rol", "Ekipler", "Etkin", "Parola sıfırla", ""], users.map(userRow), ""),
         h("div", { class: "actions" }, username, userPassword, role, newTeams.node, h("button", { onclick: addUser }, "Kullanıcı ekle"))));

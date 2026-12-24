@@ -24,6 +24,14 @@ function action(notice, task) {
   };
 }
 
+// Koşumun yapılacağı makine veya grup; boş = sunucu ya da boştaki herhangi bir makine
+async function targetSelect(current) {
+  const targets = await api("/targets");
+  const node = h("select", { "aria-label": "Makine" }, options(targets.map((t) => [t, t]), "Herhangi biri"));
+  node.value = current || "";
+  return node;
+}
+
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", ")} ${p.run_time}` : "elle");
 const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
@@ -31,6 +39,7 @@ const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error}
 async function suitesPage(id) {
   const [suites, tests, environments] = await Promise.all([api("/suites"), api("/tests"), api("/environments")]);
   const current = suites.find((s) => String(s.id) === id);
+  const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
   const environment = h("select", { "aria-label": "Ortam" }, options(environments.map((e) => [e.id, e.name])));
   const name = h("input", { value: current?.name });
@@ -45,11 +54,11 @@ async function suitesPage(id) {
     if (location.hash === "#/suites") render(); else location.hash = "#/suites";
   });
   const run = (suite) => action(notice, async () => {
-    const batch = await api(`/suites/${suite.id}/runs`, "POST", { environment_id: Number(environment.value) });
+    const batch = await api(`/suites/${suite.id}/runs`, "POST", { environment_id: Number(environment.value), target: target.value });
     location.hash = `#/batches/${batch.id}`;
   });
   return [
-    head("Setler", h("span", { class: "muted" }, "Ortam"), environment),
+    head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target),
     notice,
     panel(null, table(["Set", "Kural", "Test", ""],
       suites.map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name),
@@ -68,6 +77,7 @@ async function plansPage(id) {
   const [plans, suites, environments, batches] = await Promise.all(
     [api("/plans"), api("/suites"), api("/environments"), api("/batches")]);
   const current = plans.find((p) => String(p.id) === id);
+  const target = await targetSelect(current?.target);
   const notice = h("p", { class: "notice", role: "alert" });
   const name = h("input", { value: current?.name });
   const environment = h("select", {}, options(environments.map((e) => [e.id, e.name])));
@@ -78,7 +88,7 @@ async function plansPage(id) {
   const save = action(notice, async () => {
     await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST",
       { name: name.value, environment_id: Number(environment.value), suite_ids: picks.values(),
-        run_time: runTime.value, run_days: runDays.values() });
+        run_time: runTime.value, run_days: runDays.values(), target: target.value });
     if (location.hash === "#/plans") render(); else location.hash = "#/plans";
   });
   const run = (plan) => action(notice, async () => {
@@ -99,7 +109,7 @@ async function plansPage(id) {
       "Henüz toplu koşum yok.")),
     can("designer") && panel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
       h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
-        field("Otomatik koşum saati (boş: yalnız elle)", runTime),
+        field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
         h("div", { class: "days" }, runDays.node),
         h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Planı kaydet")))),
   ];

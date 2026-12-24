@@ -171,3 +171,25 @@ def test_team_picker_filters_in_browser(server, db):  # noqa: F811
         expect(page.get_by_text("1 / 1 test")).to_be_visible()
         assert not errors
         browser.close()
+
+
+def test_add_machine_and_pick_it_in_browser(server):  # noqa: F811
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Yönetim").click()
+        page.get_by_label("Makine adı").fill("vm01")
+        page.get_by_role("button", name="Anahtar oluştur").click()
+        expect(page.locator("pre")).to_contain_text("TAP_AGENT_TOKEN=")
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_label("Makine", exact=True).select_option("vm01")
+        page.get_by_role("link", name="Planlar").click()
+        expect(page.get_by_label("Makine", exact=True)).to_be_visible()
+        assert not errors
+        browser.close()

@@ -118,10 +118,11 @@ async function dashboardPage() {
 async function testsPage() {
   const [tests, environments] = await Promise.all([api("/tests"), api("/environments")]);
   const select = h("select", { "aria-label": "Ortam" }, environments.map((e) => h("option", { value: e.id }, e.name)));
+  const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
   const start = (test) => async () => {
     try {
-      const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value) });
+      const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value), target: target.value });
       location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
     } catch (error) { notice.textContent = error.message; }
   };
@@ -145,7 +146,7 @@ async function testsPage() {
   screen.addEventListener("change", filter);
   filter();
   return [
-    head("Testler", h("span", { class: "muted" }, "Ortam"), select,
+    head("Testler", h("span", { class: "muted" }, "Ortam"), select, h("span", { class: "muted" }, "Makine"), target,
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
     h("div", { class: "actions" }, search, screen, count),
