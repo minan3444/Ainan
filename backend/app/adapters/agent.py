@@ -89,8 +89,9 @@ def work(server: str, token: str, config: Config, stop: threading.Event,
         for thread in threads:
             thread.start()
         try:
-            while any(thread.is_alive() for thread in threads):
-                stop.wait(1) if not stop.is_set() else threads[0].join(1)
+            for thread in threads:
+                while thread.is_alive():
+                    thread.join(1)  # aralıklı bekleme: Ctrl+C yakalanabilsin
         finally:
             stop.set()
             for thread in threads:

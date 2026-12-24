@@ -14,7 +14,7 @@ Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.
 5. Her özellik testle gelir; testler yeşil olmadan commit yok. Testi gevşeterek "düzeltme" yok.
 6. Onaysız yeni bağımlılık, indirme veya mimari değişiklik yok.
 7. Gereksiz dosya ve boş klasör açma; klasör ihtiyaç olunca oluşur.
-8. Kapsam dışı (MVP): Oracle Forms, mobil, cihaz çiftliği, görsel test, agentic.
+8. Kapsam dışı (MVP): mobil, cihaz çiftliği, görsel test, agentic. Oracle Forms sonraki iş (docs/progress.md).
 
 ## Kullanıcı
 Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılacağını söyle. Commit için onay iste.
@@ -28,6 +28,11 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
     .\tap db                        # veritabanı bağlantısını dene (.env; örnek .env.example)
     .\tap plan "gece" --junit r.xml # planı koş (CI); çıkış 0 = hepsi geçti
     .\tap cleanup                   # eski ekran görüntülerini sil (retention_days)
+    .\tap ldap [kullanıcı]          # LDAP ayarını dene
+    .\tap plugins                   # eklenti özetleri (config/tap.yaml plugins)
+    .\tap serve --host 0.0.0.0 --cert c.pem --key k.pem   # ağa açma (HTTPS zorunlu)
+    .\tap agent --server https://sunucu:8443              # uzak koşum makinesi (TAP_AGENT_TOKEN)
+Kurulum ve yedekleme: docs/KURULUM.md
 
 Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_database.py her veritabanı için betik üretir.
 

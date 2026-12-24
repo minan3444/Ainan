@@ -25,3 +25,4 @@
 [24.12] 22 Makine ekranı ve test/set/plan için makine seçimi | 4 tarayıcı testi | bu commit
 [24.12] 23 Uzay teması (giriş sayfası ve arayüz; kütüphane yok, kendi stars.svg) | 122 test + ekran görüntüsü | bu commit
 [24.12] 24 Eklenti yükleyici, 40 kullanıcı eşzamanlılık testi, kurulum dosyaları (Windows/Linux, Docker, Azure, KURULUM.md, sürüm listesi) | 126 test; Docker/Linux/CI dosyaları denenmedi | bu commit
+[24.12] 25 Ajan ve pipeline gerçek HTTPS üzerinden uçtan uca denendi; durum belgeleri güncellendi. Onaylanan sıra (ekip, LDAP, ajan, H) tamam; Faz 8 açık | 127 test | bu commit
