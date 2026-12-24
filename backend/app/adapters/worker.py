@@ -1,0 +1,56 @@
+"""Kuyruktaki koşumları sırayla çalıştırır."""
+import dataclasses
+import threading
+
+from sqlalchemy.orm import sessionmaker
+
+from app.adapters import repository
+from app.adapters.db import Run, RunStep, now
+from app.adapters.files import Config, parse_test
+from app.adapters.logs import log, redact, run_id
+from app.adapters.runners.web import WebRunner
+from app.application.run_test import run_test
+
+
+def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
+    """Bir iş çalıştırır. Kuyruk boşsa False döner."""
+    with db.begin() as session:
+        run = repository.claim_next(session)
+        if not run:
+            return False
+        job, source = run.id, run.version.source
+        variables = {**config.variables, **run.environment.variables}
+    run_id.set(job)
+    log.info("run_started")
+
+    def save_step(result):
+        with db.begin() as session:
+            session.merge(RunStep(run_id=job, **result.model_dump()))
+            session.get(Run, job).lease_until = now() + repository.LEASE
+
+    error = None
+    try:
+        test = parse_test(source, variables)
+        with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job) as runner:
+            status = "passed" if run_test(test, runner, save_step) else "failed"
+    except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
+        log.exception("run_error")
+        status, error = "error", redact(str(exc).splitlines()[0] if str(exc) else type(exc).__name__)
+    with db.begin() as session:
+        run = session.get(Run, job)
+        run.status, run.error, run.finished_at = status, error, now()
+    log.info("run_finished", extra={"data": {"status": status}})
+    run_id.set(None)
+    return True
+
+
+def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> None:
+    log.info("worker_started")
+    while not stop.is_set():
+        try:
+            busy = run_one(db, config, artifacts)
+        except Exception:
+            log.exception("worker_error")
+            busy = False
+        if not busy:
+            stop.wait(1)

@@ -2,10 +2,13 @@
 name = "tap"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["playwright", "pydantic>=2", "pyyaml"]
+dependencies = [
+    "alembic", "argon2-cffi", "fastapi", "playwright", "pydantic>=2", "pyyaml",
+    "sqlalchemy>=2", "uvicorn",
+]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["httpx", "pytest"]
 
 [tool.pytest.ini_options]
 pythonpath = ["backend"]

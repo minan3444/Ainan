@@ -1,15 +1,28 @@
-"""Kullanım: tap run tests/login.yaml   (çıkış kodu: 0 geçti, 1 kaldı, 2 hata)"""
+"""Komutlar (çıkış kodu: 0 başarılı, 1 test kaldı, 2 hata)
+  tap run tests/login.yaml             dosyadan tek test koş
+  tap init                             veritabanını kur / güncelle
+  tap user <ad> --role admin           kullanıcı ekle (parola sorulur)
+  tap serve                            dashboard + worker (http://127.0.0.1:8000)
+"""
 import argparse
+import getpass
+import os
 import sys
+import threading
 import uuid
 from pathlib import Path
 
+import uvicorn
 import yaml
 from playwright.sync_api import Error
 
+from app.adapters import audit, repository, security
+from app.adapters.db import connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, run_id, setup_logging
 from app.adapters.runners.web import WebRunner
+from app.adapters.worker import work
+from app.api.main import create_app
 from app.application.run_test import run_test
 
 
@@ -21,13 +34,70 @@ def _show(r):
         print(f"        ekran görüntüsü: {r.screenshot}")
 
 
+def database_url() -> str:
+    (ROOT / "data").mkdir(exist_ok=True)
+    return os.environ.get("DATABASE_URL") or f"sqlite:///{(ROOT / 'data' / 'tap.db').as_posix()}"
+
+
+def init() -> int:
+    url = database_url()
+    migrate(url)
+    with connect(url).begin() as db:
+        repository.seed(db, (ROOT / "backend/tests/fixtures/demo_login.html").as_uri())
+    print("Veritabanı hazır.")
+    return 0
+
+
+def add_user(username: str, role: str) -> int:
+    password = getpass.getpass("Parola: ")
+    if password != getpass.getpass("Parola (tekrar): "):
+        print("HATA: parolalar aynı değil", file=sys.stderr)
+        return 2
+    try:
+        with connect(database_url()).begin() as db:
+            security.create_user(db, username, password, role)
+            audit.record(db, f"cli:{getpass.getuser()}", "user.created", username=username, role=role)
+    except ValueError as exc:
+        print(f"HATA: {exc}", file=sys.stderr)
+        return 2
+    print(f"Kullanıcı eklendi: {username} ({role})")
+    return 0
+
+
+def serve(port: int) -> int:
+    init()
+    db, config, artifacts = connect(database_url()), load_config(), ROOT / "artifacts"
+    stop = threading.Event()
+    worker = threading.Thread(target=work, args=(db, config, artifacts, stop))
+    worker.start()
+    print(f"Dashboard: http://127.0.0.1:{port}   (durdurmak için Ctrl+C)")
+    try:
+        uvicorn.run(create_app(db, artifacts, ["127.0.0.1", "localhost"]), host="127.0.0.1",
+                    port=port, log_level="warning")
+    finally:
+        stop.set()
+        worker.join()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tap")
-    run = parser.add_subparsers(dest="command", required=True).add_parser("run")
-    run.add_argument("test", type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("run").add_argument("test", type=Path)
+    commands.add_parser("init")
+    user = commands.add_parser("user")
+    user.add_argument("username")
+    user.add_argument("--role", choices=security.ROLES, default="viewer")
+    commands.add_parser("serve").add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
+    if args.command == "init":
+        return init()
+    if args.command == "user":
+        return add_user(args.username, args.role)
+    setup_logging(ROOT / "logs")
+    if args.command == "serve":
+        return serve(args.port)
     try:
-        setup_logging(ROOT / "logs")
         run_id.set(uuid.uuid4().hex)
         config = load_config()
         test = load_test(args.test, config.variables)

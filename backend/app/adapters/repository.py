@@ -1,0 +1,68 @@
+"""Test kaydetme ve koşum kuyruğu."""
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.adapters import audit
+from app.adapters.db import Environment, Project, Run, Test, TestVersion, now
+from app.adapters.files import load_yaml, parse_test
+from app.domain.values import VARIABLE
+
+LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
+
+
+def seed(db: Session, demo_url: str) -> None:
+    if not db.scalar(select(Project).limit(1)):
+        db.add(Project(name="Varsayılan"))
+    if not db.scalar(select(Environment).limit(1)):
+        db.add(Environment(name="demo", variables={"base_url": demo_url}))
+
+
+def save_test(db: Session, source: str, actor: str, test_id: int | None = None) -> Test:
+    """Yapıyı doğrular ve yeni sürüm ekler. Değişkenler koşum anında çözülür."""
+    placeholders = {name: "x" for name in VARIABLE.findall(str(load_yaml(source)))}
+    case = parse_test(source, placeholders)
+    if test_id is None:
+        test = Test(project_id=db.scalar(select(Project.id).limit(1)), name=case.name)
+        db.add(test)
+    else:
+        test = db.get(Test, test_id)
+        if not test:
+            raise LookupError("test bulunamadı")
+        test.name = case.name
+    number = test.versions[-1].number + 1 if test.versions else 1
+    test.versions.append(TestVersion(number=number, source=source, created_by=actor))
+    db.flush()
+    audit.record(db, actor, "test.saved", test_id=test.id, version=number)
+    return test
+
+
+def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> Run:
+    test = db.get(Test, test_id)
+    if not test or not db.get(Environment, environment_id):
+        raise LookupError("test veya ortam bulunamadı")
+    run = Run(id=uuid.uuid4().hex, version_id=test.versions[-1].id,
+              environment_id=environment_id, requested_by=actor)
+    db.add(run)
+    audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
+    return run
+
+
+def claim_next(db: Session) -> Run | None:
+    """Yarım kalan işleri geri alır, sıradakini işaretler."""
+    stale = select(Run).where(Run.status == "running", Run.lease_until < now())
+    for run in db.scalars(stale):
+        if run.attempts < MAX_ATTEMPTS:
+            run.status = "queued"
+            run.steps.clear()
+        else:
+            run.status, run.finished_at = "error", now()
+            run.error = "koşum iki kez yarım kaldı"
+    db.flush()
+    run = db.scalar(select(Run).where(Run.status == "queued")
+                    .order_by(Run.created_at).limit(1).with_for_update(skip_locked=True))
+    if run:
+        run.status, run.attempts, run.lease_until = "running", run.attempts + 1, now() + LEASE
+    return run

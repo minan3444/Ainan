@@ -21,8 +21,17 @@ class Config:
     browser_channel: str | None = None
 
 
+class _NoAliasLoader(yaml.SafeLoader):
+    """Takma adlar (&a / *a) küçük bir dosyayı belleği dolduracak kadar büyütebilir."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise ValueError("YAML takma adı (*) kullanılamaz")
+        return super().compose_node(parent, index)
+
+
 def load_yaml(text: str) -> dict:
-    data = yaml.safe_load(text)
+    data = yaml.load(text, Loader=_NoAliasLoader)
     if not isinstance(data, dict):
         raise ValueError("anahtar/değer yapısı bekleniyor")
     return data
