@@ -3,7 +3,7 @@ Hedef: on-prem / kapalı ağda, banka dahil kurumsal kullanım.
 Plan: docs/blueprint.md · Durum: docs/progress.md · Kararlar ve tehdit modeli: docs/adr.md
 
 ## Mimari
-Modüler monolit + Clean Architecture: backend/app/{domain, application, adapters}; api Faz 3'te.
+Modüler monolit + Clean Architecture: backend/app/{domain, application, adapters}; api (REST + dashboard, api/static: bağımlılıksız HTML/CSS/JS).
 Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.
 
 ## Kurallar
@@ -22,3 +22,10 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
 ## Komutlar (PowerShell)
     python -m pytest -q
     .\tap run tests\login.yaml      # çıkış: 0 geçti, 1 kaldı, 2 hata
+    .\tap init                      # veritabanı kur / güncelle
+    .\tap user AD --role admin      # parola sorulur (en az 12 karakter)
+    .\tap serve                     # http://127.0.0.1:8000
+
+## Loglama
+stdlib `logging`, "tap" logger; mesaj sabit olay adı, ayrıntı `extra={"data": {...}}`.
+Çıktı: logs/tap.jsonl (JSON satırları, run_id ile). Sır ve girilen değer asla yazılmaz.

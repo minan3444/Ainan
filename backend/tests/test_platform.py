@@ -6,6 +6,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
 
+from app import cli
 from app.adapters import audit, repository, security
 from app.adapters.db import AuditEntry, Base, Run, User, connect, migrate, now
 from app.adapters.files import load_config, load_yaml
@@ -140,3 +141,13 @@ def test_interrupted_run_is_retried_then_marked_error(app, db):
     with db.begin() as session:
         assert repository.claim_next(session) is None
         assert session.get(Run, job).status == "error"
+
+
+def test_cli_init_and_add_user(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'cli.db').as_posix()}")
+    monkeypatch.setattr("getpass.getpass", lambda _: PASSWORD)
+    assert cli.main(["init"]) == 0
+    assert cli.main(["init"]) == 0  # ikinci kez çalıştırmak zararsız
+    assert cli.main(["user", "ayse", "--role", "admin"]) == 0
+    assert cli.main(["user", "ayse"]) == 2
+    assert PASSWORD not in "".join(capsys.readouterr())

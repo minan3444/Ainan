@@ -110,7 +110,8 @@ class WebRunner:
         self.artifacts.mkdir(parents=True, exist_ok=True)
         path = self.artifacts / f"step-{number}.png"
         try:
-            self.page.screenshot(path=str(path), mask=[self.page.locator("input, textarea")])
+            self.page.screenshot(path=str(path), mask=[self.page.locator("input, textarea")],
+                                 mask_color="#8a94a6")
         except Error:
             return None
         return str(path)
