@@ -153,6 +153,7 @@ class Run(Base):
     finished_at: Mapped[datetime | None]
     lease_until: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(default=0)
+    tries: Mapped[int] = mapped_column(default=1, server_default="1")  # otomatik tekrar dahil
     error: Mapped[str | None] = mapped_column(UnicodeText)
     data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
     platform: Mapped[str] = mapped_column(Unicode(10), default="web", server_default="web")
@@ -175,6 +176,7 @@ class RunStep(Base):
     error: Mapped[str | None] = mapped_column(UnicodeText)
     screenshot: Mapped[str | None] = mapped_column(UnicodeText)
     healed: Mapped[str | None] = mapped_column(UnicodeText)
+    evidence: Mapped[str | None] = mapped_column(UnicodeText)
 
 
 class AuditEntry(Base):
@@ -251,6 +253,7 @@ class Batch(Base):
     """Bir set veya planın toplu koşumu."""
     __tablename__ = "batches"
     skipped: Mapped[list | None] = mapped_column(JsonText, nullable=True)  # koşulmayan testler
+    notified_at: Mapped[datetime | None] = mapped_column(Timestamp)
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     title: Mapped[str] = mapped_column(Unicode(200))

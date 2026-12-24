@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from app.adapters import agents, planning, plugins, report, scope
+from app.adapters import agents, notify, planning, plugins, report, scope
 from app.adapters.db import Agent, Batch, Plan, Run, User
 from app.adapters.files import Config
 from app.domain.model import StepResult
@@ -40,6 +40,7 @@ class StepBody(BaseModel):
     passed: bool
     error: str | None = Field(default=None, max_length=4000)
     healed: str | None = Field(default=None, max_length=500)
+    evidence: str | None = Field(default=None, max_length=4000)
     image: str | None = Field(default=None, max_length=7_000_000)
 
 
@@ -47,6 +48,7 @@ class FinishBody(BaseModel):
     status: str = Field(pattern=r"^(passed|failed|error)$")
     error: str | None = Field(default=None, max_length=4000)
     learned: dict[str, dict] = Field(default={}, max_length=1000)
+    tries: int = Field(default=1, ge=1, le=4)
 
 
 class PipelineRun(BaseModel):
@@ -133,8 +135,9 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
 
     @routes.post("/agent/jobs/{job}/finish")
     def finish(job: str, body: FinishBody, agent: Agent = bearer(agents.AGENT)):
-        event = act(agents.finish, agent, job, body.status, body.error, body.learned)
+        event = act(agents.finish, agent, job, body.status, body.error, body.learned, body.tries)
         plugins.run_finished(registry, event)
+        notify.batch_finished(db, config, event.batch_id)
         return {"ok": True}
 
     # --- pipeline ---

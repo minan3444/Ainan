@@ -1,7 +1,8 @@
 """Playwright (Chromium) runner."""
 import re
+from collections import deque
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from playwright.sync_api import Error, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -12,6 +13,11 @@ from app.adapters.runners import healing
 from app.domain.model import Step, StepResult, Target
 
 
+def _bare(url: str) -> str:
+    """Sorgu ve parça kısmı token veya girilen değer içerebilir."""
+    return url.split("?")[0].split("#")[0][:200]
+
+
 class WebRunner:
     def __init__(self, config: Config, artifacts: Path, known: dict | None = None):
         """known: önceki başarılı koşumlardan adım bilgileri (yedek bulucu için)."""
@@ -20,6 +26,8 @@ class WebRunner:
         self.blocked: list[str] = []
         self.known = known if config.healing else None
         self.learned: dict[str, dict] = {}
+        self.problems: deque[str] = deque(maxlen=10)  # son konsol ve ağ hataları
+        self.entered: set[str] = set()                # alanlara yazılanlar kanıtta görünmez
 
     def __enter__(self):
         self._pw = sync_playwright().start()
@@ -30,6 +38,11 @@ class WebRunner:
             context.route("**/*", self._filter)
             context.route_web_socket("**/*", self._filter_socket)
             self.page = context.new_page()
+            self.page.on("console", lambda m: m.type == "error" and self._note(f"konsol: {m.text}"))
+            self.page.on("pageerror", lambda e: self._note(f"sayfa hatası: {e}"))
+            context.on("requestfailed", lambda r: self._note(f"istek başarısız: {r.method} {_bare(r.url)}"))
+            context.on("response", lambda r: r.status >= 400 and self._note(
+                f"istek {r.status}: {r.request.method} {_bare(r.url)}"))
         except Exception:
             self._pw.stop()
             raise
@@ -38,6 +51,15 @@ class WebRunner:
     def __exit__(self, *exc):
         self._browser.close()
         self._pw.stop()
+
+    def _note(self, message: str):
+        self.problems.append(message.strip().splitlines()[0][:300] if message.strip() else message)
+
+    def _evidence(self) -> str | None:
+        text = "\n".join(self.problems)
+        for value in sorted(self.entered, key=len, reverse=True):
+            text = text.replace(value, "***").replace(quote(value), "***")
+        return redact(text)[:4000] or None
 
     def _filter(self, route):
         url = route.request.url
@@ -66,6 +88,8 @@ class WebRunner:
         value, is_secret = self.secrets.resolve(step.value, site)
         if is_secret:
             register_secret(value)
+        if len(value) >= 3:
+            self.entered.add(value)
         locator.fill(value)
 
     def _locate(self, step: Step):
@@ -182,7 +206,8 @@ class WebRunner:
             if step.value:
                 error = error.replace(step.value, "***")
             return StepResult(number=number, description=description, passed=False,
-                              error=error, screenshot=self._screenshot(number))
+                              error=error, screenshot=self._screenshot(number),
+                              evidence=self._evidence())
         return StepResult(number=number, description=description, passed=True, healed=healed)
 
     def _check_location(self):

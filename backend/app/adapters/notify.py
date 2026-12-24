@@ -1,0 +1,76 @@
+"""Set / plan koşumu bitince kalanları Teams (webhook) veya e-postayla bildirir.
+
+Mesajda yalnız test adları ve sayılar vardır; adım, değer veya ekran görüntüsü gönderilmez.
+Gönderim hatası koşumu etkilemez, loga yazılır.
+"""
+import os
+import smtplib
+import ssl
+from email.message import EmailMessage
+from urllib.parse import urlsplit
+
+import httpx
+from sqlalchemy import select, update
+from sqlalchemy.orm import sessionmaker
+
+from app.adapters.db import Batch, Run, now
+from app.adapters.files import Config
+from app.adapters.logs import log
+
+LISTED = 20
+
+
+def summary(db, batch: Batch) -> tuple[str, str] | None:
+    """(konu, metin). Her şey geçtiyse None."""
+    runs = list(db.scalars(select(Run).where(Run.batch_id == batch.id)))
+    failed = [r for r in runs if r.status != "passed"]
+    skipped = batch.skipped or []
+    if not failed and not skipped:
+        return None
+    subject = f"Ainan: {batch.title} — {len(failed)} kaldı, {len(skipped)} atlandı"
+    lines = [subject, f"Toplam {len(runs)} koşum, {len(runs) - len(failed)} geçti."]
+    lines += [f"✗ {r.version.test.name}" for r in failed[:LISTED]]
+    if len(failed) > LISTED:
+        lines.append(f"… ve {len(failed) - LISTED} koşum daha")
+    return subject, "\n".join(lines)
+
+
+def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> None:
+    """Gruptaki son koşum bitince bir kez gönderir."""
+    if not config.notify or not batch_id:
+        return
+    try:
+        with db.begin() as session:
+            open_runs = session.scalar(select(Run.id).where(
+                Run.batch_id == batch_id, Run.status.in_(("queued", "running"))).limit(1))
+            if open_runs:
+                return
+            claimed = session.execute(update(Batch).where(
+                Batch.id == batch_id, Batch.notified_at.is_(None)).values(notified_at=now()))
+            batch = session.get(Batch, batch_id)
+            message = claimed.rowcount and batch and summary(session, batch)
+        if message:
+            send(config, *message)
+    except Exception as exc:  # bildirim koşumu bozmamalı; adres loga yazılmasın
+        log.warning("notify_failed", extra={"data": {"batch": batch_id, "type": type(exc).__name__}})
+
+
+def send(config: Config, subject: str, text: str) -> None:
+    settings = config.notify
+    if settings.webhook:
+        url = os.environ.get("TAP_NOTIFY_WEBHOOK", "")
+        parts = urlsplit(url)
+        if parts.scheme != "https" and parts.hostname not in ("127.0.0.1", "localhost"):
+            raise ValueError("TAP_NOTIFY_WEBHOOK https olmalı")
+        context = ssl.create_default_context()  # işletim sistemi sertifika deposu
+        httpx.post(url, json={"text": text}, timeout=10, verify=context).raise_for_status()
+    if settings.host:
+        mail = EmailMessage()
+        mail["Subject"], mail["From"], mail["To"] = subject, settings.sender, ", ".join(settings.to)
+        mail.set_content(text)
+        with smtplib.SMTP(settings.host, settings.port, timeout=10) as server:
+            if settings.starttls:
+                server.starttls(context=ssl.create_default_context())
+            if settings.user:
+                server.login(settings.user, os.environ.get("TAP_SMTP_PASSWORD", ""))
+            server.send_message(mail)

@@ -30,3 +30,4 @@
 [25.12] 27 GitHub'a ilk gönderim (temiz dal, README). Gelişmiş genel bakış: süzgeçler, karşılaştırma, kalan/kararsız/yavaş testler, makineler; koşum süresi artık kuyruk beklemesini saymıyor (migration 0013) | 130 test + ekran görüntüsü | bu commit
 [25.12] 28 Yeni adım türleri: seç, tuş, üzerine gel, yükle, assert_hidden, assert_url; css ve sıra hedefi; isteğe bağlı tıklama; sarılı listeler etiketle bulunur | 139 test | bu commit
 [25.12] 29 Mobil: Android/iOS senaryoları, Appium runner, cihaz havuzu, ajan yönlendirme, back/swipe, migration 0014 | sahte Appium ile testler; gerçek cihaz DENENMEDİ | bu commit
+[25.12] 30 Kalan adımda konsol/ağ kanıtı (girilen değerler maskeli), otomatik tekrar, Teams/e-posta bildirimi, migration 0015 | yerel test sunucusuyla; gerçek Teams/SMTP DENENMEDİ | bu commit

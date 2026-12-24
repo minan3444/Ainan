@@ -3,11 +3,11 @@ import uuid
 from datetime import timedelta
 
 import yaml
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, library
-from app.adapters.db import Environment, Project, Run, Test, TestVersion, now
+from app.adapters.db import Environment, Project, Run, RunStep, Test, TestVersion, now
 from app.adapters.files import expand, load_yaml, parse_test
 from app.domain.values import VARIABLE
 
@@ -121,3 +121,10 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
         if taken.rowcount == 1:
             return db.get(Run, run_id, populate_existing=True)
     return None
+
+
+def save_step(db: Session, run_id: str, fields: dict) -> None:
+    """İlk adım yeniden geldiyse test baştan deneniyor: eski adımlar silinir."""
+    if fields["number"] == 1:
+        db.execute(delete(RunStep).where(RunStep.run_id == run_id))
+    db.merge(RunStep(run_id=run_id, **fields))

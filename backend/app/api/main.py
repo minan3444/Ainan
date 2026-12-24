@@ -88,7 +88,7 @@ def run_summary(run: Run) -> dict:
             "test": run.version.test.name, "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
-            "healed": any(s.healed for s in run.steps),
+            "healed": any(s.healed for s in run.steps), "tries": run.tries,
             "created_at": run.created_at.isoformat() + "Z", "seconds": stats.seconds(run)}
 
 
@@ -271,7 +271,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 raise LookupError("koşum bulunamadı")
             return {**run_summary(run), "error": run.error, "steps": [
                 {"number": s.number, "description": s.description, "passed": s.passed,
-                 "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed}
+                 "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
+                 "evidence": s.evidence}
                 for s in run.steps]}
 
     @app.get("/api/runs/{job}/steps/{number}/screenshot")

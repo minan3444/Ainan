@@ -26,19 +26,23 @@ def open_runner(config: Config, platform: str, folder: Path, known: dict | None 
 
 
 def execute(job: dict, config: Config, folder: Path,
-            on_step: Callable[[StepResult], None]) -> tuple[str, str | None, dict]:
-    """job: source, variables, blocks, row, known. Döner: (durum, hata, öğrenilen bulucular).
+            on_step: Callable[[StepResult], None]) -> tuple[str, str | None, dict, int]:
+    """job: source, variables, blocks, row, known. Döner: (durum, hata, öğrenilen bulucular, deneme sayısı). Kalan test retries kadar
+    baştan denenir; hata (error) tekrar denenmez.
 
     İzinli adresler ve gizli değerler koşan makinenin kendi ayarından gelir.
     """
     try:
         test = parse_test(job["source"], job["variables"], blocks=job["blocks"], row=job["row"])
-        with open_runner(dataclasses.replace(config, variables=job["variables"]), test.platform,
-                         folder, job["known"]) as runner:
-            status = "passed" if run_test(test, runner, on_step) else "failed"
+        local = dataclasses.replace(config, variables=job["variables"])
+        for tries in range(1, config.retries + 2):
+            with open_runner(local, test.platform, folder, job["known"]) as runner:
+                passed = run_test(test, runner, on_step)
+            if passed:
+                break
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
         log.exception("run_error")
         message = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-        return "error", redact(message), {}
+        return "error", redact(message), {}, 1
     # yalnız sağlam koşumdan öğren
-    return status, None, runner.learned if status == "passed" else {}
+    return ("passed", None, runner.learned, tries) if passed else ("failed", None, {}, tries)

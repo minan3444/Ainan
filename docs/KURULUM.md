@@ -46,6 +46,15 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
+## Tekrar deneme ve bildirim
+- `retries: 1` — kalan test bir kez daha denenir. İkinci denemede geçerse pipeline geçer; test sonuçta "2. deneme"
+  diye işaretlenir ve Genel bakışta **kararsız** listesine girer. Hata (error) tekrar denenmez. Varsayılan 0.
+- `notify:` — set veya plan bitince kalan ya da atlanan varsa bir kez bildirim gider. Mesajda yalnız sayılar ve test
+  adları vardır. Teams adresi `.env` içine `TAP_NOTIFY_WEBHOOK`, SMTP parolası `TAP_SMTP_PASSWORD` olarak yazılır.
+  Ayarlar sunucudaki `config/tap.yaml` dosyasından okunur (uzak makinede gerekmez; `retries` ise koşan makineden okunur).
+
+Ekran kaydı (video) ve Playwright trace **bilerek yok**: girilen parola ve müşteri verisi kayda geçerdi.
+
 ## Mobil (Android ve iOS)
 Testler [Appium 2](https://appium.io) sunucusu üzerinden koşar. Appium ve sürücüleri bu projeyle gelmez; cihazın
 bağlı olduğu makineye kurulur.

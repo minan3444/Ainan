@@ -36,7 +36,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     moment = now()
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
     query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
-                    Run.data_row, Run.environment_id, Run.version_id, Test.id.label("test_id"),
+                    Run.data_row, Run.tries, Run.environment_id, Run.version_id, Test.id.label("test_id"),
                     Test.name, Test.screen)
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
              .join(Test, TestVersion.test_id == Test.id)
@@ -73,7 +73,8 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     for items in repeats.values():
         done = [row for row in items if row.status == "passed" or _bad(row)]
         passed = sum(row.status == "passed" for row in done)
-        if 0 < passed < len(done):
+        retried = any(row.status == "passed" and row.tries > 1 for row in done)
+        if 0 < passed < len(done) or retried:
             flaky[done[-1].test_id] = {"test_id": done[-1].test_id, "test": done[-1].name,
                                        "passed": passed, "failed": len(done) - passed,
                                        "last_run": done[-1].id}

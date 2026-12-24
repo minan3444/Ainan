@@ -50,3 +50,16 @@ devices: {}
 #    screenshots: false                   # true: hata görüntüsü (mobilde girilen değerler maskelenemez)
 #    capabilities: {"appium:udid": "emulator-5554", "appium:appPackage": "com.kurum.mobil",
 #                   "appium:appActivity": ".MainActivity"}
+
+retries: 0                  # kalan test kaç kez daha denensin (0-3). Tekrarla geçen test "kararsız" listesinde görünür.
+
+# Set / plan koşumu bitince, kalan veya atlanan varsa bildirim.
+notify:
+  webhook: false            # true: adres .env içindeki TAP_NOTIFY_WEBHOOK (Teams vb., https)
+  smtp:                     # e-posta: host boşsa kapalı; parola .env içinde TAP_SMTP_PASSWORD
+    host:
+    port: 587
+    sender:                 # ör. ainan@kurum.local
+    to: []                  # ör. [qa@kurum.local]
+    user:
+    starttls: true

@@ -121,3 +121,4 @@ class StepResult(Strict):
     error: str | None = None
     screenshot: str | None = None
     healed: str | None = None  # asıl hedef bulunamadıysa kullanılan yedek seçici
+    evidence: str | None = None  # kalan adımda: sayfanın konsol ve ağ hataları

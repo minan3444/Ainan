@@ -8,6 +8,8 @@ import yaml
 from app.adapters.devices import Device
 from app.adapters.devices import parse as parse_devices
 from app.adapters.directory import DirectorySettings
+from app.adapters.notify_settings import NotifySettings
+from app.adapters.notify_settings import parse as parse_notify
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
 from app.domain.values import Secrets, render
@@ -32,6 +34,8 @@ class Config:
     plugins: dict[str, str] = field(default_factory=dict)
     devices: tuple[Device, ...] = ()
     ldap: DirectorySettings | None = None
+    retries: int = 0
+    notify: NotifySettings | None = None
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -124,5 +128,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         server_runs=bool(data.get("server_runs", True)),
         server_names=tuple(data.get("server_names") or ()),
         plugins=dict(data.get("plugins") or {}),
+        retries=max(0, min(int(data.get("retries") or 0), 3)),
+        notify=parse_notify(data.get("notify") or {}),
         devices=parse_devices(data.get("devices") or {}),
     )

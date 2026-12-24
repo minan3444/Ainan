@@ -6,8 +6,8 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import devices, directory, library, planning, plugins, repository, retention, security
-from app.adapters.db import Locator, Run, RunStep, now
+from app.adapters import devices, directory, library, notify, planning, plugins, repository, retention, security
+from app.adapters.db import Locator, Run, now
 from app.adapters.execution import execute
 from app.adapters.files import Config
 from app.adapters.logs import log, run_id
@@ -33,20 +33,21 @@ def run_one(db: sessionmaker, config: Config, artifacts,
 
     def save_step(result):
         with db.begin() as session:
-            session.merge(RunStep(run_id=job, **result.model_dump()))
+            repository.save_step(session, job, result.model_dump())
             session.get(Run, job).lease_until = now() + repository.LEASE
 
-    status, error, learned = execute(
+    status, error, learned, tries = execute(
         {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known},
         config, artifacts / job, save_step)
     with db.begin() as session:
         run = session.get(Run, job)
-        run.status, run.error, run.finished_at = status, error, now()
+        run.status, run.error, run.finished_at, run.tries = status, error, now(), tries
         event = RunFinished(job, run.version.test.name, status, run.batch_id)
         for step_key, saved in learned.items():
             session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
     log.info("run_finished", extra={"data": {"status": status}})
     plugins.run_finished(registry, event)
+    notify.batch_finished(db, config, event.batch_id)
     run_id.set(None)
     return True
 

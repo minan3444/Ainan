@@ -45,6 +45,8 @@ def _show(r):
     print(f"  {'PASS' if r.passed else 'FAIL'}  {r.number}. {r.description}")
     if r.error:
         print(f"        neden: {r.error}")
+    if r.evidence:
+        print("        " + r.evidence.replace("\n", "\n        "))
     if r.healed:
         print(f"        iyileştirildi, yedek seçici: {r.healed}")
     if r.screenshot:

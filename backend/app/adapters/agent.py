@@ -60,9 +60,9 @@ def run_next(api: httpx.Client, config: Config, work_dir: Path) -> bool:
     beat = threading.Thread(target=heartbeat, daemon=True)
     beat.start()
     try:
-        status, error, learned = execute(job, config, folder, send_step)
+        status, error, learned, tries = execute(job, config, folder, send_step)
         api.post(f"{base}/finish", json={"status": status, "error": error,
-                                         "learned": learned}).raise_for_status()
+                                         "learned": learned, "tries": tries}).raise_for_status()
         log.info("agent_job_finished", extra={"data": {"job": job["id"], "status": status}})
     finally:
         done.set()

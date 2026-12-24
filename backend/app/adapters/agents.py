@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, library, repository
-from app.adapters.db import Agent, Locator, Project, Run, RunStep, now
+from app.adapters.db import Agent, Locator, Project, Run, now
 from app.adapters.files import Config
 from app.domain.model import StepResult
 from tap_sdk import RunFinished
@@ -117,13 +117,13 @@ def save_step(db: Session, agent: Agent, job: str, result: StepResult, image: by
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(image)
         saved = str(path)
-    db.merge(RunStep(run_id=run.id, **{**result.model_dump(), "screenshot": saved}))
+    repository.save_step(db, run.id, {**result.model_dump(), "screenshot": saved})
 
 
 def finish(db: Session, agent: Agent, job: str, status: str, error: str | None,
-           learned: dict) -> RunFinished:
+           learned: dict, tries: int) -> RunFinished:
     run = _own_job(db, agent, job)
-    run.status, run.error, run.finished_at = status, error, now()
+    run.status, run.error, run.finished_at, run.tries = status, error, now(), tries
     if status == "passed":
         for step_key, saved in learned.items():
             db.merge(Locator(test_id=run.version.test_id, step_key=step_key[:64], saved=saved))
