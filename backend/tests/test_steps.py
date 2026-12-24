@@ -30,6 +30,8 @@ def test_every_step_type_on_a_real_page(tmp_path):
         {"action": "assert_visible", "target": {"text": "İpucu metni"}},
         {"action": "assert_hidden", "target": {"css": "#pencere"}},
         {"action": "assert_text", "target": {"role": "listitem", "nth": 1}, "value": "iki"},
+        {"action": "swipe", "value": "up"},
+        {"action": "back"},
     )
     with WebRunner(load_config(), tmp_path) as runner:
         results = [runner.execute(number, step) for number, step in enumerate(flow, 1)]

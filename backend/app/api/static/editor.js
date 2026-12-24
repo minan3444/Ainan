@@ -1,9 +1,10 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
 const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
   hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
-  assert_text: "Metni içermeli", assert_url: "Adres içermeli", use: "Adım bloğu kullan" };
+  assert_text: "Metni içermeli", assert_url: "Adres içermeli", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
 const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)" };
 const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 
@@ -37,6 +38,8 @@ function stepsEditor(steps, blocks, readOnly) {
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
     if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
     else if (step.action === "assert_url") fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Adresin içereceği metin"));
+    else if (step.action === "back") fields.push(h("span", { class: "muted" }, "önceki ekrana döner"));
+    else if (step.action === "swipe") fields.push(choose(`Yön ${n}`, SWIPES, step.value, (v) => (step.value = v)));
     else if (step.action === "use") {
       fields.push(choose(`Blok ${n}`, blocks.map((b) => [b.name, b.name]), step.value, (v) => (step.value = v)));
     } else {
@@ -88,6 +91,8 @@ function newStep(action, blocks) {
   if (action === "goto") return { action, url: "{{base_url}}" };
   if (action === "use") return { action, value: blocks[0].name };
   if (action === "assert_url") return { action, value: "" };
+  if (action === "back") return { action };
+  if (action === "swipe") return { action, value: "up" };
   const step = { action, target: ["fill", "select", "upload"].includes(action) ? { label: "" } : { role: "button" } };
   if (action === "press") step.value = "Enter";
   else if (action in VALUE_HINT) step.value = "";
@@ -117,6 +122,14 @@ function dataEditor(data, readOnly) {
   return h("div", {}, node, h("p", { class: "muted" }, "Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."));
 }
 
+function platformSelect(data, readOnly) {
+  const node = h("select", {}, [["web", "Web"], ["android", "Android"], ["ios", "iOS"]]
+    .map(([value, text]) => h("option", { value, selected: value === (data.platform || "web") }, text)));
+  node.disabled = readOnly;
+  node.addEventListener("change", () => (data.platform = node.value));
+  return node;
+}
+
 async function editorPage(id) {
   const [test, blocks] = await Promise.all([
     id === "new" ? { name: "Yeni test", case: NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
@@ -138,6 +151,7 @@ async function editorPage(id) {
     body.replaceChildren(
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
+        field("Platform", platformSelect(data, readOnly)),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"))),
       panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)),

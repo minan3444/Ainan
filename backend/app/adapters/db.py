@@ -137,6 +137,7 @@ class Agent(Base):
     active: Mapped[bool] = mapped_column(default=True, server_default=true())
     expires_at: Mapped[datetime | None]
     last_seen: Mapped[datetime | None]
+    platforms: Mapped[str | None] = mapped_column(Unicode(50))  # son bildirdiği: "web,android"
 
 
 class Run(Base):
@@ -154,6 +155,7 @@ class Run(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(UnicodeText)
     data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
+    platform: Mapped[str] = mapped_column(Unicode(10), default="web", server_default="web")
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup; "" = herhangi
     agent_id: Mapped[int | None] = mapped_column(ForeignKey("agents.id", name="fk_runs_agent"))
     batch_id: Mapped[str | None] = mapped_column(

@@ -107,6 +107,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         agents = db.scalars(select(Agent).where(Agent.kind == "agent", Agent.active)
                             .order_by(Agent.name))
         result["machines"] = [{"name": a.name, "group": a.group or "",
+                               "platforms": (a.platforms or "web").replace(",", ", "),
                                "online": bool(a.last_seen and moment - a.last_seen < ONLINE)}
                               for a in agents]
     return result

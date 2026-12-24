@@ -35,9 +35,14 @@ class Target(Strict):
 FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"target", "value"},
           "select": {"target", "value"}, "press": {"target", "value"}, "upload": {"target", "value"},
           "assert_visible": {"target"}, "assert_hidden": {"target"}, "assert_text": {"target", "value"},
-          "assert_url": {"value"}, "use": {"value"}}  # use: adım bloğu adı
+          "assert_url": {"value"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
+
+
+SWIPES = ("up", "down", "left", "right")
+# Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
+WEB_ONLY = {"hover", "select", "upload", "assert_url"}
 
 
 class Step(Strict):
@@ -59,6 +64,8 @@ class Step(Strict):
             raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
         if self.optional and self.action not in ("click", "hover"):
             raise ValueError("yalnız tıklama ve üzerine gelme isteğe bağlı olabilir")
+        if self.action == "swipe" and self.value not in SWIPES:
+            raise ValueError(f"swipe: yön şunlardan biri olmalı: {', '.join(SWIPES)}")
         if self.action == "press" and self.value not in KEYS:
             raise ValueError(f"press: tuş şunlardan biri olmalı: {', '.join(KEYS)}")
         return self
@@ -68,6 +75,7 @@ class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
     screen: str = Field(default="", max_length=100)  # ekran / modül
+    platform: Literal["web", "android", "ios"] = "web"
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
@@ -88,6 +96,15 @@ class TestCase(Strict):
                 raise ValueError("veri satırlarının sütunları aynı olmalı")
             if "base_url" in row or not all(name.isidentifier() for name in row):
                 raise ValueError("veri sütun adı geçersiz (harf/rakam/_ ; base_url olamaz)")
+        return self
+
+    @model_validator(mode="after")
+    def steps_fit_platform(self):
+        if self.platform != "web":
+            for step in self.steps + self.teardown:
+                if step.action in WEB_ONLY or (step.target and step.target.css):
+                    raise ValueError(f"{self.platform} senaryosunda kullanılamaz: "
+                                     f"{step.action if step.action in WEB_ONLY else 'css hedefi'}")
         return self
 
     @model_validator(mode="after")

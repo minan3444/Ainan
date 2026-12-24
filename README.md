@@ -2,7 +2,7 @@
 
 # Ainan — test otomasyon platformu
 
-Web ekranları için test senaryosu yazma, koşma ve raporlama aracı. Kurum içinde (on-prem, internetsiz) çalışacak
+Web, Android ve iOS ekranları için test senaryosu yazma, koşma ve raporlama aracı. Kurum içinde (on-prem, internetsiz) çalışacak
 şekilde tasarlandı. Terminal komutu: `tap`.
 
 **Durum:** geliştirme aşamasında. Windows ve SQLite ile denendi; Linux, Docker, sunucu veritabanları ve gerçek
@@ -11,6 +11,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 ## Özellikler
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama
+- Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme)
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Genel bakış: dönem / ortam / ekran süzgeci, önceki döneme göre değişim, en çok kalan, kararsız ve en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
@@ -47,6 +48,24 @@ steps:
   - action: assert_visible
     target: {text: "Hoş geldiniz"}
 ```
+
+## Mobil senaryo örneği
+```yaml
+name: Mobil giriş
+platform: android        # veya ios
+steps:
+  - action: fill
+    target: {test_id: kullanici}
+    value: demo
+  - action: click
+    target: {role: button, name: "Giriş"}
+  - action: swipe
+    value: up
+  - action: assert_visible
+    target: {text: "Hoş geldiniz"}
+```
+Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz sahte Appium sunucusuyla denendi;
+**gerçek cihaz veya emülatörle doğrulanmadı.**
 
 ## Komutlar
 | Komut | İş |

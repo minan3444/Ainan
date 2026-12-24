@@ -35,7 +35,6 @@ from app.adapters import audit, database, directory, planning, plugins, report, 
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
-from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one, work
 from app.api.main import create_app
@@ -93,6 +92,9 @@ def add_user(username: str, role: str) -> int:
     return 0
 
 
+NO_WORKER_SECONDS = 120
+
+
 def run_plan(name: str, junit: Path | None) -> int:
     init()
     db, config = connect(database_url()), load_config()
@@ -104,13 +106,20 @@ def run_plan(name: str, junit: Path | None) -> int:
             return 2
         queued = planning.run_plan(session, f"cli:{getpass.getuser()}", plan.id)
         batch, not_run = queued.id, list(queued.skipped or [])
+    idle_since = time.monotonic()
     while True:
         while run_one(db, config, ROOT / "artifacts"):
-            pass
+            idle_since = time.monotonic()
         with db.begin() as session:  # başka bir worker'ın aldığı işleri bekle
             statuses = session.scalars(select(Run.status).where(Run.batch_id == batch)).all()
         if not {"queued", "running"} & set(statuses):
             break
+        if "running" in statuses:
+            idle_since = time.monotonic()
+        elif time.monotonic() - idle_since > NO_WORKER_SECONDS:
+            print("HATA: sıradaki koşumları alacak makine yok (mobil cihaz veya hedef makine)",
+                  file=sys.stderr)
+            return 1
         time.sleep(1)
     if junit:
         with db.begin() as session:
@@ -293,7 +302,7 @@ def main(argv=None) -> int:
             if test.data:
                 print(f"Veri satırı {row + 1}/{len(test.data)}")
             artifacts = ROOT / "artifacts" / run_id.get() / str(row + 1)
-            with WebRunner(config, artifacts) as runner:
+            with open_runner(config, test.platform, artifacts) as runner:
                 passed &= run_test(load_test(args.test, config.variables, row), runner, _show)
             blocked += runner.blocked
         log.info("run_finished", extra={"data": {"test": test.name, "passed": passed}})

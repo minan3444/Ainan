@@ -46,6 +46,39 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
+## Mobil (Android ve iOS)
+Testler [Appium 2](https://appium.io) sunucusu üzerinden koşar. Appium ve sürücüleri bu projeyle gelmez; cihazın
+bağlı olduğu makineye kurulur.
+
+| Platform | Cihazın bağlı olduğu makinede gereken |
+|---|---|
+| Android | Node.js, Appium, `appium driver install uiautomator2`, Android SDK (adb, emülatör) |
+| iOS | **macOS** ve Xcode, Appium, `appium driver install xcuitest` (gerçek cihaz için Apple geliştirici imzası) |
+
+1. Cihazı bağlayın veya emülatörü/simülatörü açın, `appium` sunucusunu başlatın.
+2. O makinedeki `config/tap.yaml` içine cihazı yazın:
+```yaml
+devices:
+  pixel-emulator:
+    platform: android
+    server: http://127.0.0.1:4723
+    capabilities: {"appium:udid": "emulator-5554", "appium:appPackage": "com.kurum.mobil",
+                   "appium:appActivity": ".MainActivity"}
+  iphone-15:
+    platform: ios
+    server: http://127.0.0.1:4724
+    capabilities: {"appium:udid": "00008110-XXXX", "appium:bundleId": "com.kurum.mobil"}
+```
+3. Cihazlar sunucunun kendisinde değilse o makineyi uzak koşum makinesi yapın (`tap agent`, bölüm 6). Ajan yalnız
+   boş cihazı olan platformun işlerini alır. `--slots` sayısını cihaz sayısı kadar verin.
+4. Uygulama dosyası (.apk / .app) ortama göre değişiyorsa ortam değişkeni `android_app` / `ios_app` olarak yazın.
+5. Gizli değer yalnız bağlı olduğu uygulama öndeyken yazılır: `secrets:` altında adres olarak `mobile/com.kurum.mobil`.
+6. Ekran görüntüsü varsayılan kapalıdır: mobilde girilen değerler maskelenemez. Yalnız test verisiyle çalışan
+   cihazda `screenshots: true` yapın.
+
+Başka makinedeki Appium'a yalnız `https` ile bağlanılır. Anahtar isteyen bulut cihaz hizmetleri henüz desteklenmez.
+Cihazı olan makine yoksa mobil koşum sırada bekler; `tap plan` 2 dakika sonra hata ile çıkar.
+
 ## 7. Yedekleme ve geri yükleme
 Birlikte yedekleyin: veritabanı (kurumun yedekleme aracı; SQLite'ta servis durdurulup `data/tap.db`),
 `data/master.key` veya `TAP_MASTER_KEY` (yoksa kayıtlı API anahtarı çözülemez), `.env`, `config/`, `plugins/`, `artifacts/`.

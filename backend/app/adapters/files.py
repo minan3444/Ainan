@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from app.adapters.devices import Device
+from app.adapters.devices import parse as parse_devices
 from app.adapters.directory import DirectorySettings
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
@@ -28,6 +30,7 @@ class Config:
     server_runs: bool = True
     server_names: tuple[str, ...] = ()
     plugins: dict[str, str] = field(default_factory=dict)
+    devices: tuple[Device, ...] = ()
     ldap: DirectorySettings | None = None
 
 
@@ -121,4 +124,5 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         server_runs=bool(data.get("server_runs", True)),
         server_names=tuple(data.get("server_names") or ()),
         plugins=dict(data.get("plugins") or {}),
+        devices=parse_devices(data.get("devices") or {}),
     )

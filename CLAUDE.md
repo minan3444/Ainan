@@ -14,7 +14,7 @@ Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.
 5. Her özellik testle gelir; testler yeşil olmadan commit yok. Testi gevşeterek "düzeltme" yok.
 6. Onaysız yeni bağımlılık, indirme veya mimari değişiklik yok.
 7. Gereksiz dosya ve boş klasör açma; klasör ihtiyaç olunca oluşur.
-8. Kapsam dışı (MVP): mobil, cihaz çiftliği, görsel test, agentic. Oracle Forms sonraki iş.
+8. Kapsam dışı: görsel test, agentic. Oracle Forms sonraki iş. Mobil: adapters/runners/mobile.py + adapters/devices.py (Appium).
 
 ## Kullanıcı
 Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılacağını söyle. Her adımdan sonra anlamlı açıklamayla commit edip origin/main'e push et.

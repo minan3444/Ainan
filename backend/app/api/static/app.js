@@ -168,8 +168,8 @@ async function dashboardPage() {
       panel("En yavaş testler", table(["Test", "Ortalama"],
         d.slowest.map((t) => [link(t), `${t.seconds} sn`]),
         "Süre bilgisi yeni koşumlarla oluşur."))),
-    d.machines.length > 0 && panel("Koşum makineleri", table(["Makine", "Grup", "Durum"],
-      d.machines.map((m) => [m.name, m.group || "—", h("span", { class: `badge ${m.online ? "passed" : "failed"}` }, m.online ? "Çevrimiçi" : "Çevrimdışı")]), "")),
+    d.machines.length > 0 && panel("Koşum makineleri", table(["Makine", "Grup", "Platform", "Durum"],
+      d.machines.map((m) => [m.name, m.group || "—", m.platforms, h("span", { class: `badge ${m.online ? "passed" : "failed"}` }, m.online ? "Çevrimiçi" : "Çevrimdışı")]), "")),
     panel("Son koşumlar", runTable(d.recent)),
   ];
 }

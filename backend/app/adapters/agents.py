@@ -76,8 +76,11 @@ def check_target(db: Session, target: str) -> None:
         raise ValueError(f"makine veya grup yok: {target}")
 
 
-def take_job(db: Session, agent: Agent, config: Config) -> dict | None:
-    run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id)
+def take_job(db: Session, agent: Agent, config: Config,
+             platforms: list[str]) -> dict | None:
+    db.get(Agent, agent.id).platforms = ",".join(platforms)
+    run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id,
+                                platforms=platforms)
     if not run:
         return None
     test_id = run.version.test_id

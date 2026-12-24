@@ -147,14 +147,19 @@ class WebRunner:
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
         what = (step.url if step.action == "goto" else
-                step.value if step.action == "assert_url" else step.target.describe())
-        description = f"{step.action} {what}"
+                step.target.describe() if step.target else step.value or "")
+        description = f"{step.action} {what}".strip()
         healed = None
         try:
             if step.action == "goto":
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
+            elif step.action == "back":
+                self.page.go_back()
+            elif step.action == "swipe":
+                dx, dy = {"up": (0, 1), "down": (0, -1), "left": (1, 0), "right": (-1, 0)}[step.value]
+                self.page.mouse.wheel(dx * 600, dy * 600)  # parmak yukarı = sayfa aşağı
             elif step.optional:
                 if not self._optional(step):
                     return StepResult(number=number, description=description, passed=True,

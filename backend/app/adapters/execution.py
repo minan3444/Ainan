@@ -1,13 +1,28 @@
 """Bir işi tarayıcıda koşar. Merkezdeki worker ve uzak ajan aynı yolu kullanır."""
 import dataclasses
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 
+from app.adapters import devices
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact
+from app.adapters.runners.mobile import MobileRunner
 from app.adapters.runners.web import WebRunner
 from app.application.run_test import run_test
 from app.domain.model import StepResult
+
+
+@contextmanager
+def open_runner(config: Config, platform: str, folder: Path, known: dict | None = None):
+    """Senaryonun platformuna göre tarayıcı veya havuzdan ayrılan mobil cihaz."""
+    if platform == "web":
+        with WebRunner(config, folder, known) as runner:
+            yield runner
+    else:
+        with devices.lease(config.devices, platform) as device:
+            with MobileRunner(config, folder, device) as runner:
+                yield runner
 
 
 def execute(job: dict, config: Config, folder: Path,
@@ -18,8 +33,8 @@ def execute(job: dict, config: Config, folder: Path,
     """
     try:
         test = parse_test(job["source"], job["variables"], blocks=job["blocks"], row=job["row"])
-        with WebRunner(dataclasses.replace(config, variables=job["variables"]), folder,
-                       job["known"]) as runner:
+        with open_runner(dataclasses.replace(config, variables=job["variables"]), test.platform,
+                         folder, job["known"]) as runner:
             status = "passed" if run_test(test, runner, on_step) else "failed"
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
         log.exception("run_error")

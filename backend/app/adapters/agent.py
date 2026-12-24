@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app.adapters import devices
 from app.adapters.execution import execute
 from app.adapters.files import Config
 
@@ -34,7 +35,8 @@ def client(server: str, token: str, ca_file: str | None = None) -> httpx.Client:
 
 def run_next(api: httpx.Client, config: Config, work_dir: Path) -> bool:
     """Bir iş alıp koşar. İş yoksa False."""
-    job = api.post("/api/agent/poll").raise_for_status().json()["job"]
+    offer = {"platforms": devices.free_platforms(config.devices)}
+    job = api.post("/api/agent/poll", json=offer).raise_for_status().json()["job"]
     if not job:
         return False
     base, folder = f"/api/agent/jobs/{job['id']}", work_dir / job["id"]

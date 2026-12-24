@@ -41,3 +41,12 @@ server_runs: true           # false: testleri yalnız uzak makineler koşar
 # Eklentiler (sunucuda kod çalıştırır): yalnız burada adı ve main.py özeti yazılı olan yüklenir.
 # Özetler: tap plugins
 plugins: {}                 # ör. {kalan_bildirimi: "<sha256>"}
+
+# Mobil cihaz havuzu: bu makineye bağlı gerçek cihaz veya emülatör/simülatör (Appium sunucusu üzerinden).
+devices: {}
+#  pixel-emulator:
+#    platform: android                    # android | ios
+#    server: http://127.0.0.1:4723        # Appium; başka makinedeyse https
+#    screenshots: false                   # true: hata görüntüsü (mobilde girilen değerler maskelenemez)
+#    capabilities: {"appium:udid": "emulator-5554", "appium:appPackage": "com.kurum.mobil",
+#                   "appium:appActivity": ".MainActivity"}

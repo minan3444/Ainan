@@ -10,7 +10,7 @@ SYSTEM = """Sen bir web testi taslağı yazarısın. YALNIZCA şu yapıda JSON d
 {"name": "...", "steps": [{"action": "...", ...}]}
 Eylemler: goto(url), fill(target, value), click(target), hover(target), select(target, value=seçenek adı),
 press(target, value=Enter|Tab|Escape), assert_visible(target), assert_hidden(target),
-assert_text(target, value), assert_url(value=adres parçası).
+assert_text(target, value), assert_url(value=adres parçası), back(), swipe(value=up|down).
 target alanlarından tam biri: role (+name), label, text, test_id, css (son çare).
 Kurallar:
 - goto url'i her zaman "{{base_url}}" olmalı.

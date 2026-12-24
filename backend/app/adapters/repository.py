@@ -83,10 +83,11 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     version = runnable(db, test)
     if not version:
         raise ValueError(f"onaylı sürüm yok: {test.name}")
-    rows = len(load_yaml(source_of(db, version)).get("data") or [])
+    definition = load_yaml(source_of(db, version))
+    rows = len(definition.get("data") or [])
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
                 project_id=test.project_id,
-                requested_by=actor, data_row=row) for row in (range(rows) if rows else [None])]
+                requested_by=actor, data_row=row, platform=definition.get("platform", "web")) for row in (range(rows) if rows else [None])]
     db.add_all(runs)
     for run in runs:
         audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
@@ -94,7 +95,8 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
 
 
 def claim_next(db: Session, targets: tuple[str, ...] = ("",),
-               agent_id: int | None = None) -> Run | None:
+               agent_id: int | None = None,
+               platforms: list[str] | None = None) -> Run | None:
     """Yarım kalan işleri geri alır, sıradakini işaretler."""
     stale = select(Run).where(Run.status == "running", Run.lease_until < now())
     for run in db.scalars(stale):
@@ -109,7 +111,8 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
     wanted = Run.target.in_([t for t in targets if t])
     if "" in targets:  # Oracle boş metni NULL saklar
         wanted = or_(wanted, Run.target.is_(None), Run.target == "")
-    queued = select(Run.id).where(Run.status == "queued", wanted).order_by(Run.created_at).limit(5)
+    queued = select(Run.id).where(Run.status == "queued", wanted, Run.platform.in_(platforms or ["web"])).order_by(
+        Run.created_at).limit(5)
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
             status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE,

@@ -3,6 +3,7 @@ import base64
 import binascii
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -27,6 +28,10 @@ class AgentBody(BaseModel):
 class AgentUpdate(BaseModel):
     group: str = Field(default="", max_length=100, pattern=r"^[\w .\-]*$")
     active: bool = True
+
+
+class PollBody(BaseModel):
+    platforms: list[Literal["web", "android", "ios"]] = Field(default=["web"], max_length=3)
 
 
 class StepBody(BaseModel):
@@ -107,8 +112,9 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
 
     # --- ajan ---
     @routes.post("/agent/poll")
-    def poll(agent: Agent = bearer(agents.AGENT)):
-        return {"job": act(agents.take_job, agent, config)}
+    def poll(body: PollBody | None = None, agent: Agent = bearer(agents.AGENT)):
+        platforms = (body or PollBody()).platforms
+        return {"job": act(agents.take_job, agent, config, platforms)}
 
     @routes.post("/agent/jobs/{job}/heartbeat")
     def heartbeat(job: str, agent: Agent = bearer(agents.AGENT)):

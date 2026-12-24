@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import directory, library, planning, plugins, repository, retention, security
+from app.adapters import devices, directory, library, planning, plugins, repository, retention, security
 from app.adapters.db import Locator, Run, RunStep, now
 from app.adapters.execution import execute
 from app.adapters.files import Config
@@ -18,7 +18,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
             registry: Registry | None = None) -> bool:
     """Bir iş çalıştırır. Kuyruk boşsa False döner."""
     with db.begin() as session:
-        run = repository.claim_next(session)
+        run = repository.claim_next(session, platforms=devices.free_platforms(config.devices))
         if not run:
             return False
         job, row = run.id, run.data_row or 0
