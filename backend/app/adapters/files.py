@@ -1,33 +1,56 @@
 """Test ve ayar dosyalarını okur."""
+import os
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
+from app.domain.values import Secrets, render
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def _read(path: Path) -> dict:
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+@dataclass(frozen=True)
+class Config:
+    policy: UrlPolicy
+    secrets: Secrets
+    variables: dict[str, str]
+    timeout_ms: int = 5000
+    browser_channel: str | None = None
+
+
+def load_yaml(text: str) -> dict:
+    data = yaml.safe_load(text)
     if not isinstance(data, dict):
-        raise ValueError(f"{path.name}: anahtar/değer yapısı bekleniyor")
+        raise ValueError("anahtar/değer yapısı bekleniyor")
     return data
 
 
-def load_test(path: Path) -> TestCase:
-    """Şemasız url (göreli yol), test dosyasının klasörüne göre çözülür."""
-    data = _read(path)
-    steps = data.get("steps")
-    for step in steps if isinstance(steps, list) else []:
-        url = step.get("url") if isinstance(step, dict) else None
-        if isinstance(url, str) and "://" not in url:
-            step["url"] = (path.resolve().parent / url).resolve().as_uri()
+def parse_test(text: str, variables: dict[str, str], base: Path | None = None) -> TestCase:
+    """Göreli url'ler yalnızca dosyadan okunan testlerde (base verilince) çözülür."""
+    data = render(load_yaml(text), variables)
+    for section in ("steps", "teardown"):
+        steps = data.get(section)
+        for step in steps if isinstance(steps, list) else []:
+            url = step.get("url") if isinstance(step, dict) else None
+            if base and isinstance(url, str) and "://" not in url:
+                step["url"] = (base / url).resolve().as_uri()
     return TestCase.model_validate(data)
 
 
-def load_config(path: Path = ROOT / "config" / "tap.yaml") -> tuple[UrlPolicy, int, str | None]:
-    data = _read(path)
+def load_test(path: Path, variables: dict[str, str] | None = None) -> TestCase:
+    return parse_test(path.read_text(encoding="utf-8"), variables or {}, path.resolve().parent)
+
+
+def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
+    data = load_yaml(path.read_text(encoding="utf-8"))
     roots = [ROOT / r for r in data.get("file_roots") or []]
-    return UrlPolicy(data.get("allowed_hosts") or [], roots), int(data.get("timeout_ms", 5000)), data.get("browser_channel") or None
+    return Config(
+        policy=UrlPolicy(data.get("allowed_hosts") or [], roots),
+        secrets=Secrets(data.get("secrets") or {}, os.environ),
+        variables={k: str(v) for k, v in (data.get("variables") or {}).items()},
+        timeout_ms=int(data.get("timeout_ms", 5000)),
+        browser_channel=data.get("browser_channel") or None,
+    )

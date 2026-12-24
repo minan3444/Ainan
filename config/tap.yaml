@@ -4,4 +4,7 @@ allowed_hosts: []          # örn: ["localhost:8000", "test.sirket.local"]
 file_roots:                # açılmasına izin verilen yerel klasörler
   - backend/tests/fixtures
 timeout_ms: 5000
+variables: {}              # testte {{ad}} ile kullanılır, örn: base_url: "http://localhost:8000"
+secrets: {}                # sır -> kullanılabileceği siteler, örn: db_sifresi: ["test.sirket.local"]
+                           # değeri dosyaya değil TAP_SECRET_<AD> ortam değişkenine yazılır
 browser_channel: msedge     # msedge | chrome | boş = Playwright Chromium

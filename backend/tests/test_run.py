@@ -1,3 +1,6 @@
+import dataclasses
+import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -11,10 +14,10 @@ from app.domain.policy import UrlPolicy
 LOGIN = ROOT / "tests" / "login.yaml"
 
 
-def run(test, tmp_path, policy=None):
+def run(test, tmp_path, **overrides):
     results = []
-    default, _, channel = load_config()
-    with WebRunner(policy or default, tmp_path / "art", 1500, channel) as runner:
+    config = dataclasses.replace(load_config(), timeout_ms=1500, **overrides)
+    with WebRunner(config, tmp_path / "art") as runner:
         passed = run_test(test, runner, results.append)
     return passed, results, runner.blocked
 
@@ -82,7 +85,7 @@ def test_page_cannot_call_unlisted_host(tmp_path):
     (tmp_path / "t.yaml").write_text(
         "name: n\nsteps:\n  - {action: goto, url: p.html}\n"
         "  - {action: assert_visible, target: {text: hazir}}\n", encoding="utf-8")
-    passed, _, blocked = run(load_test(tmp_path / "t.yaml"), tmp_path, UrlPolicy([], [tmp_path]))
+    passed, _, blocked = run(load_test(tmp_path / "t.yaml"), tmp_path, policy=UrlPolicy([], [tmp_path]))
     assert passed
     assert "http://blocked.invalid/x.png" in blocked
     assert "ws://socket.invalid/" in blocked

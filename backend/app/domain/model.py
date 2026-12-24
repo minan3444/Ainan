@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.domain.values import SECRET
+
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -28,18 +30,22 @@ class Target(Strict):
 
 
 class Step(Strict):
-    action: Literal["goto", "fill", "click", "assert_visible"]
+    action: Literal["goto", "fill", "click", "assert_visible", "assert_text"]
     url: str | None = None
     target: Target | None = None
     value: str | None = None
 
     @model_validator(mode="after")
     def fields_match_action(self):
-        needed = {"goto": {"url"}, "fill": {"target", "value"},
-                  "click": {"target"}, "assert_visible": {"target"}}[self.action]
+        needed = {"goto": {"url"}, "fill": {"target", "value"}, "click": {"target"},
+                  "assert_visible": {"target"}, "assert_text": {"target", "value"}}[self.action]
         given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
+        visible = [self.url, self.target and self.target.describe(),
+                   self.value if self.action != "fill" else None]
+        if any(text and SECRET.search(text) for text in visible):
+            raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
         return self
 
 
@@ -47,6 +53,7 @@ class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
     steps: list[Step]
+    teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
 
     @model_validator(mode="after")
     def has_assertion(self):

@@ -1,17 +1,18 @@
 """Playwright (Chromium) runner."""
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, expect, sync_playwright
 
+from app.adapters.files import Config
+from app.adapters.logs import log, redact, register_secret
 from app.domain.model import Step, StepResult, Target
-from app.domain.policy import UrlPolicy
 
 
 class WebRunner:
-    def __init__(self, policy: UrlPolicy, artifacts: Path, timeout_ms: int = 5000,
-                 channel: str | None = None):
-        self.policy, self.artifacts, self.timeout = policy, artifacts, timeout_ms
-        self.channel = channel
+    def __init__(self, config: Config, artifacts: Path):
+        self.policy, self.secrets, self.artifacts = config.policy, config.secrets, artifacts
+        self.timeout, self.channel = config.timeout_ms, config.browser_channel
         self.blocked: list[str] = []
 
     def __enter__(self):
@@ -37,7 +38,7 @@ class WebRunner:
         if self.policy.allows(url):
             route.continue_()
         else:
-            self.blocked.append(url.split("?")[0])
+            self._block(url)
             route.abort()
 
     def _filter_socket(self, socket):
@@ -46,7 +47,20 @@ class WebRunner:
         else:
             # connect_to_server çağrılmazsa sunucuya hiç bağlanılmaz.
             # (close() sync API'de burada kilitleniyor.)
-            self.blocked.append(socket.url.split("?")[0])
+            self._block(socket.url)
+
+    def _block(self, url: str):
+        address = url.split("?")[0]  # sorgu kısmı token içerebilir
+        self.blocked.append(address)
+        log.warning("request_blocked", extra={"data": {"url": address}})
+
+    def _fill(self, step: Step):
+        url = urlsplit(self.page.url)
+        site = "file" if url.scheme == "file" else url.netloc.lower()
+        value, is_secret = self.secrets.resolve(step.value, site)
+        if is_secret:
+            register_secret(value)
+        self._find(step.target).fill(value)
 
     def _find(self, t: Target):
         if t.role:
@@ -68,15 +82,17 @@ class WebRunner:
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
             elif step.action == "fill":
-                self._find(step.target).fill(step.value)
+                self._fill(step)
             elif step.action == "click":
                 self._find(step.target).click()
-            else:
+            elif step.action == "assert_visible":
                 expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
+            else:
+                expect(self._find(step.target)).to_contain_text(step.value, timeout=self.timeout)
             self._check_location()
         except (Error, AssertionError, PermissionError) as exc:
             # Yalnızca ilk satır: ayrıntılı Playwright günlüğü girilen değeri içerebilir.
-            error = (str(exc).strip() or type(exc).__name__).splitlines()[0]
+            error = redact((str(exc).strip() or type(exc).__name__).splitlines()[0])
             if step.value:
                 error = error.replace(step.value, "***")
             return StepResult(number=number, description=description, passed=False,
