@@ -3,17 +3,22 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from app.adapters.files import Config
 from app.adapters.logs import log, redact, register_secret
+from app.adapters.runners import healing
 from app.domain.model import Step, StepResult, Target
 
 
 class WebRunner:
-    def __init__(self, config: Config, artifacts: Path):
+    def __init__(self, config: Config, artifacts: Path, known: dict | None = None):
+        """known: önceki başarılı koşumlardan adım bilgileri (yedek bulucu için)."""
         self.policy, self.secrets, self.artifacts = config.policy, config.secrets, artifacts
         self.timeout, self.channel = config.timeout_ms, config.browser_channel
         self.blocked: list[str] = []
+        self.known = known if config.healing else None
+        self.learned: dict[str, dict] = {}
 
     def __enter__(self):
         self._pw = sync_playwright().start()
@@ -54,13 +59,31 @@ class WebRunner:
         self.blocked.append(address)
         log.warning("request_blocked", extra={"data": {"url": address}})
 
-    def _fill(self, step: Step):
+    def _fill(self, step: Step, locator):
         url = urlsplit(self.page.url)
         site = "file" if url.scheme == "file" else url.netloc.lower()
         value, is_secret = self.secrets.resolve(step.value, site)
         if is_secret:
             register_secret(value)
-        self._find(step.target).fill(value)
+        locator.fill(value)
+
+    def _locate(self, step: Step):
+        """(locator, yedek seçici veya None). Asıl hedef bulunursa bilgisi öğrenilir."""
+        locator = self._find(step.target)
+        if self.known is None or not healing.applies(step):
+            return locator, None
+        step_key = healing.key(step)
+        try:
+            locator.wait_for(state="visible", timeout=self.timeout)
+        except PlaywrightTimeout:
+            found = healing.find(self.page, self.known.get(step_key))
+            if not found:
+                raise
+            log.warning("locator_healed", extra={"data": {"selector": found[1]}})
+            return found
+        self.learned[step_key] = {"page": healing.page_identity(self.page),
+                                  "candidates": locator.evaluate(healing.CAPTURE)}
+        return locator, None
 
     def _find(self, t: Target):
         if t.role:
@@ -84,15 +107,18 @@ class WebRunner:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
         what = step.url if step.action == "goto" else step.target.describe()
         description = f"{step.action} {what}"
+        healed = None
         try:
             if step.action == "goto":
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
-            elif step.action == "fill":
-                self._fill(step)
-            elif step.action == "click":
-                self._find(step.target).click()
+            elif step.action in ("fill", "click"):
+                locator, healed = self._locate(step)
+                if step.action == "fill":
+                    self._fill(step, locator)
+                else:
+                    locator.click()
             elif step.action == "assert_visible":
                 expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
             else:
@@ -105,7 +131,7 @@ class WebRunner:
                 error = error.replace(step.value, "***")
             return StepResult(number=number, description=description, passed=False,
                               error=error, screenshot=self._screenshot(number))
-        return StepResult(number=number, description=description, passed=True)
+        return StepResult(number=number, description=description, passed=True, healed=healed)
 
     def _check_location(self):
         """Yönlendirme veya tıklama izinsiz bir sayfaya götürdüyse durdur."""

@@ -89,3 +89,4 @@ class StepResult(Strict):
     passed: bool
     error: str | None = None
     screenshot: str | None = None
+    healed: str | None = None  # asıl hedef bulunamadıysa kullanılan yedek seçici

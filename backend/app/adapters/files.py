@@ -21,6 +21,7 @@ class Config:
     browser_channel: str | None = None
     llm_allowed_urls: tuple[str, ...] = ()
     llm_ca_file: str | None = None
+    healing: bool = True
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -93,4 +94,5 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         browser_channel=data.get("browser_channel") or None,
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
         llm_ca_file=data.get("llm_ca_file") or None,
+        healing=bool(data.get("healing", True)),
     )

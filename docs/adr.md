@@ -25,6 +25,7 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 020 | Kullanıcı silinmez, devre dışı bırakılır; yetki/parola değişince oturumlar kapanır | Denetim izi korunur | Kabul |
 | 021 | Veri satırı = ayrı koşum; sütunlar {{ad}} değişkeni; sırlar satıra yazılmaz | Her veri için ayrı sonuç ve kanıt | Kabul |
 | 022 | Zamanlama: plan başına gün + saat (sunucu saati), worker içinde; günde bir kez | Ek zamanlayıcı bağımlılığı yok, tek süreç | Kabul |
+| 023 | Yedek bulucu deterministik; kayıtlı bilgi yalnız asıl hedefle geçen koşumdan güncellenir; iyileşen adım açıkça işaretlenir | Ekran değişince kırılmasın ama sessizce yanlış öğeye tıklamasın | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

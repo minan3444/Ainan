@@ -3,10 +3,11 @@ import dataclasses
 import threading
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters import library, planning, repository
-from app.adapters.db import Run, RunStep, now
+from app.adapters.db import Locator, Run, RunStep, now
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact, run_id
 from app.adapters.runners.web import WebRunner
@@ -20,6 +21,9 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
         if not run:
             return False
         job, source, row = run.id, run.version.source, run.data_row or 0
+        test_id = run.version.test_id
+        known = {item.step_key: item.saved for item in
+                 session.scalars(select(Locator).where(Locator.test_id == test_id))}
         variables = {**config.variables, **run.environment.variables}
         blocks = library.block_steps(session)
     run_id.set(job)
@@ -33,7 +37,8 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
     error = None
     try:
         test = parse_test(source, variables, blocks=blocks, row=row)
-        with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job) as runner:
+        with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job,
+                       known) as runner:
             status = "passed" if run_test(test, runner, save_step) else "failed"
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
         log.exception("run_error")
@@ -41,6 +46,9 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
     with db.begin() as session:
         run = session.get(Run, job)
         run.status, run.error, run.finished_at = status, error, now()
+        if status == "passed":  # yalnız sağlam koşumdan öğren
+            for step_key, saved in runner.learned.items():
+                session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
     log.info("run_finished", extra={"data": {"status": status}})
     run_id.set(None)
     return True

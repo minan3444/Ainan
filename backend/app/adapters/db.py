@@ -147,6 +147,7 @@ class RunStep(Base):
     passed: Mapped[bool]
     error: Mapped[str | None] = mapped_column(UnicodeText)
     screenshot: Mapped[str | None] = mapped_column(UnicodeText)
+    healed: Mapped[str | None] = mapped_column(UnicodeText)
 
 
 class AuditEntry(Base):
@@ -174,6 +175,15 @@ class Block(Base):
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     steps: Mapped[list] = mapped_column(JsonText, default=list)
+
+
+class Locator(Base):
+    """Başarılı koşumda öğrenilen yedek seçiciler (adım başına)."""
+    __tablename__ = "locators"
+    test_id: Mapped[int] = mapped_column(ForeignKey("tests.id"), primary_key=True,
+                                         autoincrement=False)
+    step_key: Mapped[str] = mapped_column(Unicode(64), primary_key=True)
+    saved: Mapped[dict] = mapped_column(JsonText, default=dict)
 
 
 class LlmSettings(Base):

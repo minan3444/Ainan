@@ -12,3 +12,4 @@
 [24.12] 09 Veritabanı .env ile seçilir (sqlite/postgresql/mssql/mysql/oracle), .env.example, `tap db`; taşınabilir şema, portlu iş alma, denetim zinciri kilidi (migration 0004) | 71 test; SQLite gerçek, diğerleri yalnız SQL betiği ile doğrulandı (sunucuda DENENMEDİ) | bu commit
 [24.12] 10 C: formla senaryo editörü, adım blokları, kopyalama. D: ortam ve kullanıcı yönetimi, devre dışı bırakma, parola değiştirme (migration 0005) | 77 test (gerçek tarayıcı dahil), ekran görüntüsü bakıldı | bu commit
 [24.12] 11 E: veri satırlarıyla koşum, JUnit + yazdır/PDF, `tap plan` (CI), gün/saat zamanlama, ekran bazlı özet (migration 0006) | 83 test (E2E dahil) | bu commit
+[24.12] 12 F: deterministik yedek bulucu (başarılı koşumdan öğrenir; yalnız tıklama/yazma, tek eşleşme, aynı sayfa; assert ve sır yazımı hariç; `healing` ayarı; migration 0007) | 86 test | bu commit

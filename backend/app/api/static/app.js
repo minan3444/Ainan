@@ -47,7 +47,7 @@ function table(columns, rows, empty) {
 
 const runTable = (runs) => table(
   ["Durum", "Test", "Ortam", "Başlatan", "Zaman", "Süre"],
-  runs.map((r) => [badge(r.status), h("a", { href: `#/runs/${r.id}` }, `${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
+  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi")), h("a", { href: `#/runs/${r.id}` }, `${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
     r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
   "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
 
@@ -165,6 +165,7 @@ async function runPage(id) {
           h("li", { class: s.passed ? "passed" : "failed" },
             h("span", {}, `${s.passed ? "✓" : "✗"} ${s.number}. ${s.description}`),
             s.error && h("div", { class: "notice" }, s.error),
+            s.healed && h("div", { class: "queued" }, `Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`),
             s.screenshot && h("img", { src: `/api/runs/${id}/steps/${s.number}/screenshot`, alt: `Adım ${s.number} ekran görüntüsü` }))))
       : h("p", { class: "muted" }, "Sonuç bekleniyor…")),
   ];

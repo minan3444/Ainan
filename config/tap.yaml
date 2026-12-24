@@ -16,3 +16,4 @@ variables: {}              # testte {{ad}} ile kullanılır, örn: base_url: "ht
 secrets: {}                # sır -> kullanılabileceği siteler, örn: db_sifresi: ["test.sirket.local"]
                            # değeri dosyaya değil TAP_SECRET_<AD> ortam değişkenine yazılır
 browser_channel: msedge     # msedge | chrome | boş = Playwright Chromium
+healing: true               # öğe bulunamazsa önceki koşumdan öğrenilen yedek seçiciler denensin mi
