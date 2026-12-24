@@ -2,15 +2,6 @@
 const root = document.getElementById("app");
 const LEVELS = ["viewer", "runner", "designer", "admin"];
 const STATUS = { queued: "Sırada", running: "Koşuyor", passed: "Geçti", failed: "Kaldı", error: "Hata" };
-const TEMPLATE = `name: Yeni test
-screen: ""      # ekran / modül, ör. "Kredi Başvurusu"
-tags: []        # ör. [smoke, regresyon]
-steps:
-  - action: goto
-    url: "{{base_url}}"
-  - action: assert_visible
-    target: {text: "Giriş"}
-`;
 const PROVIDERS = {
   anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com", model: "claude-opus-5-6" },
   gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
@@ -119,48 +110,6 @@ async function testsPage() {
   ];
 }
 
-async function editorPage(id) {
-  const test = id === "new" ? { name: "Yeni test", source: TEMPLATE } : await api(`/tests/${id}`);
-  const source = h("textarea", { spellcheck: "false", "aria-label": "Test tanımı (YAML)" });
-  source.value = test.source;
-  source.readOnly = !can("designer");
-  const notice = h("p", { class: "notice", role: "alert" });
-  const save = async () => {
-    try {
-      await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: source.value });
-      location.hash = "#/tests";
-    } catch (error) { notice.textContent = error.message; }
-  };
-  return [
-    head(test.name, can("designer") && h("button", { class: "primary", onclick: save }, "Kaydet")),
-    notice,
-    can("designer") && await draftPanel(source, notice),
-    panel("Adımlar: goto, fill, click, assert_visible, assert_text", source),
-  ];
-}
-
-async function draftPanel(source, notice) {
-  const environments = await api("/environments");
-  const select = h("select", { "aria-label": "Taslak ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
-  const sentence = h("input", { class: "grow", "aria-label": "Ne test etmek istiyorsun?",
-    placeholder: "Örn: Kullanıcı adı ve şifre ile giriş yap, 'Hoş geldiniz' yazısını gör" });
-  const button = h("button", {}, "Taslak üret");
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    notice.textContent = "";
-    button.textContent = "Üretiliyor…";
-    try {
-      const draft = await api("/drafts", "POST", { sentence: sentence.value, environment_id: Number(select.value) });
-      source.value = draft.source;
-    } catch (error) { notice.textContent = error.message; }
-    button.disabled = false;
-    button.textContent = "Taslak üret";
-  });
-  return panel("Yapay zekâ ile taslak",
-    h("div", { class: "actions" }, sentence, select, button),
-    h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."));
-}
-
 async function settingsPage() {
   const { current, allowed_urls: urls } = await api("/settings/ai");
   const provider = h("select", {}, Object.entries(PROVIDERS).map(([id, p]) => h("option", { value: id }, p.label)));
@@ -235,8 +184,9 @@ function shell(page, content) {
   return h("div", { class: "shell" },
     h("nav", { class: "side" },
       h("div", { class: "brand" }, "tap"),
-      link("#/", "Genel bakış"), link("#/tests", "Testler"), link("#/suites", "Setler"), link("#/plans", "Planlar"), can("admin") && link("#/audit", "Denetim kaydı"),
+      link("#/", "Genel bakış"), link("#/tests", "Testler"), link("#/blocks", "Adım blokları"), link("#/suites", "Setler"), link("#/plans", "Planlar"), can("admin") && link("#/audit", "Denetim kaydı"),
       can("admin") && link("#/settings", "Ayarlar"),
+      link("#/manage", "Yönetim"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, content));
 }
@@ -268,6 +218,8 @@ async function render() {
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
+    else if (page === "blocks") content = await blocksPage(id);
+    else if (page === "manage") content = await managePage();
     else if (page === "suites") content = await suitesPage(id);
     else if (page === "plans") content = await plansPage(id);
     else if (page === "batches") content = await batchPage(id);

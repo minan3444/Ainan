@@ -61,6 +61,12 @@ textarea { width: 100%; min-height: 380px; font-family: Consolas, monospace; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field span { color: var(--muted); }
 .grow { flex: 1; min-width: 240px; }
+.rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row b { min-width: 22px; color: var(--muted); }
+.row input { flex: 1; min-width: 140px; }
+.row-tools { display: flex; gap: 4px; margin-left: auto; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .checklist { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
 .check { display: flex; gap: 8px; align-items: center; }
 .actions { flex-wrap: wrap; }
@@ -72,3 +78,4 @@ textarea { width: 100%; min-height: 380px; font-family: Consolas, monospace; }
   .brand { padding: 0 10px; } .side .user { margin: 0 0 0 auto; }
   main { padding: 16px; }
 }
+.actions + .panel, .actions + div { margin-top: 12px; }

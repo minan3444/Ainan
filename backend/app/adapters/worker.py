@@ -4,7 +4,7 @@ import threading
 
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import repository
+from app.adapters import library, repository
 from app.adapters.db import Run, RunStep, now
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact, run_id
@@ -20,6 +20,7 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
             return False
         job, source = run.id, run.version.source
         variables = {**config.variables, **run.environment.variables}
+        blocks = library.block_steps(session)
     run_id.set(job)
     log.info("run_started")
 
@@ -30,7 +31,7 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
 
     error = None
     try:
-        test = parse_test(source, variables)
+        test = parse_test(source, variables, blocks=blocks)
         with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job) as runner:
             status = "passed" if run_test(test, runner, save_step) else "failed"
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı

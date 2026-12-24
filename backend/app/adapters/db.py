@@ -6,7 +6,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config as AlembicConfig
 from sqlalchemy import (DateTime, ForeignKey, Identity, Unicode, UnicodeText, UniqueConstraint,
-                        create_engine, event)
+                        create_engine, event, true)
 from sqlalchemy.dialects import mssql, mysql, oracle
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -67,6 +67,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(Unicode(16))
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None]
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 class LoginSession(Base):
@@ -164,6 +165,14 @@ class AuditLock(Base):
     __tablename__ = "audit_lock"
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     writes: Mapped[int] = mapped_column(default=0)
+
+
+class Block(Base):
+    """Senaryolarda tekrar kullanılan adım grubu."""
+    __tablename__ = "blocks"
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    steps: Mapped[list] = mapped_column(JsonText, default=list)
 
 
 class LlmSettings(Base):

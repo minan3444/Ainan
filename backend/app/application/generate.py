@@ -23,6 +23,8 @@ def _parse(reply: str, sentence: str) -> TestCase:
         raise ValueError("yanıtta JSON yok")
     case = TestCase.model_validate(json.loads(reply[start:end + 1]))
     for step in case.steps + case.teardown:
+        if step.action == "use":
+            raise ValueError("use eylemi kullanılamaz")
         if step.action == "goto" and step.url != "{{base_url}}":
             raise ValueError('goto url "{{base_url}}" olmalı')
         match = SECRET.search(step.value or "")

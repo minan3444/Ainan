@@ -1,0 +1,108 @@
+"""Ortam, kullanıcı, parola ve adım bloğu uç noktaları."""
+from collections.abc import Callable
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import sessionmaker
+
+from app.adapters import library, security
+from app.adapters.db import Block, Environment, User
+from app.adapters.logs import register_secret
+
+
+class EnvironmentBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    variables: dict[str, str] = Field(max_length=50)
+
+
+class UserBody(BaseModel):
+    username: str = Field(min_length=2, max_length=64, pattern=r"^[\w.\-@]+$")
+    password: str = Field(max_length=200)
+    role: str
+
+
+class UserUpdate(BaseModel):
+    role: str
+    active: bool
+    password: str = Field(default="", max_length=200)
+
+
+class PasswordBody(BaseModel):
+    old: str = Field(max_length=200)
+    new: str = Field(max_length=200)
+
+
+class BlockBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    steps: list[dict] = Field(min_length=1, max_length=200)
+
+
+def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
+    routes = APIRouter(prefix="/api")
+
+    def write(action, *args):
+        """İşlemi tek transaction'da yapar; kural ihlali 422 döner."""
+        try:
+            with db.begin() as session:
+                result = action(session, *args)
+                return {"id": getattr(result, "id", None)}
+        except ValidationError as exc:
+            raise HTTPException(422, "; ".join(e["msg"] for e in exc.errors())) from None
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @routes.get("/environments")
+    def environments(user: User = require("viewer")):
+        with db.begin() as session:
+            return [{"id": e.id, "name": e.name, "variables": e.variables}
+                    for e in session.scalars(select(Environment).order_by(Environment.id))]
+
+    @routes.post("/environments", status_code=201)
+    def create_environment(body: EnvironmentBody, user: User = require("admin")):
+        return write(library.save_environment, user.username, None, body.name, body.variables)
+
+    @routes.put("/environments/{environment_id}")
+    def update_environment(environment_id: int, body: EnvironmentBody,
+                           user: User = require("admin")):
+        return write(library.save_environment, user.username, environment_id, body.name,
+                     body.variables)
+
+    @routes.get("/blocks")
+    def blocks(user: User = require("viewer")):
+        with db.begin() as session:
+            return [{"id": b.id, "name": b.name, "steps": b.steps}
+                    for b in session.scalars(select(Block).order_by(Block.name))]
+
+    @routes.post("/blocks", status_code=201)
+    def create_block(body: BlockBody, user: User = require("designer")):
+        return write(library.save_block, user.username, None, body.name, body.steps)
+
+    @routes.put("/blocks/{block_id}")
+    def update_block(block_id: int, body: BlockBody, user: User = require("designer")):
+        return write(library.save_block, user.username, block_id, body.name, body.steps)
+
+    @routes.get("/users")
+    def users(user: User = require("admin")):
+        with db.begin() as session:
+            return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active}
+                    for u in session.scalars(select(User).order_by(User.username))]
+
+    @routes.post("/users", status_code=201)
+    def create_user(body: UserBody, user: User = require("admin")):
+        register_secret(body.password)
+        return write(library.add_user, user.username, body.username, body.password, body.role)
+
+    @routes.put("/users/{user_id}")
+    def update_user(user_id: int, body: UserUpdate, user: User = require("admin")):
+        register_secret(body.password)
+        return write(security.update_user, user.username, user_id, body.role, body.active,
+                     body.password)
+
+    @routes.post("/password")
+    def change_password(body: PasswordBody, request: Request, user: User = require("viewer")):
+        register_secret(body.new)
+        return write(security.change_password, user.id, body.old, body.new,
+                     request.cookies[cookie])
+
+    return routes

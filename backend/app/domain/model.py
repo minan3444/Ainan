@@ -30,7 +30,7 @@ class Target(Strict):
 
 
 class Step(Strict):
-    action: Literal["goto", "fill", "click", "assert_visible", "assert_text"]
+    action: Literal["goto", "fill", "click", "assert_visible", "assert_text", "use"]
     url: str | None = None
     target: Target | None = None
     value: str | None = None
@@ -38,7 +38,8 @@ class Step(Strict):
     @model_validator(mode="after")
     def fields_match_action(self):
         needed = {"goto": {"url"}, "fill": {"target", "value"}, "click": {"target"},
-                  "assert_visible": {"target"}, "assert_text": {"target", "value"}}[self.action]
+                  "assert_visible": {"target"}, "assert_text": {"target", "value"},
+                  "use": {"value"}}[self.action]  # use: adım bloğu adı
         given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")

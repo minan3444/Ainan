@@ -1,0 +1,182 @@
+// Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
+const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", assert_visible: "Görünür olmalı",
+  assert_text: "Metni içermeli", use: "Adım bloğu kullan" };
+const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", role: "Başka rol" };
+
+function targetKind(target = {}) {
+  if (target.role === "button" || target.role === "link") return target.role;
+  return target.role ? "role" : ["label", "text", "test_id"].find((k) => target[k] != null) || "button";
+}
+
+// steps dizisini yerinde değiştirir.
+function stepsEditor(steps, blocks, readOnly) {
+  const list = h("div", { class: "rows" });
+  const input = (label, value, onInput, placeholder) => {
+    const node = h("input", { "aria-label": label, placeholder: placeholder || label, value: value ?? "" });
+    node.addEventListener("input", () => onInput(node.value));
+    node.disabled = readOnly;
+    return node;
+  };
+  const choose = (label, entries, value, onChange) => {
+    const node = h("select", { "aria-label": label }, entries.map(([v, text]) => h("option", { value: v }, text)));
+    node.value = value;
+    node.disabled = readOnly;
+    node.addEventListener("change", () => onChange(node.value));
+    return node;
+  };
+  const move = (from, to) => { steps.splice(to, 0, ...steps.splice(from, 1)); draw(); };
+
+  function row(step, i) {
+    const n = i + 1;
+    const fields = [];
+    const actions = Object.entries(ACTIONS).filter(([key]) => key !== "use" || blocks.length);
+    fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
+    if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+    else if (step.action === "use") {
+      fields.push(choose(`Blok ${n}`, blocks.map((b) => [b.name, b.name]), step.value, (v) => (step.value = v)));
+    } else {
+      const kind = targetKind(step.target);
+      const main = kind === "button" || kind === "link" ? step.target.name : kind === "role" ? step.target.role : step.target[kind];
+      const setTarget = (k, value, name) => {
+        step.target = k === "button" || k === "link" ? { role: k, ...(value && { name: value }) }
+          : k === "role" ? { role: value, ...(name && { name }) } : { [k]: value };
+      };
+      fields.push(choose(`Öğe türü ${n}`, Object.entries(TARGETS), kind, (k) => { setTarget(k, main || ""); draw(); }));
+      fields.push(input(`Öğe ${n}`, main, (v) => setTarget(kind, v, step.target.name),
+        kind === "role" ? "Rol (ör. heading)" : "Ekranda görünen ad"));
+      if (kind === "role") fields.push(input(`Ad ${n}`, step.target.name, (v) => setTarget("role", step.target.role, v), "Ad (isteğe bağlı)"));
+      if (step.action === "fill" || step.action === "assert_text") {
+        fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Değer"));
+      }
+    }
+    return h("div", { class: "row" }, h("b", {}, String(n)), fields, !readOnly && h("span", { class: "row-tools" },
+      h("button", { type: "button", "aria-label": `${n}. adımı yukarı al`, onclick: () => i && move(i, i - 1) }, "↑"),
+      h("button", { type: "button", "aria-label": `${n}. adımı aşağı al`, onclick: () => i < steps.length - 1 && move(i, i + 1) }, "↓"),
+      h("button", { type: "button", "aria-label": `${n}. adımı sil`, onclick: () => { steps.splice(i, 1); draw(); } }, "✕")));
+  }
+
+  function draw() {
+    list.replaceChildren(...steps.map(row));
+  }
+  draw();
+  return h("div", {}, list, !readOnly && h("button", { type: "button",
+    onclick: () => { steps.push(newStep("click", blocks)); draw(); } }, "+ Adım ekle"));
+}
+
+function newStep(action, blocks) {
+  if (action === "goto") return { action, url: "{{base_url}}" };
+  if (action === "use") return { action, value: blocks[0].name };
+  const step = { action, target: action === "fill" ? { label: "" } : { role: "button" } };
+  if (action === "fill" || action === "assert_text") step.value = "";
+  return step;
+}
+
+const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
+  steps: [{ action: "goto", url: "{{base_url}}" }, { action: "assert_visible", target: { text: "Giriş" } }] });
+
+async function editorPage(id) {
+  const [test, blocks] = await Promise.all([
+    id === "new" ? { name: "Yeni test", case: NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
+  const readOnly = !can("designer");
+  const notice = h("p", { class: "notice", role: "alert" });
+  const body = h("div");
+  let data = test.case;
+  let source = null; // YAML görünümündeyken metin alanı
+
+  const showForm = () => {
+    source = null;
+    const text = (label, value, onInput, placeholder) => {
+      const node = h("input", { value: value ?? "", placeholder });
+      node.addEventListener("input", () => onInput(node.value));
+      node.disabled = readOnly;
+      return field(label, node);
+    };
+    data.steps = data.steps || [];
+    body.replaceChildren(
+      panel(null, h("div", { class: "grid3" },
+        text("Senaryo adı", data.name, (v) => (data.name = v)),
+        text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
+        text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"))),
+      panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)));
+  };
+  const showYaml = async () => {
+    source = h("textarea", { spellcheck: "false", "aria-label": "Test tanımı (YAML)" });
+    source.value = (await api("/convert", "POST", { case: data })).source;
+    source.readOnly = readOnly;
+    body.replaceChildren(panel("Adımlar: goto, fill, click, assert_visible, assert_text, use", source));
+  };
+  const toggle = h("button", { type: "button" }, "YAML görünümü");
+  toggle.addEventListener("click", action(notice, async () => {
+    if (source) {
+      data = (await api("/convert", "POST", { source: source.value })).case;
+      showForm();
+    } else await showYaml();
+    toggle.textContent = source ? "Form görünümü" : "YAML görünümü";
+  }));
+
+  const save = action(notice, async () => {
+    const text = source ? source.value : (await api("/convert", "POST", { case: data })).source;
+    await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text });
+    location.hash = "#/tests";
+  });
+  const copy = action(notice, async () => {
+    const text = (await api("/convert", "POST", { case: { ...data, name: `${data.name} (kopya)` } })).source;
+    const saved = await api("/tests", "POST", { source: text });
+    location.hash = `#/tests/${saved.id}`;
+  });
+  const draft = !readOnly && await draftPanel((result) => {
+    data = result.case;
+    showForm();
+    toggle.textContent = "YAML görünümü";
+  }, notice);
+
+  showForm();
+  return [
+    head(test.name, toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
+      !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet")),
+    notice, draft, body,
+  ];
+}
+
+async function draftPanel(apply, notice) {
+  const environments = await api("/environments");
+  const select = h("select", { "aria-label": "Taslak ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
+  const sentence = h("input", { class: "grow", "aria-label": "Ne test etmek istiyorsun?",
+    placeholder: "Örn: Kullanıcı adı ve şifre ile giriş yap, 'Hoş geldiniz' yazısını gör" });
+  const button = h("button", {}, "Taslak üret");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    notice.textContent = "";
+    button.textContent = "Üretiliyor…";
+    try {
+      apply(await api("/drafts", "POST", { sentence: sentence.value, environment_id: Number(select.value) }));
+    } catch (error) { notice.textContent = error.message; }
+    button.disabled = false;
+    button.textContent = "Taslak üret";
+  });
+  return panel("Yapay zekâ ile taslak",
+    h("div", { class: "actions" }, sentence, select, button),
+    h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."));
+}
+
+async function blocksPage(id) {
+  const blocks = await api("/blocks");
+  const current = blocks.find((b) => String(b.id) === id);
+  const steps = current ? structuredClone(current.steps) : [];
+  const notice = h("p", { class: "notice", role: "alert" });
+  const name = h("input", { value: current?.name, placeholder: "ör. Giriş yap" });
+  const save = action(notice, async () => {
+    await api(current ? `/blocks/${current.id}` : "/blocks", current ? "PUT" : "POST", { name: name.value, steps });
+    if (location.hash === "#/blocks") render(); else location.hash = "#/blocks";
+  });
+  return [
+    head("Adım blokları"),
+    h("p", { class: "muted" }, "Sık tekrarlanan adımları bir kez yazın; senaryolarda \"Adım bloğu kullan\" ile çağırın. Bloğu değiştirince kullanan tüm senaryolar güncellenir."),
+    notice,
+    panel(null, table(["Blok", "Adım sayısı"],
+      blocks.map((b) => [h("a", { href: `#/blocks/${b.id}` }, b.name), b.steps.length]), "Henüz blok yok.")),
+    can("designer") && panel(current ? `Bloğu düzenle: ${current.name}` : "Yeni blok",
+      field("Blok adı", name), stepsEditor(steps, [], false),
+      h("p", {}, h("button", { class: "primary", onclick: save }, "Bloğu kaydet"))),
+  ];
+}

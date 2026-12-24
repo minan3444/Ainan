@@ -21,6 +21,8 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 016 | Set = kural (ekran/etiket) + elle seçim; Plan = setler + ortam; toplu koşum aynı kuyruğu kullanır | Yüzlerce senaryoda elle liste bakımı olmasın | Kabul |
 | 017 | Uygulama veritabanı `.env` (DB_*) ile seçilir; uzak sunucuda TLS + sertifika doğrulama varsayılan | Kurum standardı ne ise o; parola kodda/git'te yok | Kabul |
 | 018 | Taşınabilir şema: metinler Unicode, JSON metin olarak, mikrosaniyeli zaman; iş alma koşullu UPDATE; audit yazımı satır kilidiyle | Aynı davranış 5 veritabanında | Kabul |
+| 019 | Senaryo formla veya YAML ile yazılır; adım bloğu koşum anında açılır; blok adı değişmez, blok içinde blok yok | YAML bilmeyen de yazar; tekrar tek yerden bakılır | Kabul |
+| 020 | Kullanıcı silinmez, devre dışı bırakılır; yetki/parola değişince oturumlar kapanır | Denetim izi korunur | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

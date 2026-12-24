@@ -39,9 +39,27 @@ def load_yaml(text: str) -> dict:
     return data
 
 
-def parse_test(text: str, variables: dict[str, str], base: Path | None = None) -> TestCase:
+def expand(data: dict, blocks: dict[str, list]) -> dict:
+    """"use" adımlarını bloğun adımlarıyla değiştirir."""
+    for section in ("steps", "teardown"):
+        if not isinstance(data.get(section), list):
+            continue
+        steps = []
+        for step in data[section]:
+            if isinstance(step, dict) and step.get("action") == "use":
+                if step.get("value") not in blocks:
+                    raise ValueError(f"adım bloğu bulunamadı: {step.get('value')}")
+                steps.extend(blocks[step["value"]])
+            else:
+                steps.append(step)
+        data[section] = steps
+    return data
+
+
+def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
+               blocks: dict[str, list] | None = None) -> TestCase:
     """Göreli url'ler yalnızca dosyadan okunan testlerde (base verilince) çözülür."""
-    data = render(load_yaml(text), variables)
+    data = render(expand(load_yaml(text), blocks or {}), variables)
     for section in ("steps", "teardown"):
         steps = data.get(section)
         for step in steps if isinstance(steps, list) else []:

@@ -5,9 +5,9 @@ from datetime import timedelta
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.adapters import audit
+from app.adapters import audit, library
 from app.adapters.db import Environment, Project, Run, Test, TestVersion, now
-from app.adapters.files import load_yaml, parse_test
+from app.adapters.files import expand, load_yaml, parse_test
 from app.domain.values import VARIABLE
 
 LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
@@ -22,8 +22,10 @@ def seed(db: Session, demo_url: str) -> None:
 
 def save_test(db: Session, source: str, actor: str, test_id: int | None = None) -> Test:
     """Yapıyı doğrular ve yeni sürüm ekler. Değişkenler koşum anında çözülür."""
-    placeholders = {name: "x" for name in VARIABLE.findall(str(load_yaml(source)))}
-    case = parse_test(source, placeholders)
+    blocks = library.block_steps(db)
+    used = str(expand(load_yaml(source), blocks))
+    placeholders = {name: "x" for name in VARIABLE.findall(used)}
+    case = parse_test(source, placeholders, blocks=blocks)
     if test_id is None:
         test = Test(project_id=db.scalar(select(Project.id).limit(1)), name=case.name)
         db.add(test)

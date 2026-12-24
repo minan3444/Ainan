@@ -18,12 +18,12 @@ from yaml import YAMLError
 
 from app.adapters import ai, audit, repository, security
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Run, Test, User, now
-from app.adapters.files import Config
+from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
-from app.api import planning
+from app.api import manage, planning
 from app.application.generate import draft_test
 
 STATIC = Path(__file__).parent / "static"
@@ -60,6 +60,15 @@ class AiSettings(BaseModel):
 class DraftRequest(BaseModel):
     sentence: str = Field(min_length=5, max_length=2000)
     environment_id: int
+
+
+class Conversion(BaseModel):
+    source: str | None = Field(default=None, max_length=50_000)
+    case: dict | None = None
+
+
+def to_yaml(data: dict) -> str:
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
 
 def run_summary(run: Run) -> dict:
@@ -151,11 +160,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 "recent": [run_summary(run) for run in recent],
             }
 
-    @app.get("/api/environments")
-    def environments(user: User = require("viewer")):
-        with db.begin() as session:
-            return [{"id": e.id, "name": e.name} for e in session.scalars(select(Environment))]
-
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
@@ -173,7 +177,18 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             if not test:
                 raise LookupError("test bulunamadı")
             return {"id": test.id, "name": test.name, "version": test.versions[-1].number,
-                    "source": test.versions[-1].source}
+                    "source": test.versions[-1].source,
+                    "case": load_yaml(test.versions[-1].source)}
+
+    @app.post("/api/convert")
+    def convert(body: Conversion, user: User = require("viewer")):
+        """Form görünümü ↔ YAML. Doğrulama kayıt sırasında yapılır."""
+        try:
+            if body.case is not None:
+                return {"source": to_yaml(body.case)}
+            return {"case": load_yaml(body.source or "")}
+        except (ValueError, YAMLError):
+            raise HTTPException(422, "YAML okunamadı") from None
 
     def save(body: TestSource, user: User, test_id: int | None):
         try:
@@ -288,9 +303,10 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             with db.begin() as session:
                 audit.record(session, user.username, "ai.draft_requested",
                              model=model.model, sentence_length=len(body.sentence))
-        return {"source": yaml.safe_dump(case.model_dump(exclude_none=True, exclude_defaults=True),
-                                         allow_unicode=True, sort_keys=False)}
+        data = case.model_dump(exclude_none=True, exclude_defaults=True)
+        return {"source": to_yaml(data), "case": data}
 
     app.include_router(planning.router(db, require, run_summary))
+    app.include_router(manage.router(db, require, COOKIE))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app
