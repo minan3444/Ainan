@@ -11,7 +11,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 ## Özellikler
 - Kayıt ederek senaryo: `tap record <adres> --out test.yaml` (tıkladıkça adım üretir, parolayı dosyaya yazmaz)
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
-- Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama
+- Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama, API yanıtı doğrulama
 - Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme)
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi

@@ -32,3 +32,6 @@
 [25.12] 29 Mobil: Android/iOS senaryoları, Appium runner, cihaz havuzu, ajan yönlendirme, back/swipe, migration 0014 | sahte Appium ile testler; gerçek cihaz DENENMEDİ | bu commit
 [25.12] 30 Kalan adımda konsol/ağ kanıtı (girilen değerler maskeli), otomatik tekrar, Teams/e-posta bildirimi, migration 0015 | yerel test sunucusuyla; gerçek Teams/SMTP DENENMEDİ | bu commit
 [25.12] 31 tap record: tarayıcıda yaparak senaryo üretme (Alt+tık doğrulama, gizli alanlar sır olur) | kayıt + yeniden koşum testi | bu commit
+[25.12] 32 assert_response adımı; güvenlik düzeltmeleri (yüklemede ağ yolu, kayıtta sayfa kaynaklı adım); mobil bekleme açıklaması | testler | bu commit
+[25.12] 33 Pipeline komutu: sonuç beklerken kopan bağlantı yeniden denenir (yük altında test_https bununla kalmıştı) | 159 test | bu commit
+[25.12] 34 AÇIK: bir tam test koşumu test_data_reports veri satırı testinde takıldı; 6 tekrarda oluşmadı, neden bilinmiyor | - | bu commit

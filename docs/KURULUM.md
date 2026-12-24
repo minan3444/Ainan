@@ -46,6 +46,17 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
+## API yanıtı doğrulama
+```yaml
+  - action: assert_response
+    url: "{{base_url}}/api/musteri/1"
+    method: GET              # GET | POST | PUT | PATCH | DELETE
+    status: 200              # boşsa 200
+    value: "aktif"           # yanıtta geçmesi beklenen metin (isteğe bağlı)
+```
+İstek tarayıcının çerezleriyle gider (önceki adımlarda giriş yapılmışsa oturumlu olur). Adres `allowed_hosts`
+listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Yalnız web senaryolarında.
+
 ## Kayıt ederek senaryo oluşturma
 `.\tap record https://test.kurum.local/giris --out tests\giris.yaml --name "Giriş"` bir tarayıcı açar. Ekranı
 normal kullanın; **Alt + tıklama** "bu görünür olmalı" doğrulaması ekler; bitince pencereyi kapatın. Dosyanın

@@ -117,3 +117,19 @@ def test_notify_settings_are_checked():
     with pytest.raises(ValueError, match="starttls"):
         notify_settings.parse({"smtp": {"host": "m", "sender": "a@b", "to": ["c@d"], "user": "u",
                                         "starttls": False}})
+
+
+def test_api_response_is_checked_within_the_allow_list(tmp_path, site):
+    def run(extra, url=None):
+        seen = []
+        source = f"name: api\nsteps:\n  - {{action: assert_response, url: \"{url or f'http://{site}/'}\"{extra}}}\n"
+        status = execute({"source": source, "variables": {}, "blocks": {}, "row": 0, "known": {}},
+                         config_for(site), tmp_path, seen.append)[0]
+        return status, seen[0].error
+
+    assert run(", value: Kaydet") == ("passed", None)
+    assert run(', method: POST, body: \'{"a": 1}\'')[0] == "passed"
+    assert "gelen 500" in run("", f"http://{site}/yok")[1]
+    assert run(", status: 500", f"http://{site}/yok")[0] == "passed"
+    assert run(", value: boyle-bir-metin-yok")[1] == "yanıtta beklenen metin yok"
+    assert "izin listesinde değil" in run("", "http://baska.example/")[1]

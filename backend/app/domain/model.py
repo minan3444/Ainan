@@ -35,14 +35,15 @@ class Target(Strict):
 FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"target", "value"},
           "select": {"target", "value"}, "press": {"target", "value"}, "upload": {"target", "value"},
           "assert_visible": {"target"}, "assert_hidden": {"target"}, "assert_text": {"target", "value"},
-          "assert_url": {"value"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
+          "assert_url": {"value"}, "assert_response": {"url"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
 
 
 SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
-WEB_ONLY = {"hover", "select", "upload", "assert_url"}
+WEB_ONLY = {"hover", "select", "upload", "assert_url", "assert_response"}
+HTTP_ONLY = ("method", "body", "status")  # yalnız assert_response
 
 
 class Step(Strict):
@@ -50,15 +51,22 @@ class Step(Strict):
     url: str | None = None
     target: Target | None = None
     value: str | None = None
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] | None = None  # boşsa GET
+    body: str | None = Field(default=None, max_length=20_000)               # istek gövdesi
+    status: int | None = Field(default=None, ge=100, le=599)                # beklenen kod, boşsa 200
     optional: bool = False  # öğe yoksa atla (ör. her zaman çıkmayan açılır pencere)
 
     @model_validator(mode="after")
     def fields_match_action(self):
         needed = FIELDS[self.action]
         given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
+        if self.action == "assert_response":
+            given -= {"value"}  # isteğe bağlı: yanıtta geçmesi beklenen metin
+        elif any(getattr(self, k) is not None for k in HTTP_ONLY):
+            raise ValueError(f"{self.action}: {', '.join(HTTP_ONLY)} yalnız assert_response içindir")
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
-        visible = [self.url, self.target and self.target.describe(),
+        visible = [self.url, self.body, self.target and self.target.describe(),
                    self.value if self.action != "fill" else None]
         if any(text and SECRET.search(text) for text in visible):
             raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")

@@ -39,7 +39,8 @@ def test_every_step_type_on_a_real_page(tmp_path):
     assert results[1].error is None and "atlandı" in results[2].error
 
 
-@pytest.mark.parametrize("name", ["config/tap.yaml", "backend/tests/fixtures/../../app/cli.py", "C:/Windows/win.ini"])
+@pytest.mark.parametrize("name", ["config/tap.yaml", "backend/tests/fixtures/../../app/cli.py", "C:/Windows/win.ini", "//sunucu/paylasim/a.txt",
+                                  "\\\\sunucu\\paylasim\\a.txt"])
 def test_upload_cannot_read_outside_allowed_folders(tmp_path, name):
     with WebRunner(load_config(), tmp_path) as runner:
         runner.execute(1, steps({"action": "goto", "url": PAGE})[0])

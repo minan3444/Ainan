@@ -1,7 +1,7 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
 const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
   hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
-  assert_text: "Metni içermeli", assert_url: "Adres içermeli", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
+  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
@@ -38,7 +38,17 @@ function stepsEditor(steps, blocks, readOnly) {
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
     if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
     else if (step.action === "assert_url") fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Adresin içereceği metin"));
-    else if (step.action === "back") fields.push(h("span", { class: "muted" }, "önceki ekrana döner"));
+    else if (step.action === "assert_response") {
+      const optional = (key, label, hint, convert = (v) => v) => input(`${label} ${n}`, step[key] ?? "", (v) => {
+        if (v === "") delete step[key]; else step[key] = convert(v);
+      }, hint);
+      fields.push(choose(`Yöntem ${n}`, ["GET", "POST", "PUT", "PATCH", "DELETE"].map((k) => [k, k]), step.method || "GET",
+        (v) => (step.method = v)));
+      fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+      fields.push(optional("body", "Gövde", "İstek gövdesi (JSON)"));
+      fields.push(optional("status", "Durum kodu", "200", Number));
+      fields.push(optional("value", "Yanıtta geçmeli", "Yanıtta geçmeli"));
+    } else if (step.action === "back") fields.push(h("span", { class: "muted" }, "önceki ekrana döner"));
     else if (step.action === "swipe") fields.push(choose(`Yön ${n}`, SWIPES, step.value, (v) => (step.value = v)));
     else if (step.action === "use") {
       fields.push(choose(`Blok ${n}`, blocks.map((b) => [b.name, b.name]), step.value, (v) => (step.value = v)));
@@ -92,6 +102,7 @@ function newStep(action, blocks) {
   if (action === "use") return { action, value: blocks[0].name };
   if (action === "assert_url") return { action, value: "" };
   if (action === "back") return { action };
+  if (action === "assert_response") return { action, url: "{{base_url}}" };
   if (action === "swipe") return { action, value: "up" };
   const step = { action, target: ["fill", "select", "upload"].includes(action) ? { label: "" } : { role: "button" } };
   if (action === "press") step.value = "Enter";

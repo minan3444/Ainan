@@ -130,7 +130,12 @@ def _secret_name(raw: str) -> str:
 
 
 def _clean_step(data: dict) -> dict:
+    """Sayfadaki betikler de bu kanalı çağırabilir: yalnız kayda ait eylemler ve düz değer kabul edilir."""
+    if data.get("action") not in ("click", "fill", "select", "press", "assert_visible"):
+        raise ValueError("kayıtta beklenmeyen eylem")
     step = {"action": data["action"], "target": data["target"]}
+    if "{{" in str(data.get("value") or ""):
+        raise ValueError("kayıtta {{ }} içeren değer alınamaz")
     if data.get("secret"):
         step["value"] = f"{{{{secret:{_secret_name(data['secret'])}}}}}"
     elif data.get("value") is not None:

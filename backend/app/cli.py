@@ -192,7 +192,10 @@ def remote_plan(name: str, server: str, junit: Path | None, timeout_minutes: int
             return 2
         batch = reply.json()["batch_id"]
         while True:
-            result = api.get(f"/api/pipeline/runs/{batch}").raise_for_status().json()
+            try:
+                result = api.get(f"/api/pipeline/runs/{batch}").raise_for_status().json()
+            except httpx.TransportError:  # kopan bağlantı build'i düşürmesin; süre sınırı geçerli
+                result = {"done": False}
             if result["done"]:
                 break
             if time.monotonic() > deadline:

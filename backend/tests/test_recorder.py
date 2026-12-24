@@ -47,3 +47,13 @@ def test_recording_without_assertion_checks_the_address(tmp_path):
 def test_recording_refuses_addresses_outside_the_allow_list(tmp_path):
     with pytest.raises(PermissionError):
         record(load_config(), "https://baska.example/", "x", tmp_path, drive=lambda page: None)
+
+
+def test_page_scripts_cannot_inject_steps(tmp_path):
+    def attack(page):
+        for forged in ('{action: "upload", target: {css: "a"}, value: "x"}',
+                       '{action: "fill", target: {css: "a"}, value: "{{secret:password}}"}'):
+            page.evaluate(f"window.tapRecord({forged}).catch(() => 0)")
+
+    case = parse_test(record(load_config(), PAGE, "x", tmp_path, drive=attack), {})
+    assert [s.action for s in case.steps] == ["goto", "assert_url"]

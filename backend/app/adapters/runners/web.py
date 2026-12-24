@@ -130,6 +130,26 @@ class WebRunner:
             return self.page.get_by_text(t.text)
         return self.page.get_by_test_id(t.test_id)
 
+    def _check_response(self, step: Step):
+        """Tarayıcının çerezleriyle istek atar (ekranda girişten sonra API doğrulanabilir).
+
+        Sayfa süzgecinden geçmediği için adres burada denetlenir; yönlendirme izlenmez.
+        """
+        if not (step.url.startswith(("http://", "https://")) and self.policy.allows(step.url)):
+            raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
+        headers = {"Content-Type": "application/json"} if step.body else None
+        reply = self.page.context.request.fetch(
+            step.url, method=step.method or "GET", data=step.body, headers=headers,
+            max_redirects=0, timeout=self.timeout)
+        try:  # hata mesajına yanıt içeriği yazılmaz
+            expected = step.status or 200
+            if reply.status != expected:
+                raise AssertionError(f"beklenen durum {expected}, gelen {reply.status}")
+            if step.value and step.value not in reply.text():
+                raise AssertionError("yanıtta beklenen metin yok")
+        finally:
+            reply.dispose()
+
     def _act(self, step: Step, locator):
         if step.action == "fill":
             self._fill(step, locator)
@@ -146,6 +166,8 @@ class WebRunner:
 
     def _upload_path(self, name: str) -> Path:
         """Yalnız izinli klasörlerdeki dosya yüklenir: test yazan, sunucudan dosya sızdıramaz."""
+        if name.replace("\\", "/").startswith("//"):  # ağ yolu çözülürken bile dışarı bağlanılır
+            raise PermissionError("dosya izinli klasörlerde değil (config/tap.yaml file_roots)")
         path = (ROOT / name).resolve()
         if not self.policy.allows(path.as_uri()):
             raise PermissionError("dosya izinli klasörlerde değil (config/tap.yaml file_roots)")
@@ -172,7 +194,8 @@ class WebRunner:
 
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
-        what = (step.url if step.action == "goto" else
+        what = (f"{step.method or 'GET'} {step.url}" if step.action == "assert_response" else
+                step.url if step.action == "goto" else
                 step.target.describe() if step.target else step.value or "")
         description = f"{step.action} {what}".strip()
         healed = None
@@ -181,6 +204,8 @@ class WebRunner:
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
+            elif step.action == "assert_response":
+                self._check_response(step)
             elif step.action == "back":
                 self.page.go_back()
             elif step.action == "swipe":

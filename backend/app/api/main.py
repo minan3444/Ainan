@@ -88,7 +88,7 @@ def run_summary(run: Run) -> dict:
             "test": run.version.test.name, "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
-            "healed": any(s.healed for s in run.steps), "tries": run.tries,
+            "healed": any(s.healed for s in run.steps), "tries": run.tries, "platform": run.platform,
             "created_at": run.created_at.isoformat() + "Z", "seconds": stats.seconds(run)}
 
 
