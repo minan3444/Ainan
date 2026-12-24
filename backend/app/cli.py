@@ -7,6 +7,9 @@
   tap plan "<ad>" [--junit rapor.xml]  planı hemen koş (CI/CD için)
   tap cleanup                          saklama süresi dolan ekran görüntülerini sil
   tap ldap [kullanıcı]                 LDAP ayarını ve bir kullanıcının rolünü dene
+  tap agent --server https://...       bu makineyi koşum ajanı yap (anahtar: TAP_AGENT_TOKEN)
+  tap plan "<ad>" --server https://... planı merkezde koştur (anahtar: TAP_PIPELINE_TOKEN)
+  tap serve --host 0.0.0.0 --cert sunucu.pem --key sunucu.key
 """
 import argparse
 import getpass
@@ -17,6 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
+import httpx
 import uvicorn
 import yaml
 from dotenv import load_dotenv
@@ -25,10 +29,11 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.adapters import agent as agent_client
 from app.adapters import audit, database, directory, planning, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
-from app.adapters.logs import log, redact, run_id, setup_logging
+from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one, work
@@ -143,18 +148,72 @@ def check_ldap(username: str | None) -> int:
     return 0
 
 
-def serve(port: int) -> int:
+def agent(server: str, slots: int, ca_file: str | None) -> int:
+    token = os.environ.get("TAP_AGENT_TOKEN", "")
+    if not token:
+        print("HATA: TAP_AGENT_TOKEN tanımlı değil (.env dosyasına yazın)", file=sys.stderr)
+        return 2
+    register_secret(token)
+    setup_logging(ROOT / "logs")
+    print(f"Ajan çalışıyor: {server}  ({slots} tarayıcı; durdurmak için Ctrl+C)")
+    try:
+        agent_client.work(server, token, load_config(), threading.Event(), slots, ca_file)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def remote_plan(name: str, server: str, junit: Path | None, timeout_minutes: int,
+                ca_file: str | None) -> int:
+    """Pipeline kapısı: 0 yalnız her senaryo geçtiyse."""
+    token = os.environ.get("TAP_PIPELINE_TOKEN", "")
+    if not token:
+        print("HATA: TAP_PIPELINE_TOKEN tanımlı değil", file=sys.stderr)
+        return 2
+    register_secret(token)
+    deadline = time.monotonic() + timeout_minutes * 60
+    with agent_client.client(server, token, ca_file) as api:
+        reply = api.post("/api/pipeline/runs", json={"plan": name})
+        if reply.status_code >= 400:
+            print(f"HATA: {reply.status_code} {reply.json().get('detail', '')}", file=sys.stderr)
+            return 2
+        batch = reply.json()["batch_id"]
+        while True:
+            result = api.get(f"/api/pipeline/runs/{batch}").raise_for_status().json()
+            if result["done"]:
+                break
+            if time.monotonic() > deadline:
+                print("BAŞARISIZ: süre doldu", file=sys.stderr)
+                return 1
+            time.sleep(5)
+    if junit:
+        junit.write_text(result["junit"], encoding="utf-8")
+    print(f"{result['passed']}/{result['total']} koşum geçti")
+    if result["skipped"]:
+        print(f"BAŞARISIZ: onaysız olduğu için koşulmadı: {', '.join(result['skipped'])}")
+    return 0 if result["ok"] else 1
+
+
+def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
+          key: Path | None = None) -> int:
+    local = host in ("127.0.0.1", "localhost", "::1")
+    if not local and not (cert and key):
+        print("HATA: ağa açmak için HTTPS şart: --cert ve --key verin", file=sys.stderr)
+        return 2
     init()
     db, config, artifacts = connect(database_url()), load_config(), ROOT / "artifacts"
     db.configure(info={"four_eyes": config.four_eyes})
     stop = threading.Event()
     worker = threading.Thread(target=work, args=(db, config, artifacts, stop))
     worker.start()
-    print(f"Dashboard: http://127.0.0.1:{port}   (durdurmak için Ctrl+C)")
+    names = ["127.0.0.1", "localhost", *config.server_names]
+    scheme = "https" if cert else "http"
+    print(f"Dashboard: {scheme}://{names[-1] if config.server_names else host}:{port}   (durdurmak için Ctrl+C)")
     try:
-        app = create_app(db, artifacts, ["127.0.0.1", "localhost"], config,
+        app = create_app(db, artifacts, names, config,
                          Vault(ROOT / "data" / "master.key"))
-        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+        uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False,
+                    ssl_certfile=cert, ssl_keyfile=key)
     finally:
         stop.set()
         worker.join()
@@ -169,13 +228,24 @@ def main(argv=None) -> int:
     user = commands.add_parser("user")
     user.add_argument("username")
     user.add_argument("--role", choices=security.ROLES, default="viewer")
-    commands.add_parser("serve").add_argument("--port", type=int, default=8000)
+    server_command = commands.add_parser("serve")
+    server_command.add_argument("--port", type=int, default=8000)
+    server_command.add_argument("--host", default="127.0.0.1")
+    server_command.add_argument("--cert", type=Path)
+    server_command.add_argument("--key", type=Path)
     commands.add_parser("db")
     commands.add_parser("cleanup")
     commands.add_parser("ldap").add_argument("username", nargs="?")
     plan_command = commands.add_parser("plan")
     plan_command.add_argument("name")
     plan_command.add_argument("--junit", type=Path)
+    plan_command.add_argument("--server")
+    plan_command.add_argument("--timeout", type=int, default=60, help="dakika")
+    plan_command.add_argument("--ca")
+    agent_command = commands.add_parser("agent")
+    agent_command.add_argument("--server", required=True)
+    agent_command.add_argument("--slots", type=int, default=1, choices=range(1, 9))
+    agent_command.add_argument("--ca")
     args = parser.parse_args(argv)
     load_dotenv(ROOT / ".env")  # var olan ortam değişkenleri ezilmez
     database_commands = {"init": init, "db": check_database, "cleanup": cleanup,
@@ -186,15 +256,23 @@ def main(argv=None) -> int:
         except (ValueError, SQLAlchemyError) as exc:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2
+    if args.command == "agent":
+        try:
+            return agent(args.server, args.slots, args.ca)
+        except (OSError, ValueError) as exc:
+            print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
+            return 2
     setup_logging(ROOT / "logs")
     if args.command == "ldap":
         return check_ldap(args.username)
     if args.command == "serve":
-        return serve(args.port)
+        return serve(args.port, args.host, args.cert, args.key)
     if args.command == "plan":
         try:
+            if args.server:
+                return remote_plan(args.name, args.server, args.junit, args.timeout, args.ca)
             return run_plan(args.name, args.junit)
-        except (OSError, ValueError, LookupError, SQLAlchemyError) as exc:
+        except (OSError, ValueError, LookupError, SQLAlchemyError, httpx.HTTPError) as exc:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2
     try:

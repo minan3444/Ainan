@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 
 import yaml
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, library
@@ -93,22 +93,27 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     return runs
 
 
-def claim_next(db: Session) -> Run | None:
+def claim_next(db: Session, targets: tuple[str, ...] = ("",),
+               agent_id: int | None = None) -> Run | None:
     """Yarım kalan işleri geri alır, sıradakini işaretler."""
     stale = select(Run).where(Run.status == "running", Run.lease_until < now())
     for run in db.scalars(stale):
         if run.attempts < MAX_ATTEMPTS:
-            run.status = "queued"
+            run.status, run.agent_id = "queued", None
             run.steps.clear()
         else:
             run.status, run.finished_at = "error", now()
             run.error = "koşum iki kez yarım kaldı"
     db.flush()
     # Koşullu güncelleme: aynı işi iki worker alamaz (her veritabanında çalışır).
-    queued = select(Run.id).where(Run.status == "queued").order_by(Run.created_at).limit(5)
+    wanted = Run.target.in_([t for t in targets if t])
+    if "" in targets:  # Oracle boş metni NULL saklar
+        wanted = or_(wanted, Run.target.is_(None), Run.target == "")
+    queued = select(Run.id).where(Run.status == "queued", wanted).order_by(Run.created_at).limit(5)
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
-            status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE))
+            status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE,
+            agent_id=agent_id))
         if taken.rowcount == 1:
             return db.get(Run, run_id, populate_existing=True)
     return None

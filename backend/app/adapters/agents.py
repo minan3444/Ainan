@@ -1,0 +1,125 @@
+"""Uzak makineler ve pipeline anahtarları; uzak işin teslimi ve sonucu.
+
+Anahtar yalnız oluşturulduğunda görünür; veritabanında özeti (SHA-256) durur.
+"""
+import hashlib
+import secrets
+from datetime import timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.adapters import audit, library, repository
+from app.adapters.db import Agent, Locator, Project, Run, RunStep, now
+from app.adapters.files import Config
+from app.domain.model import StepResult
+
+AGENT, PIPELINE = "agent", "pipeline"
+PIPELINE_DAYS = 365
+PNG = b"\x89PNG\r\n\x1a\n"
+MAX_IMAGE = 5_000_000
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create(db: Session, actor: str, name: str, kind: str, group: str = "",
+           project_id: int | None = None) -> tuple[Agent, str]:
+    """(kayıt, anahtar). Pipeline anahtarı tek ekibe aittir ve süresi dolar."""
+    name, group = name.strip(), group.strip()
+    if kind not in (AGENT, PIPELINE) or not name:
+        raise ValueError("ad ve tür gerekli")
+    if kind == PIPELINE and not (project_id and db.get(Project, project_id)):
+        raise ValueError("pipeline anahtarı için ekip seçin")
+    if db.scalar(select(Agent).where(Agent.name == name)):
+        raise ValueError("bu ad zaten kullanılıyor")
+    token = secrets.token_urlsafe(32)
+    agent = Agent(name=name, kind=kind, group=group if kind == AGENT else "",
+                  project_id=project_id if kind == PIPELINE else None, token_hash=_hash(token),
+                  expires_at=now() + timedelta(days=PIPELINE_DAYS) if kind == PIPELINE else None)
+    db.add(agent)
+    db.flush()
+    audit.record(db, actor, "agent.created", name=name, kind=kind)
+    return agent, token
+
+
+def update(db: Session, actor: str, agent_id: int, group: str, active: bool) -> Agent:
+    agent = db.get(Agent, agent_id)
+    if not agent:
+        raise LookupError("makine bulunamadı")
+    agent.group, agent.active = group.strip() if agent.kind == AGENT else "", active
+    audit.record(db, actor, "agent.changed", name=agent.name, active=active, group=agent.group)
+    return agent
+
+
+def authenticate(db: Session, token: str, kind: str) -> Agent | None:
+    agent = db.scalar(select(Agent).where(Agent.token_hash == _hash(token)))
+    if not agent or agent.kind != kind or not agent.active:
+        return None
+    if agent.expires_at and agent.expires_at <= now():
+        return None
+    agent.last_seen = now()
+    return agent
+
+
+def targets(db: Session) -> list[str]:
+    """Koşum için seçilebilecek makine ve grup adları."""
+    query = select(Agent).where(Agent.kind == AGENT, Agent.active)
+    return sorted({value for a in db.scalars(query) for value in (a.name, a.group) if value})
+
+
+def check_target(db: Session, target: str) -> None:
+    if target and target not in targets(db):
+        raise ValueError(f"makine veya grup yok: {target}")
+
+
+def take_job(db: Session, agent: Agent, config: Config) -> dict | None:
+    run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id)
+    if not run:
+        return None
+    test_id = run.version.test_id
+    return {"id": run.id, "row": run.data_row or 0,
+            "source": repository.source_of(db, run.version),
+            "variables": {**config.variables, **run.environment.variables},
+            "blocks": library.block_steps(db, run.project_id),
+            "known": {item.step_key: item.saved for item in
+                      db.scalars(select(Locator).where(Locator.test_id == test_id))}}
+
+
+def _own_job(db: Session, agent: Agent, job: str) -> Run:
+    """Ajan yalnız kendisine verilmiş ve hâlâ süren işe yazabilir."""
+    run = db.get(Run, job)
+    if not run or run.agent_id != agent.id or run.status != "running":
+        raise LookupError("iş bulunamadı")
+    run.lease_until = now() + repository.LEASE
+    return run
+
+
+def heartbeat(db: Session, agent: Agent, job: str) -> None:
+    _own_job(db, agent, job)
+
+
+def save_step(db: Session, agent: Agent, job: str, result: StepResult, image: bytes | None,
+              artifacts: Path) -> None:
+    run = _own_job(db, agent, job)
+    saved = None
+    if image:
+        if not image.startswith(PNG) or len(image) > MAX_IMAGE:
+            raise ValueError("geçersiz görüntü")
+        # Yol tamamen sunucuda kurulur; ajandan yalnız adım numarası gelir.
+        path = artifacts / run.id / f"step-{int(result.number)}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(image)
+        saved = str(path)
+    db.merge(RunStep(run_id=run.id, **{**result.model_dump(), "screenshot": saved}))
+
+
+def finish(db: Session, agent: Agent, job: str, status: str, error: str | None,
+           learned: dict) -> None:
+    run = _own_job(db, agent, job)
+    run.status, run.error, run.finished_at = status, error, now()
+    if status == "passed":
+        for step_key, saved in learned.items():
+            db.merge(Locator(test_id=run.version.test_id, step_key=step_key[:64], saved=saved))

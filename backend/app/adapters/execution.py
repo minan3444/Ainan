@@ -1,0 +1,29 @@
+"""Bir işi tarayıcıda koşar. Merkezdeki worker ve uzak ajan aynı yolu kullanır."""
+import dataclasses
+from collections.abc import Callable
+from pathlib import Path
+
+from app.adapters.files import Config, parse_test
+from app.adapters.logs import log, redact
+from app.adapters.runners.web import WebRunner
+from app.application.run_test import run_test
+from app.domain.model import StepResult
+
+
+def execute(job: dict, config: Config, folder: Path,
+            on_step: Callable[[StepResult], None]) -> tuple[str, str | None, dict]:
+    """job: source, variables, blocks, row, known. Döner: (durum, hata, öğrenilen bulucular).
+
+    İzinli adresler ve gizli değerler koşan makinenin kendi ayarından gelir.
+    """
+    try:
+        test = parse_test(job["source"], job["variables"], blocks=job["blocks"], row=job["row"])
+        with WebRunner(dataclasses.replace(config, variables=job["variables"]), folder,
+                       job["known"]) as runner:
+            status = "passed" if run_test(test, runner, on_step) else "failed"
+    except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
+        log.exception("run_error")
+        message = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        return "error", redact(message), {}
+    # yalnız sağlam koşumdan öğren
+    return status, None, runner.learned if status == "passed" else {}

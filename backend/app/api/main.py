@@ -24,7 +24,7 @@ from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
-from app.api import manage, planning
+from app.api import agents, manage, planning
 from app.api.throttle import LoginThrottle
 from app.application.generate import draft_test
 
@@ -50,6 +50,7 @@ class TestSource(BaseModel):
 class RunRequest(BaseModel):
     test_id: int
     environment_id: int
+    target: str = Field(default="", max_length=100)
 
 
 class AiSettings(BaseModel):
@@ -110,7 +111,10 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         else:
             response = await call_next(request)
         response.headers.update(HEADERS)
-        if request.url.path.startswith("/api/"):
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        quiet = request.url.path == "/api/agent/poll" and response.status_code == 200
+        if request.url.path.startswith("/api/") and not quiet:
             log.info("http_request", extra={"data": {
                 "method": request.method, "path": request.url.path,
                 "status": response.status_code,
@@ -277,7 +281,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         try:
             with db.begin() as session:
                 runs, batch = batches.start_test(session, user.username, body.test_id,
-                                                 body.environment_id)
+                                                 body.environment_id, body.target)
                 return {"id": runs[0].id, "batch_id": batch.id if batch else None}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
@@ -376,6 +380,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         return {"source": to_yaml(data), "case": data}
 
     app.include_router(planning.router(db, require, run_summary))
+    app.include_router(agents.router(db, require, config, artifacts))
     app.include_router(manage.router(db, require, COOKIE))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

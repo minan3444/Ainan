@@ -25,10 +25,12 @@ class PlanBody(BaseModel):
     suite_ids: list[int] = Field(min_length=1, max_length=200)
     run_time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
     run_days: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[], max_length=7)
+    target: str = Field(default="", max_length=100)
 
 
 class SuiteRun(BaseModel):
     environment_id: int
+    target: str = Field(default="", max_length=100)
 
 
 def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRouter:
@@ -65,14 +67,15 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
 
     @routes.post("/suites/{suite_id}/runs", status_code=202)
     def run_suite(suite_id: int, body: SuiteRun, user: User = require("runner")):
-        return write(planning.run_suite, user.username, suite_id, body.environment_id)
+        return write(planning.run_suite, user.username, suite_id, body.environment_id,
+                     body.target)
 
     @routes.get("/plans")
     def plans(user: User = require("viewer")):
         with db.begin() as session:
             return [{"id": p.id, "name": p.name, "environment_id": p.environment_id,
                      "suite_ids": p.suite_ids, "run_time": p.run_time or "",
-                     "run_days": p.run_days}
+                     "run_days": p.run_days, "target": p.target or ""}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
 
     @routes.post("/plans", status_code=201)

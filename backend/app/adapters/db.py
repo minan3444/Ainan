@@ -125,6 +125,20 @@ class TestVersion(Base):
     test: Mapped[Test] = relationship(back_populates="versions")
 
 
+class Agent(Base):
+    """Uzak makine (kind=agent) veya pipeline erişim anahtarı (kind=pipeline)."""
+    __tablename__ = "agents"
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    kind: Mapped[str] = mapped_column(Unicode(10))
+    group: Mapped[str] = mapped_column("group_name", Label(100), default="", nullable=True)
+    token_hash: Mapped[str] = mapped_column(Unicode(64), unique=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))  # pipeline: ekip
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    expires_at: Mapped[datetime | None]
+    last_seen: Mapped[datetime | None]
+
+
 class Run(Base):
     __tablename__ = "runs"
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
@@ -139,6 +153,8 @@ class Run(Base):
     attempts: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(UnicodeText)
     data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
+    target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup; "" = herhangi
+    agent_id: Mapped[int | None] = mapped_column(ForeignKey("agents.id", name="fk_runs_agent"))
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
     version: Mapped[TestVersion] = relationship()
@@ -224,6 +240,7 @@ class Plan(Base):
     # Zamanlama: sunucu saatiyle "SS:DD" ve günler (0=Pazartesi)
     run_time: Mapped[str] = mapped_column(Label(5), nullable=True)
     run_days: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
+    target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup
     last_scheduled: Mapped[str] = mapped_column(Label(10), nullable=True)
 
 

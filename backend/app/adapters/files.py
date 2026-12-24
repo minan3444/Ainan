@@ -25,6 +25,8 @@ class Config:
     healing: bool = True
     four_eyes: bool = False
     retention_days: int = 0
+    server_runs: bool = True
+    server_names: tuple[str, ...] = ()
     ldap: DirectorySettings | None = None
 
 
@@ -115,4 +117,6 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),
         ldap=_directory(data.get("ldap") or {}),
+        server_runs=bool(data.get("server_runs", True)),
+        server_names=tuple(data.get("server_names") or ()),
     )

@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.adapters import audit, repository
+from app.adapters import agents, audit, repository
 from app.adapters.library import _named
 from app.adapters.db import Batch, Environment, Plan, Run, Suite, Test
 from app.adapters.logs import log
@@ -50,14 +50,15 @@ def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen:
 
 
 def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environment_id: int,
-              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None) -> Plan:
+              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None, target: str = "") -> Plan:
     if run_time and not run_days:
         raise ValueError("zamanlama için en az bir gün seçin")
     suites = _existing(db, Suite, suite_ids, "set")
     _existing(db, Environment, [environment_id], "ortam")
     plan = _named(db, Plan, plan_id, name)
     _same_team(plan, suites)
-    plan.environment_id, plan.suite_ids = environment_id, suite_ids
+    agents.check_target(db, target)
+    plan.environment_id, plan.suite_ids, plan.target = environment_id, suite_ids, target
     plan.run_time, plan.run_days = run_time or None, sorted(set(run_days or []))
     # Bugünün saati geçmişse kaydeder kaydetmez koşmasın; yarından başlar.
     moment = datetime.now()
@@ -78,10 +79,13 @@ def _new_batch(db: Session, actor: str, title: str, environment_id: int, team: i
     return batch
 
 
-def start_test(db: Session, actor: str, test_id: int,
-               environment_id: int) -> tuple[list[Run], Batch | None]:
+def start_test(db: Session, actor: str, test_id: int, environment_id: int,
+               target: str = "") -> tuple[list[Run], Batch | None]:
     """Tek test; birden çok veri satırı varsa sonuçlar bir grupta toplanır."""
+    agents.check_target(db, target)
     runs = repository.enqueue(db, test_id, environment_id, actor)
+    for run in runs:
+        run.target = target
     if len(runs) == 1:
         return runs, None
     batch = _new_batch(db, actor, f"Veri: {db.get(Test, test_id).name}", environment_id,
@@ -92,7 +96,7 @@ def start_test(db: Session, actor: str, test_id: int,
 
 
 def start_batch(db: Session, actor: str, title: str, environment_id: int,
-                suites: list[Suite]) -> Batch:
+                suites: list[Suite], target: str = "") -> Batch:
     """Setlerdeki testleri (yinelenen bir kez) kuyruğa alır."""
     tests = {test.id: test for suite in suites for test in suite_tests(db, suite)}
     if not tests:
@@ -107,22 +111,25 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
         title = f"{title} ({len(skipped)} onaysız test atlandı)"
     batch = _new_batch(db, actor, title, environment_id, suites[0].project_id)
     batch.skipped = skipped
+    agents.check_target(db, target)
     for test_id in ready:
         for run in repository.enqueue(db, test_id, environment_id, actor):
-            run.batch_id = batch.id
+            run.batch_id, run.target = batch.id, target
     audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(ready))
     return batch
 
 
-def run_suite(db: Session, actor: str, suite_id: int, environment_id: int) -> Batch:
+def run_suite(db: Session, actor: str, suite_id: int, environment_id: int,
+              target: str = "") -> Batch:
     suite = _existing(db, Suite, [suite_id], "set")[0]
-    return start_batch(db, actor, f"Set: {suite.name}", environment_id, [suite])
+    return start_batch(db, actor, f"Set: {suite.name}", environment_id, [suite], target)
 
 
 def run_plan(db: Session, actor: str, plan_id: int) -> Batch:
     plan = _existing(db, Plan, [plan_id], "plan")[0]
     suites = _existing(db, Suite, plan.suite_ids, "set")
-    return start_batch(db, actor, f"Plan: {plan.name}", plan.environment_id, suites)
+    return start_batch(db, actor, f"Plan: {plan.name}", plan.environment_id, suites,
+                       plan.target or "")
 
 
 def run_due(db: sessionmaker, moment: datetime) -> int:

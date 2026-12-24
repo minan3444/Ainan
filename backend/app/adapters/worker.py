@@ -1,5 +1,4 @@
 """Kuyruktaki koşumları sırayla çalıştırır."""
-import dataclasses
 import threading
 import time
 from datetime import datetime
@@ -9,10 +8,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters import directory, library, planning, repository, retention, security
 from app.adapters.db import Locator, Run, RunStep, now
-from app.adapters.files import Config, parse_test
-from app.adapters.logs import log, redact, run_id
-from app.adapters.runners.web import WebRunner
-from app.application.run_test import run_test
+from app.adapters.execution import execute
+from app.adapters.files import Config
+from app.adapters.logs import log, run_id
 
 
 def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
@@ -36,21 +34,14 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
             session.merge(RunStep(run_id=job, **result.model_dump()))
             session.get(Run, job).lease_until = now() + repository.LEASE
 
-    error = None
-    try:
-        test = parse_test(source, variables, blocks=blocks, row=row)
-        with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job,
-                       known) as runner:
-            status = "passed" if run_test(test, runner, save_step) else "failed"
-    except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
-        log.exception("run_error")
-        status, error = "error", redact(str(exc).splitlines()[0] if str(exc) else type(exc).__name__)
+    status, error, learned = execute(
+        {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known},
+        config, artifacts / job, save_step)
     with db.begin() as session:
         run = session.get(Run, job)
         run.status, run.error, run.finished_at = status, error, now()
-        if status == "passed":  # yalnız sağlam koşumdan öğren
-            for step_key, saved in runner.learned.items():
-                session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
+        for step_key, saved in learned.items():
+            session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
     log.info("run_finished", extra={"data": {"status": status}})
     run_id.set(None)
     return True
@@ -81,7 +72,7 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> 
                 checked_at = time.monotonic()
                 recheck_directory(db, config)
             planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
-            busy = run_one(db, config, artifacts)
+            busy = config.server_runs and run_one(db, config, artifacts)
         except Exception:
             log.exception("worker_error")
             busy = False
