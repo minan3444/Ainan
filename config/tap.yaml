@@ -4,6 +4,10 @@ allowed_hosts: []          # örn: ["localhost:8000", "test.sirket.local"]
 file_roots:                # açılmasına izin verilen yerel klasörler
   - backend/tests/fixtures
 timeout_ms: 5000
+llm_allowed_urls:          # yapay zekâ isteği yalnız bu adreslere gider. Kapalı ağda bulut satırlarını silin.
+  - https://api.anthropic.com
+  - https://generativelanguage.googleapis.com
+  - http://localhost:11434/v1    # Ollama (yerel)
 variables: {}              # testte {{ad}} ile kullanılır, örn: base_url: "http://localhost:8000"
 secrets: {}                # sır -> kullanılabileceği siteler, örn: db_sifresi: ["test.sirket.local"]
                            # değeri dosyaya değil TAP_SECRET_<AD> ortam değişkenine yazılır

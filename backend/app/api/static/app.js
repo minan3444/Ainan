@@ -9,6 +9,11 @@ steps:
   - action: assert_visible
     target: {text: "Giriş"}
 `;
+const PROVIDERS = {
+  anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com", model: "claude-opus-5-6" },
+  gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
+  openai_compatible: { label: "Yerel / OpenAI uyumlu (Ollama, vLLM)", url: "http://localhost:11434/v1", model: "" },
+};
 let me = null;
 let timer = null;
 
@@ -111,7 +116,71 @@ async function editorPage(id) {
   return [
     head(test.name, can("designer") && h("button", { class: "primary", onclick: save }, "Kaydet")),
     notice,
+    can("designer") && await draftPanel(source, notice),
     panel("Adımlar: goto, fill, click, assert_visible, assert_text", source),
+  ];
+}
+
+async function draftPanel(source, notice) {
+  const environments = await api("/environments");
+  const select = h("select", { "aria-label": "Taslak ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
+  const sentence = h("input", { class: "grow", "aria-label": "Ne test etmek istiyorsun?",
+    placeholder: "Örn: Kullanıcı adı ve şifre ile giriş yap, 'Hoş geldiniz' yazısını gör" });
+  const button = h("button", {}, "Taslak üret");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    notice.textContent = "";
+    button.textContent = "Üretiliyor…";
+    try {
+      const draft = await api("/drafts", "POST", { sentence: sentence.value, environment_id: Number(select.value) });
+      source.value = draft.source;
+    } catch (error) { notice.textContent = error.message; }
+    button.disabled = false;
+    button.textContent = "Taslak üret";
+  });
+  return panel("Yapay zekâ ile taslak",
+    h("div", { class: "actions" }, sentence, select, button),
+    h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."));
+}
+
+async function settingsPage() {
+  const { current, allowed_urls: urls } = await api("/settings/ai");
+  const field = (label, control) => h("label", { class: "field" }, h("span", {}, label), control);
+  const provider = h("select", {}, Object.entries(PROVIDERS).map(([id, p]) => h("option", { value: id }, p.label)));
+  const model = h("input", { autocomplete: "off" });
+  const url = h("select", {}, urls.map((u) => h("option", { value: u }, u)));
+  const key = h("input", { type: "password", autocomplete: "off" });
+  const notice = h("p", { class: "notice", role: "status" });
+  const preset = () => {
+    model.value = PROVIDERS[provider.value].model;
+    url.value = PROVIDERS[provider.value].url;
+  };
+  provider.addEventListener("change", preset);
+  if (current) { provider.value = current.provider; model.value = current.model; url.value = current.base_url; }
+  else preset();
+  key.placeholder = current?.has_key ? "Kayıtlı (değiştirmek için yenisini yazın)" : "API anahtarı";
+
+  const run = (action, success) => async () => {
+    notice.textContent = "Bekleyin…";
+    try {
+      await action();
+      notice.textContent = success;
+    } catch (error) { notice.textContent = error.message; }
+  };
+  const save = run(async () => {
+    await api("/settings/ai", "PUT", { provider: provider.value, model: model.value, base_url: url.value, api_key: key.value });
+    key.value = "";
+    key.placeholder = "Kaydedildi (değiştirmek için yenisini yazın)";
+  }, "Kaydedildi");
+  return [
+    head("Ayarlar"),
+    panel("Yapay zekâ sağlayıcısı",
+      h("div", { class: "form" },
+        field("Sağlayıcı", provider), field("Model", model), field("Adres", url), field("API anahtarı", key),
+        h("div", { class: "actions" },
+          h("button", { class: "primary", onclick: save }, "Kaydet"),
+          h("button", { onclick: run(() => api("/settings/ai/test", "POST"), "Bağlantı başarılı") }, "Bağlantıyı dene")),
+        notice)),
   ];
 }
 
@@ -149,6 +218,7 @@ function shell(page, content) {
     h("nav", { class: "side" },
       h("div", { class: "brand" }, "tap"),
       link("#/", "Genel bakış"), link("#/tests", "Testler"), can("admin") && link("#/audit", "Denetim kaydı"),
+      can("admin") && link("#/settings", "Ayarlar"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, content));
 }
@@ -181,6 +251,7 @@ async function render() {
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
     else if (page === "audit") content = await auditPage();
+    else if (page === "settings") content = await settingsPage();
     else content = await dashboardPage();
     if (current === generation) root.replaceChildren(shell(page, content));
   } catch (error) {

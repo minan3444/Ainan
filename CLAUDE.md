@@ -26,6 +26,9 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
     .\tap user AD --role admin      # parola sorulur (en az 12 karakter)
     .\tap serve                     # http://127.0.0.1:8000
 
+## Yapay zekâ
+Sağlayıcılar adapters/llm.py içinde; yeni sağlayıcı = yeni sınıf + PROVIDERS kaydı. Testlerde gerçek API çağrısı yok.
+
 ## Loglama
 stdlib `logging`, "tap" logger; mesaj sabit olay adı, ayrıntı `extra={"data": {...}}`.
 Çıktı: logs/tap.jsonl (JSON satırları, run_id ile). Sır ve girilen değer asla yazılmaz.

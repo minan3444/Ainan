@@ -10,6 +10,7 @@ from app import cli
 from app.adapters import audit, repository, security
 from app.adapters.db import AuditEntry, Base, Run, User, connect, migrate, now
 from app.adapters.files import load_config, load_yaml
+from app.adapters.vault import Vault
 from app.adapters.worker import run_one
 from app.api.main import create_app
 from test_run import ROOT
@@ -33,7 +34,7 @@ def db(tmp_path):
 
 @pytest.fixture
 def app(db, tmp_path):
-    return create_app(db, tmp_path / "art", ["testserver"])
+    return create_app(db, tmp_path / "art", ["testserver"], load_config(), Vault(tmp_path / "k"))
 
 
 def client(app, role=None):

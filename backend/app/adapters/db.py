@@ -112,6 +112,15 @@ class AuditEntry(Base):
     hash: Mapped[str] = mapped_column(String(64))
 
 
+class LlmSettings(Base):
+    __tablename__ = "llm_settings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(100))
+    base_url: Mapped[str] = mapped_column(String(200))
+    api_key: Mapped[str | None] = mapped_column(Text)  # şifreli
+
+
 def connect(url: str) -> sessionmaker:
     engine = create_engine(url)
     if engine.dialect.name == "sqlite":

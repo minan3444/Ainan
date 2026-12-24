@@ -1,4 +1,5 @@
 """Uçtan uca: gerçek sunucu + tarayıcı ile giriş, test kaydet, çalıştır, sonucu gör."""
+import re
 import socket
 import threading
 
@@ -7,6 +8,8 @@ import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
 from app.adapters.files import load_config
+from app.adapters.llm import OpenAICompatible
+from app.adapters.vault import Vault
 from app.adapters.worker import work
 from app.api.main import create_app
 from test_platform import PASSWORD, SOURCE, db  # noqa: F401  (db fixture)
@@ -17,7 +20,8 @@ def server(db, tmp_path):  # noqa: F811
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    web = uvicorn.Server(uvicorn.Config(create_app(db, tmp_path / "art", ["127.0.0.1"]),
+    web = uvicorn.Server(uvicorn.Config(create_app(db, tmp_path / "art", ["127.0.0.1"], load_config(),
+                                                   Vault(tmp_path / "k")),
                                         port=port, log_level="error"))
     stop = threading.Event()
     threads = [threading.Thread(target=web.run),
@@ -33,7 +37,10 @@ def server(db, tmp_path):  # noqa: F811
         thread.join()
 
 
-def test_user_journey(server):
+def test_user_journey(server, monkeypatch):
+    draft = ('{"name": "AI taslağı", "steps": [{"action": "goto", "url": "{{base_url}}"},'
+             ' {"action": "assert_visible", "target": {"role": "button", "name": "Giriş"}}]}')
+    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, system, user: draft)
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=load_config().browser_channel)
@@ -43,6 +50,16 @@ def test_user_journey(server):
         page.get_by_placeholder("Kullanıcı adı").fill("admin")
         page.get_by_placeholder("Parola").fill(PASSWORD)
         page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Ayarlar").click()
+        page.get_by_label("Sağlayıcı").select_option("openai_compatible")
+        page.get_by_label("Model").fill("yerel-model")
+        page.get_by_role("button", name="Kaydet").click()
+        expect(page.get_by_text("Kaydedildi")).to_be_visible()
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Ne test etmek istiyorsun?").fill("Giriş düğmesi görünsün")
+        page.get_by_role("button", name="Taslak üret").click()
+        expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("AI taslağı"))
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         page.get_by_label("Test tanımı (YAML)").fill(

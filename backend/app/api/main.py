@@ -5,17 +5,25 @@ from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+import yaml
+from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import audit, repository, security
-from app.adapters.db import AuditEntry, Environment, Run, Test, User, now
+from app.adapters import ai, audit, repository, security
+from app.adapters.db import AuditEntry, Environment, LlmSettings, Run, Test, User, now
+from app.adapters.files import Config
+from app.adapters.llm import LLMError
 from app.adapters.logs import log
+from app.adapters.runners.web import WebRunner
+from app.adapters.vault import Vault
+from app.application.generate import draft_test
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "tap_session"
@@ -41,6 +49,18 @@ class RunRequest(BaseModel):
     environment_id: int
 
 
+class AiSettings(BaseModel):
+    provider: str = Field(max_length=32)
+    model: str = Field(min_length=1, max_length=100, pattern=r"^[\w.:\-]+$")
+    base_url: str = Field(max_length=200)
+    api_key: str = Field(default="", max_length=500)
+
+
+class DraftRequest(BaseModel):
+    sentence: str = Field(min_length=5, max_length=2000)
+    environment_id: int
+
+
 def run_summary(run: Run) -> dict:
     seconds = (run.finished_at - run.created_at).total_seconds() if run.finished_at else None
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
@@ -49,7 +69,8 @@ def run_summary(run: Run) -> dict:
             "created_at": run.created_at.isoformat() + "Z", "seconds": seconds}
 
 
-def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str]) -> FastAPI:
+def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
+               config: Config, vault: Vault) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
@@ -202,6 +223,70 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str]) -> F
             return {"intact": audit.verify(session), "entries": [
                 {"at": e.at.isoformat() + "Z", "actor": e.actor, "action": e.action,
                  "detail": e.detail} for e in entries]}
+
+    @app.exception_handler(LLMError)
+    async def ai_failed(_, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=502)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_, exc):  # girilen değerler (ör. API anahtarı) geri yansıtılmaz
+        fields = ", ".join(str(e["loc"][-1]) for e in exc.errors())
+        return JSONResponse({"detail": f"geçersiz alan: {fields}"}, status_code=422)
+
+    @app.get("/api/settings/ai")
+    def read_ai_settings(user: User = require("admin")):
+        with db.begin() as session:
+            s = session.get(LlmSettings, 1)
+            current = {"provider": s.provider, "model": s.model, "base_url": s.base_url,
+                       "has_key": bool(s.api_key)} if s else None
+        return {"current": current, "allowed_urls": config.llm_allowed_urls}
+
+    @app.put("/api/settings/ai")
+    def write_ai_settings(body: AiSettings, user: User = require("admin")):
+        try:
+            with db.begin() as session:
+                ai.save_settings(session, vault, config.llm_allowed_urls, user.username,
+                                 **body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"ok": True}
+
+    def provider():
+        try:
+            with db.begin() as session:
+                return ai.load_provider(session, vault, config.llm_allowed_urls)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+
+    @app.post("/api/settings/ai/test")
+    def test_ai(user: User = require("admin")):
+        provider().complete("Kısa cevap ver.", "Yalnızca TAMAM yaz.")
+        return {"ok": True}
+
+    @app.post("/api/drafts")
+    def create_draft(body: DraftRequest, user: User = require("designer")):
+        model = provider()
+        with db.begin() as session:
+            environment = session.get(Environment, body.environment_id)
+            if not environment:
+                raise LookupError("ortam bulunamadı")
+            url = {**config.variables, **environment.variables}.get("base_url", "")
+        try:
+            with WebRunner(config, artifacts / "drafts") as runner:
+                page = runner.describe_page(url)
+            case = draft_test(model.complete, body.sentence, page)
+        except PermissionError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except BrowserError:
+            raise HTTPException(422, "ortamın sayfası açılamadı") from None
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        finally:
+            with db.begin() as session:
+                audit.record(session, user.username, "ai.draft_requested",
+                             model=model.model, sentence_length=len(body.sentence))
+        return {"source": yaml.safe_dump(case.model_dump(exclude_none=True, exclude_defaults=True),
+                                         allow_unicode=True, sort_keys=False)}
 
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

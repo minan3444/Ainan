@@ -72,6 +72,14 @@ class WebRunner:
             return self.page.get_by_text(t.text)
         return self.page.get_by_test_id(t.test_id)
 
+    def describe_page(self, url: str) -> str:
+        """Sayfanın erişilebilirlik özeti (rol ve adlar)."""
+        if not self.policy.allows(url):
+            raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
+        self.page.goto(url)
+        self._check_location()
+        return self.page.locator("body").aria_snapshot()[:8000]
+
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
         what = step.url if step.action == "goto" else step.target.describe()

@@ -21,6 +21,7 @@ from app.adapters.db import connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, run_id, setup_logging
 from app.adapters.runners.web import WebRunner
+from app.adapters.vault import Vault
 from app.adapters.worker import work
 from app.api.main import create_app
 from app.application.run_test import run_test
@@ -72,8 +73,9 @@ def serve(port: int) -> int:
     worker.start()
     print(f"Dashboard: http://127.0.0.1:{port}   (durdurmak için Ctrl+C)")
     try:
-        uvicorn.run(create_app(db, artifacts, ["127.0.0.1", "localhost"]), host="127.0.0.1",
-                    port=port, log_level="warning")
+        app = create_app(db, artifacts, ["127.0.0.1", "localhost"], config,
+                         Vault(ROOT / "data" / "master.key"))
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
     finally:
         stop.set()
         worker.join()

@@ -14,6 +14,9 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 009 | JWT yerine sunucu taraflı oturum (HttpOnly, SameSite=Strict çerez) | Anında iptal; tarayıcıda okunamaz | Kabul |
 | 010 | Dashboard bağımlılıksız HTML/CSS/JS (React ertelendi) | Kapalı ağ, CDN yok, küçük tedarik zinciri. Editör büyürse yeniden değerlendirilir | Kabul |
 | 011 | Loglama: JSON satırları, run_id, otomatik maskeleme; denetim kaydı ayrı ve zincirli | SIEM uyumu; teknik log ile denetim izi karışmaz | Kabul |
+| 012 | LLM: tek `complete` arayüzü; Claude resmi SDK, Gemini ve OpenAI uyumlu uçlar httpx | Sağlayıcı ayardan değişir; iş kodu SDK bilmez | Kabul |
+| 013 | API anahtarı arayüzden girilir, veritabanında şifreli; istek yalnız `llm_allowed_urls` adreslerine; adres değişirse anahtar silinir | Anahtar geri okunamaz ve başka sunucuya gönderilemez | Kabul |
+| 014 | AI yalnız taslak üretir; insan inceleyip kaydeder | 003 ile uyumlu | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |
@@ -25,5 +28,6 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | Bozuk veya kötü niyetli test dosyası | safe_load, sıkı şema, sabit eylem listesi | Var | Boyut sınırı yok |
 | Yetkisiz kullanım, iz bırakmama | Kimlik, RBAC, zincirli audit, çift onay | Kimlik, rol, audit var | Çift onay, SSO, SIEM aktarımı, proje bazlı yetki |
 | Kötü niyetli plugin | İmza, allowlist, izolasyon | Plugin yok | Faz 3 |
-| Sayfa metniyle LLM yönlendirme | Sabit eylem listesi, insan onayı, maskeleme | LLM yok | Faz 4–5 |
+| Sayfa metniyle LLM yönlendirme | Sabit eylem listesi, goto yalnız base_url, istenmeyen sır reddi, insan onayı | Var | Kuru koşum yok; sayfa özeti buluta gitmeden maskelenmiyor |
+| API anahtarı sızması | Şifreli saklama, yazılır ama okunmaz, log maskeleme, adres izin listesi | Var | Ana anahtar dosyada (kurumda TAP_MASTER_KEY / kasa) |
 | Tedarik zinciri | Sürüm kilidi, SBOM, tarama, iç paket deposu | Yok | Faz 3'te CI ile |
