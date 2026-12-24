@@ -14,6 +14,7 @@ from app.adapters import audit, library, repository
 from app.adapters.db import Agent, Locator, Project, Run, RunStep, now
 from app.adapters.files import Config
 from app.domain.model import StepResult
+from tap_sdk import RunFinished
 
 AGENT, PIPELINE = "agent", "pipeline"
 PIPELINE_DAYS = 365
@@ -117,9 +118,10 @@ def save_step(db: Session, agent: Agent, job: str, result: StepResult, image: by
 
 
 def finish(db: Session, agent: Agent, job: str, status: str, error: str | None,
-           learned: dict) -> None:
+           learned: dict) -> RunFinished:
     run = _own_job(db, agent, job)
     run.status, run.error, run.finished_at = status, error, now()
     if status == "passed":
         for step_key, saved in learned.items():
             db.merge(Locator(test_id=run.version.test_id, step_key=step_key[:64], saved=saved))
+    return RunFinished(run.id, run.version.test.name, status, run.batch_id)

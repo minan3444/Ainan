@@ -6,14 +6,16 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import directory, library, planning, repository, retention, security
+from app.adapters import directory, library, planning, plugins, repository, retention, security
 from app.adapters.db import Locator, Run, RunStep, now
 from app.adapters.execution import execute
 from app.adapters.files import Config
 from app.adapters.logs import log, run_id
+from tap_sdk import Registry, RunFinished
 
 
-def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
+def run_one(db: sessionmaker, config: Config, artifacts,
+            registry: Registry | None = None) -> bool:
     """Bir iş çalıştırır. Kuyruk boşsa False döner."""
     with db.begin() as session:
         run = repository.claim_next(session)
@@ -40,9 +42,11 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
     with db.begin() as session:
         run = session.get(Run, job)
         run.status, run.error, run.finished_at = status, error, now()
+        event = RunFinished(job, run.version.test.name, status, run.batch_id)
         for step_key, saved in learned.items():
             session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
     log.info("run_finished", extra={"data": {"status": status}})
+    plugins.run_finished(registry, event)
     run_id.set(None)
     return True
 
@@ -60,7 +64,8 @@ def recheck_directory(db: sessionmaker, config: Config) -> None:
             security.directory_refresh(session, username, found[1] if found else None)
 
 
-def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> None:
+def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
+         registry: Registry | None = None) -> None:
     log.info("worker_started")
     cleaned_on, checked_at = None, 0.0
     while not stop.is_set():
@@ -72,7 +77,7 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> 
                 checked_at = time.monotonic()
                 recheck_directory(db, config)
             planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
-            busy = config.server_runs and run_one(db, config, artifacts)
+            busy = config.server_runs and run_one(db, config, artifacts, registry)
         except Exception:
             log.exception("worker_error")
             busy = False

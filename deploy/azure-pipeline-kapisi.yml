@@ -1,0 +1,15 @@
+# Dağıtım kapısı: planın bütün senaryoları geçmezse adım (ve build) başarısız olur.
+# TAP_PIPELINE_TOKEN: arayüzde Yönetim > pipeline anahtarı; Azure'da "secret" değişken olarak saklayın.
+# Ajanda bu proje kurulu olmalı (veritabanı bilgisi gerekmez). DENENMEDİ: gerçek Azure'da çalıştırılmadı.
+steps:
+  - script: python -m app.cli plan "gece" --server https://testotomasyon.kurum.local:8443 --junit $(Agent.TempDirectory)/tap.xml
+    displayName: Believe AI senaryoları
+    workingDirectory: /opt/tap
+    env:
+      PYTHONPATH: /opt/tap/backend
+      TAP_PIPELINE_TOKEN: $(TAP_PIPELINE_TOKEN)
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: $(Agent.TempDirectory)/tap.xml

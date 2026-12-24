@@ -1,6 +1,6 @@
 """Test ve ayar dosyalarını okur."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -27,6 +27,7 @@ class Config:
     retention_days: int = 0
     server_runs: bool = True
     server_names: tuple[str, ...] = ()
+    plugins: dict[str, str] = field(default_factory=dict)
     ldap: DirectorySettings | None = None
 
 
@@ -119,4 +120,5 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         ldap=_directory(data.get("ldap") or {}),
         server_runs=bool(data.get("server_runs", True)),
         server_names=tuple(data.get("server_names") or ()),
+        plugins=dict(data.get("plugins") or {}),
     )

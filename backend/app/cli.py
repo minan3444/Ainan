@@ -6,6 +6,7 @@
   tap db                               veritabanı bağlantısını dene (ayarlar: .env)
   tap plan "<ad>" [--junit rapor.xml]  planı hemen koş (CI/CD için)
   tap cleanup                          saklama süresi dolan ekran görüntülerini sil
+  tap plugins                          eklenti dosya özetlerini göster
   tap ldap [kullanıcı]                 LDAP ayarını ve bir kullanıcının rolünü dene
   tap agent --server https://...       bu makineyi koşum ajanı yap (anahtar: TAP_AGENT_TOKEN)
   tap plan "<ad>" --server https://... planı merkezde koştur (anahtar: TAP_PIPELINE_TOKEN)
@@ -30,7 +31,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import agent as agent_client
-from app.adapters import audit, database, directory, planning, report, repository, retention, security
+from app.adapters import audit, database, directory, planning, plugins, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
@@ -204,14 +205,15 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     db, config, artifacts = connect(database_url()), load_config(), ROOT / "artifacts"
     db.configure(info={"four_eyes": config.four_eyes})
     stop = threading.Event()
-    worker = threading.Thread(target=work, args=(db, config, artifacts, stop))
+    registry = plugins.load(ROOT / "plugins", config.plugins)
+    worker = threading.Thread(target=work, args=(db, config, artifacts, stop, registry))
     worker.start()
     names = ["127.0.0.1", "localhost", *config.server_names]
     scheme = "https" if cert else "http"
     print(f"Dashboard: {scheme}://{names[-1] if config.server_names else host}:{port}   (durdurmak için Ctrl+C)")
     try:
         app = create_app(db, artifacts, names, config,
-                         Vault(ROOT / "data" / "master.key"))
+                         Vault(ROOT / "data" / "master.key"), registry)
         uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False,
                     ssl_certfile=cert, ssl_keyfile=key)
     finally:
@@ -235,6 +237,7 @@ def main(argv=None) -> int:
     server_command.add_argument("--key", type=Path)
     commands.add_parser("db")
     commands.add_parser("cleanup")
+    commands.add_parser("plugins")
     commands.add_parser("ldap").add_argument("username", nargs="?")
     plan_command = commands.add_parser("plan")
     plan_command.add_argument("name")
@@ -263,6 +266,10 @@ def main(argv=None) -> int:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2
     setup_logging(ROOT / "logs")
+    if args.command == "plugins":  # ayara yazılacak özetler
+        for folder in sorted((ROOT / "plugins").glob("*/main.py")):
+            print(f"  {folder.parent.name}: {plugins.digest(folder.parent)}")
+        return 0
     if args.command == "ldap":
         return check_ldap(args.username)
     if args.command == "serve":

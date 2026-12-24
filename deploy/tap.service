@@ -1,0 +1,20 @@
+# Linux servisi: /etc/systemd/system/tap.service  →  systemctl enable --now tap   (DENENMEDİ)
+[Unit]
+Description=Believe AI test otomasyon
+After=network-online.target
+
+[Service]
+User=tap
+WorkingDirectory=/opt/tap
+Environment=PYTHONPATH=/opt/tap/backend PYTHONUTF8=1
+ExecStart=/opt/tap/.venv/bin/python -m app.cli serve --host 0.0.0.0 --port 8443 --cert /etc/tap/sunucu.pem --key /etc/tap/sunucu.key
+# Ajan makinesinde bunun yerine:  ... -m app.cli agent --server https://sunucu:8443 --slots 2
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tap/data /opt/tap/logs /opt/tap/artifacts
+
+[Install]
+WantedBy=multi-user.target

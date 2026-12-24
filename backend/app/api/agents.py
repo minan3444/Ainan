@@ -10,10 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from app.adapters import agents, planning, report, scope
+from app.adapters import agents, planning, plugins, report, scope
 from app.adapters.db import Agent, Batch, Plan, Run, User
 from app.adapters.files import Config
 from app.domain.model import StepResult
+from tap_sdk import Registry
 
 
 class AgentBody(BaseModel):
@@ -47,7 +48,8 @@ class PipelineRun(BaseModel):
     plan: str = Field(min_length=1, max_length=100)
 
 
-def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path) -> APIRouter:
+def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
+           registry: Registry | None = None) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     def bearer(kind: str):
@@ -125,7 +127,8 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path)
 
     @routes.post("/agent/jobs/{job}/finish")
     def finish(job: str, body: FinishBody, agent: Agent = bearer(agents.AGENT)):
-        act(agents.finish, agent, job, body.status, body.error, body.learned)
+        event = act(agents.finish, agent, job, body.status, body.error, body.learned)
+        plugins.run_finished(registry, event)
         return {"ok": True}
 
     # --- pipeline ---

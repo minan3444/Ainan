@@ -33,3 +33,11 @@ ldap:
   ca_file:                  # kurum kök sertifikası (Windows deposu yetmiyorsa)
   nested_groups: false      # true: iç içe AD grupları da sayılır
   recheck_minutes: 15       # açık oturumlar bu aralıkla dizinden yeniden denetlenir
+
+# Ağdan erişim: kullanıcıların tarayıcıya yazacağı sunucu adları (tap serve --host ... --cert ... --key ...)
+server_names: []            # ör. [testotomasyon.kurum.local]
+server_runs: true           # false: testleri yalnız uzak makineler koşar
+
+# Eklentiler (sunucuda kod çalıştırır): yalnız burada adı ve main.py özeti yazılı olan yüklenir.
+# Özetler: tap plugins
+plugins: {}                 # ör. {kalan_bildirimi: "<sha256>"}

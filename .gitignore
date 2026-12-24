@@ -8,3 +8,5 @@ __pycache__/
 node_modules/
 docs/blueprint.md.pdf
 docs/progress.md.pdf
+deploy/certs/
+paket/

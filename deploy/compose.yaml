@@ -1,0 +1,31 @@
+# Sunucu + PostgreSQL. Kullanım (proje kökünde):  docker compose -f deploy/compose.yaml up -d
+# Önce: deploy/certs/sunucu.pem ve sunucu.key; DB_PASSWORD ortam değişkeni; config/tap.yaml içinde server_names.
+# DENENMEDİ.
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_DB: tap, POSTGRES_USER: tap, POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD gerekli}"}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "tap"], interval: 5s, retries: 20}
+    restart: unless-stopped
+  app:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: ["serve", "--host", "0.0.0.0", "--port", "8443", "--cert", "/certs/sunucu.pem", "--key", "/certs/sunucu.key"]
+    environment:
+      DB_TYPE: postgresql
+      DB_HOST: db
+      DB_NAME: tap
+      DB_USER: tap
+      DB_PASSWORD: "${DB_PASSWORD}"
+      DB_SSL: "off"          # aynı makinedeki özel ağ
+      TAP_MASTER_KEY: "${TAP_MASTER_KEY:-}"
+    ports: ["8443:8443"]
+    volumes:
+      - ../config/tap.yaml:/opt/tap/config/tap.yaml:ro
+      - ./certs:/certs:ro
+      - data:/opt/tap/data
+      - logs:/opt/tap/logs
+      - artifacts:/opt/tap/artifacts
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
+volumes: {db: {}, data: {}, logs: {}, artifacts: {}}

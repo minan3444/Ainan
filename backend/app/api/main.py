@@ -27,6 +27,7 @@ from app.adapters.vault import Vault
 from app.api import agents, manage, planning
 from app.api.throttle import LoginThrottle
 from app.application.generate import draft_test
+from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
 COOKIE = "tap_session"
@@ -95,7 +96,7 @@ def run_summary(run: Run) -> dict:
 
 
 def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
-               config: Config, vault: Vault) -> FastAPI:
+               config: Config, vault: Vault, registry: Registry | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     if config.four_eyes:
         db.configure(info={"four_eyes": True})
@@ -380,7 +381,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         return {"source": to_yaml(data), "case": data}
 
     app.include_router(planning.router(db, require, run_summary))
-    app.include_router(agents.router(db, require, config, artifacts))
+    app.include_router(agents.router(db, require, config, artifacts, registry))
     app.include_router(manage.router(db, require, COOKIE))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

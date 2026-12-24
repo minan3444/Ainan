@@ -1,0 +1,4 @@
+name: kalan_bildirimi
+version: "1.0"
+core_api: "1"
+description: Kalan veya hata alan koşumları logs/kalanlar.txt dosyasına yazar (örnek eklenti).
