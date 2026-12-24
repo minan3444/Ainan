@@ -1,0 +1,7 @@
+# Güvenlik ayarı. Test dosyası bu listeyi DEĞİŞTİREMEZ.
+# Listede olmayan hiçbir adrese gidilmez.
+allowed_hosts: []          # örn: ["localhost:8000", "test.sirket.local"]
+file_roots:                # açılmasına izin verilen yerel klasörler
+  - backend/tests/fixtures
+timeout_ms: 5000
+browser_channel: msedge     # msedge | chrome | boş = Playwright Chromium

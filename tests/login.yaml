@@ -1,0 +1,14 @@
+name: Login başarılı
+steps:
+  - action: goto
+    url: ../backend/tests/fixtures/demo_login.html
+  - action: fill
+    target: {label: "Kullanıcı adı"}
+    value: demo
+  - action: fill
+    target: {label: "Şifre"}
+    value: demo-only-pass      # demo değeri; gerçek sırlar Faz 2'de {{secret:...}} ile
+  - action: click
+    target: {role: button, name: "Giriş"}
+  - action: assert_visible
+    target: {text: "Hoş geldiniz"}

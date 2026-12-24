@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><title>Demo Giriş</title>
+<form id="f">
+  <label for="username">Kullanıcı adı</label> <input id="username">
+  <label for="password">Şifre</label> <input id="password" type="password">
+  <button id="login-btn">Giriş</button>
+</form>
+<p id="ok" hidden>Hoş geldiniz</p>
+<script>
+  // Yalnızca demo değerleri; gerçek bir sisteme ait değildir.
+  document.getElementById("f").addEventListener("submit", e => {
+    e.preventDefault();
+    const [u, p] = e.target.querySelectorAll("input");
+    document.getElementById("ok").hidden = !(u.value === "demo" && p.value === "demo-only-pass");
+  });
+</script>
+</html>

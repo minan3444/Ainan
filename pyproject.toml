@@ -1,0 +1,12 @@
+[project]
+name = "tap"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["playwright", "pydantic>=2", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]

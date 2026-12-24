@@ -1,0 +1,63 @@
+"""Test modeli. Bilinmeyen alan veya eylem reddedilir."""
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, model_validator
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Target(Strict):
+    role: str | None = None
+    name: str | None = None
+    label: str | None = None
+    text: str | None = None
+    test_id: str | None = None
+
+    @model_validator(mode="after")
+    def one_strategy(self):
+        if sum(bool(v) for v in (self.role, self.label, self.text, self.test_id)) != 1:
+            raise ValueError("target: role, label, text, test_id alanlarından tam biri gerekli")
+        if self.name and not self.role:
+            raise ValueError("target: name yalnızca role ile kullanılır")
+        return self
+
+    def describe(self) -> str:
+        return " ".join(f"{k}={v!r}" for k, v in self.model_dump(exclude_none=True).items())
+
+
+class Step(Strict):
+    action: Literal["goto", "fill", "click", "assert_visible"]
+    url: str | None = None
+    target: Target | None = None
+    value: str | None = None
+
+    @model_validator(mode="after")
+    def fields_match_action(self):
+        needed = {"goto": {"url"}, "fill": {"target", "value"},
+                  "click": {"target"}, "assert_visible": {"target"}}[self.action]
+        given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
+        if needed != given:
+            raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
+        return self
+
+
+class TestCase(Strict):
+    __test__ = False  # pytest bunu test sınıfı sanmasın
+    name: str
+    steps: list[Step]
+
+    @model_validator(mode="after")
+    def has_assertion(self):
+        if not any(s.action.startswith("assert_") for s in self.steps):
+            raise ValueError("testte en az bir assert adımı olmalı")
+        return self
+
+
+class StepResult(Strict):
+    number: int
+    description: str
+    passed: bool
+    error: str | None = None
+    screenshot: str | None = None
