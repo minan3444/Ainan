@@ -13,8 +13,9 @@ def junit(db: Session, batch_id: str) -> str:
         raise LookupError("koşum grubu bulunamadı")
     runs = db.scalars(select(Run).where(Run.batch_id == batch_id).order_by(Run.created_at)).all()
     count = lambda *statuses: str(sum(r.status in statuses for r in runs))
-    suite = xml.Element("testsuite", name=batch.title, tests=str(len(runs)),
-                        failures=count("failed"), errors=count("error"),
+    not_run = batch.skipped or []  # koşulmayan senaryo başarı sayılmaz
+    suite = xml.Element("testsuite", name=batch.title, tests=str(len(runs) + len(not_run)),
+                        failures=str(sum(r.status == "failed" for r in runs) + len(not_run)), errors=count("error"),
                         skipped=count("queued", "running"))
     for run in runs:
         test = run.version.test
@@ -30,4 +31,7 @@ def junit(db: Session, batch_id: str) -> str:
             xml.SubElement(case, "error", message=run.error or "hata")
         elif run.status != "passed":
             xml.SubElement(case, "skipped", message="henüz tamamlanmadı")
+    for name in not_run:
+        case = xml.SubElement(suite, "testcase", name=name, classname="atlanan")
+        xml.SubElement(case, "failure", message="onaylı sürümü yok, koşulmadı")
     return xml.tostring(suite, encoding="unicode", xml_declaration=True)

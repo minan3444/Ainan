@@ -20,3 +20,4 @@
 [24.12] 17 LDAP/AD girişi (yalnız ldaps, rol/ekip gruptan; migration 0010, ldap3 bağımlılığı). Güvenlik düzeltmesi: yazılan parolalar log maskeleme listesine eklenmiyor | 107 test (sahte LDAP; gerçek dizinde denenmedi) | bu commit
 [24.12] 18 Eksik içe aktarma düzeltildi (17 numaralı commit bu testte kırıktı) | 17 test | bu commit
 [24.12] 19 LDAP sertleştirme: iç içe grup, yedek sunucu, kapalı hesap, açık oturum yeniden denetimi, giriş hız sınırı, `tap ldap`; plana Azure kapısı ve taşınabilirlik | 112 test | bu commit
+[24.12] 20 Pipeline açığı kapatıldı: atlanan (onaysız) senaryo `tap plan`ı ve JUnit raporunu başarısız yapar (migration 0011) | 113 test | bu commit

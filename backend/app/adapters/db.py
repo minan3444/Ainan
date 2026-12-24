@@ -230,6 +230,7 @@ class Plan(Base):
 class Batch(Base):
     """Bir set veya planın toplu koşumu."""
     __tablename__ = "batches"
+    skipped: Mapped[list | None] = mapped_column(JsonText, nullable=True)  # koşulmayan testler
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     title: Mapped[str] = mapped_column(Unicode(200))

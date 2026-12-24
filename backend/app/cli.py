@@ -96,7 +96,8 @@ def run_plan(name: str, junit: Path | None) -> int:
         if not plan:
             print(f"HATA: plan bulunamadı: {name}", file=sys.stderr)
             return 2
-        batch = planning.run_plan(session, f"cli:{getpass.getuser()}", plan.id).id
+        queued = planning.run_plan(session, f"cli:{getpass.getuser()}", plan.id)
+        batch, not_run = queued.id, list(queued.skipped or [])
     while True:
         while run_one(db, config, ROOT / "artifacts"):
             pass
@@ -109,7 +110,9 @@ def run_plan(name: str, junit: Path | None) -> int:
         with db.begin() as session:
             junit.write_text(report.junit(session, batch), encoding="utf-8")
     print(f"{statuses.count('passed')}/{len(statuses)} koşum geçti")
-    return 0 if set(statuses) == {"passed"} else 1
+    if not_run:
+        print(f"BAŞARISIZ: onaysız olduğu için koşulmadı: {', '.join(not_run)}")
+    return 0 if set(statuses) == {"passed"} and not not_run else 1
 
 
 def cleanup() -> int:

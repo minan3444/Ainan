@@ -1,4 +1,5 @@
 """Veriyle koşum, JUnit raporu, zamanlama ve pipeline komutu."""
+import dataclasses
 from datetime import datetime
 from xml.etree import ElementTree
 
@@ -8,6 +9,8 @@ from app.adapters.files import load_config
 from app.adapters.worker import run_one
 from app.cli import main
 from test_platform import app, client, db  # noqa: F401  (fixtures)
+from sqlalchemy import select
+from app.adapters.db import TestVersion
 
 SOURCE = """name: veriyle
 screen: Giriş
@@ -95,3 +98,26 @@ def test_plan_command_for_pipelines(app, db, tmp_path, monkeypatch, capsys):  # 
     assert ElementTree.parse(report).getroot().get("tests") == "2"
     assert "1/2 koşum geçti" in capsys.readouterr().out
     assert main(["plan", "yok"]) == 2
+
+
+def test_skipped_scenario_fails_the_pipeline(app, db, tmp_path, monkeypatch, capsys):  # noqa: F811
+    api = client(app, "designer")
+    good = SOURCE.replace("aranan: Olmayan", "aranan: Giriş")  # iki veri satırı da geçer
+    ok = api.post("/api/tests", json={"source": good}).json()["id"]
+    pending = api.post("/api/tests", json={"source": good.replace("name: ", "name: Onaysız ", 1)}).json()["id"]
+    suite = api.post("/api/suites", json={"name": "s", "test_ids": [ok, pending]}).json()["id"]
+    api.post("/api/plans", json={"name": "gece", "environment_id": 1, "suite_ids": [suite]})
+    with db.begin() as session:  # yalnız birinci test onaylı
+        for version in session.scalars(select(TestVersion).where(TestVersion.test_id == ok)):
+            version.approved_by, version.approved_source = "admin", version.source
+    four_eyes = dataclasses.replace(load_config(), four_eyes=True)
+    monkeypatch.setattr("app.cli.load_config", lambda: four_eyes)
+    monkeypatch.setenv("DATABASE_URL", db.kw["bind"].url.render_as_string(hide_password=False))
+    monkeypatch.setattr("app.cli.ROOT", tmp_path)
+    (tmp_path / "backend/tests/fixtures").mkdir(parents=True)
+    report = tmp_path / "junit.xml"
+    assert main(["plan", "gece", "--junit", str(report)]) == 1
+    out = capsys.readouterr().out
+    assert "2/2 koşum geçti" in out and "koşulmadı: Onaysız" in out
+    xml = ElementTree.parse(report).getroot()
+    assert (xml.get("tests"), xml.get("failures")) == ("3", "1")
