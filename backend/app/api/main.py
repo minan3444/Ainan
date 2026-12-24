@@ -17,7 +17,7 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, planning as batches, repository, scope, security
+from app.adapters import ai, audit, directory, planning as batches, repository, scope, security
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, TestVersion, User, now
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
@@ -141,8 +141,16 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
 
     @app.post("/api/login")
     def login(body: Credentials, request: Request, response: Response):
+        use_ldap, found = False, None
+        if config.ldap:
+            with db.begin() as session:
+                use_ldap = security.uses_directory(session, body.username)
+        if use_ldap:  # ağ çağrısı veritabanı işlemi dışında: yavaş LDAP herkesi bekletmesin
+            found = directory.authenticate(config.ldap, body.username, body.password,
+                                           security.ROLES)
         with db.begin() as session:
-            token = security.login(session, body.username, body.password)
+            token = (security.directory_login(session, body.username, found) if use_ldap
+                     else security.login(session, body.username, body.password))
             audit.record(session, body.username, "login.ok" if token else "login.failed")
         if not token:  # hata, kayıt yazıldıktan sonra fırlatılır
             raise HTTPException(401, "kullanıcı adı veya parola hatalı")

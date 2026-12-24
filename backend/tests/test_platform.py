@@ -176,3 +176,11 @@ def test_product_name_and_logo_are_served(app):
     assert "Believe AI" in web.get("/").text
     logo = web.get("/logo.svg")
     assert logo.status_code == 200 and logo.headers["content-type"].startswith("image/svg")
+
+
+def test_typed_passwords_cannot_poison_log_masking(app):
+    client(app).post("/api/login", json={"username": "yok", "password": "e"})
+    admin = client(app, "admin")
+    admin.post("/api/users", json={"username": "k1", "password": "kisa", "role": "viewer"})
+    admin.post("/api/password", json={"old": "x", "new": "e"})
+    assert redact("deneme kisa metin") == "deneme kisa metin"

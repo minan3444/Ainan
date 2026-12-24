@@ -19,3 +19,15 @@ browser_channel: msedge     # msedge | chrome | boş = Playwright Chromium
 healing: true               # öğe bulunamazsa önceki koşumdan öğrenilen yedek seçiciler denensin mi
 four_eyes: false            # true: testi değiştiren dışında biri onaylamadan koşmaz
 retention_days: 0           # >0 ise bu kadar günden eski ekran görüntüleri silinir (kayıtlar kalır)
+
+# LDAP / Active Directory girişi (url boşsa kapalı). Yalnız ldaps://.
+# Servis hesabının parolası dosyaya değil .env içine: TAP_LDAP_BIND_PASSWORD
+# Rol ve ekip grup üyeliğinden gelir ve her girişte güncellenir. Rolü eşleşen grubu olmayan giremez.
+ldap:
+  url:                      # ör. ldaps://dc.kurum.local:636
+  base_dn:                  # ör. OU=Kullanicilar,DC=kurum,DC=local
+  bind_dn:                  # salt okunur servis hesabı
+  user_filter: "(sAMAccountName={username})"
+  group_roles: {}           # "CN=Testciler,OU=Gruplar,DC=kurum,DC=local": designer
+  group_teams: {}           # "CN=KrediEkibi,OU=Gruplar,DC=kurum,DC=local": Kredi
+  ca_file:                  # kurum kök sertifikası (Windows deposu yetmiyorsa)

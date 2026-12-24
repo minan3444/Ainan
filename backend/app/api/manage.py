@@ -8,7 +8,6 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters import library, security
 from app.adapters.db import Block, Environment, Project, User
-from app.adapters.logs import register_secret
 
 
 class EnvironmentBody(BaseModel):
@@ -102,24 +101,22 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
     def users(user: User = require("admin")):
         with db.begin() as session:
             return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active,
+                     "source": u.source,
                      "team_ids": list(security.team_ids(session, u.id))}
                     for u in session.scalars(select(User).order_by(User.username))]
 
     @routes.post("/users", status_code=201)
     def create_user(body: UserBody, user: User = require("admin")):
-        register_secret(body.password)
         return write(library.add_user, user.username, body.username, body.password, body.role,
                      body.team_ids)
 
     @routes.put("/users/{user_id}")
     def update_user(user_id: int, body: UserUpdate, user: User = require("admin")):
-        register_secret(body.password)
         return write(security.update_user, user.username, user_id, body.role, body.active,
                      body.password, body.team_ids)
 
     @routes.post("/password")
     def change_password(body: PasswordBody, request: Request, user: User = require("viewer")):
-        register_secret(body.new)
         return write(security.change_password, user.id, body.old, body.new,
                      request.cookies[cookie])
 

@@ -71,6 +71,7 @@ class User(Base):
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None]
     active: Mapped[bool] = mapped_column(default=True, server_default=true())
+    source: Mapped[str] = mapped_column(Unicode(10), default="local", server_default="local")
 
 
 class LoginSession(Base):

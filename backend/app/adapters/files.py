@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 
+from app.adapters.directory import DirectorySettings
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
 from app.domain.values import Secrets, render
@@ -24,6 +25,7 @@ class Config:
     healing: bool = True
     four_eyes: bool = False
     retention_days: int = 0
+    ldap: DirectorySettings | None = None
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -85,6 +87,17 @@ def load_test(path: Path, variables: dict[str, str] | None = None, row: int = 0)
                       row=row)
 
 
+def _directory(data: dict) -> DirectorySettings | None:
+    if not data.get("url"):
+        return None
+    return DirectorySettings(
+        url=data["url"], base_dn=data["base_dn"], bind_dn=data["bind_dn"],
+        bind_password=os.environ.get("TAP_LDAP_BIND_PASSWORD", ""),
+        user_filter=data.get("user_filter") or "(sAMAccountName={username})",
+        group_roles=data.get("group_roles") or {}, group_teams=data.get("group_teams") or {},
+        ca_file=data.get("ca_file") or None)
+
+
 def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
     data = load_yaml(path.read_text(encoding="utf-8"))
     roots = [ROOT / r for r in data.get("file_roots") or []]
@@ -99,4 +112,5 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         healing=bool(data.get("healing", True)),
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),
+        ldap=_directory(data.get("ldap") or {}),
     )

@@ -29,6 +29,7 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 024 | Çift onay ayarla açılır; onaylayan ≠ yazan; onaylanan hal (bloklar dahil) sabitlenir | Blok değiştirerek onayı atlatmak engellenir | Kabul |
 | 025 | Saklama süresi yalnız ekran görüntülerini siler; koşum ve denetim kayıtları kalır | Kişisel veri azalır, iz korunur | Kabul |
 | 026 | Ekip = proje; süzme ORM sorgu seviyesinde tek noktada; rol kullanıcı bazında, ekip üyelik ile; yönetici hepsini görür; blok/set/plan adları ekipler arası tekil | Unutulan bir uç noktadan sızıntı olmasın | Kabul |
+| 027 | LDAP: ara-sonra-bağlan, yalnız ldaps, rol/ekip gruptan; yerel hesap öncelikli (acil erişim) | Kurum hesabı; dizin çökünce yönetici girebilsin | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

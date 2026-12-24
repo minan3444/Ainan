@@ -55,7 +55,8 @@ async function managePage() {
       active.checked = u.active;
       const reset = passwordInput(`${u.username} için yeni parola`);
       const member = memberOf(u.team_ids);
-      return [u.username, select, member.node, active, reset, h("button", { onclick: action(notice, async () => {
+      const ldap = u.source === "ldap";
+      return [ldap ? `${u.username} (LDAP)` : u.username, select, member.node, active, ldap ? "LDAP'ta" : reset, h("button", { onclick: action(notice, async () => {
         await api(`/users/${u.id}`, "PUT", { role: select.value, active: active.checked, password: reset.value, team_ids: member.values() });
         reset.value = "";
         notice.textContent = "Kullanıcı güncellendi";

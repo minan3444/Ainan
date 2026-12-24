@@ -39,6 +39,8 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
     if user.username == actor and (role != user.role or not active):
         raise ValueError("kendi rolünüzü veya hesabınızı değiştiremezsiniz")
     teams_changed = teams is not None and set(teams) != set(team_ids(db, user.id))
+    if password and user.source != "local":
+        raise ValueError("LDAP hesabının parolası burada değiştirilemez")
     changed = (role, active) != (user.role, user.active) or bool(password) or teams_changed
     if teams_changed:
         set_teams(db, user.id, teams)
@@ -55,6 +57,8 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
 
 def change_password(db: Session, user_id: int, old: str, new: str, token: str) -> None:
     user = db.get(User, user_id)
+    if user.source != "local":
+        raise ValueError("LDAP hesabının parolası burada değiştirilemez")
     try:
         _hasher.verify(user.password_hash, old)
     except VerifyMismatchError:
@@ -100,26 +104,73 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _new_session(db: Session, user: User) -> str:
+    user.failed_logins, user.locked_until = 0, None
+    token = secrets.token_urlsafe(32)
+    db.add(LoginSession(token_hash=_hash_token(token), user_id=user.id,
+                        expires_at=now() + SESSION_TIME))
+    return token
+
+
+def _locked(user: User | None) -> bool:
+    return bool(user and user.locked_until and user.locked_until > now())
+
+
+def _failed(user: User) -> None:
+    user.failed_logins += 1
+    if user.failed_logins >= MAX_FAILURES:
+        user.locked_until, user.failed_logins = now() + LOCK_TIME, 0
+
+
+def _find(db: Session, username: str) -> User | None:
+    return db.scalar(select(User).where(User.username == username))
+
+
+def uses_directory(db: Session, username: str) -> bool:
+    """Yerel hesap her zaman önceliklidir (LDAP çalışmasa da yönetici girebilsin)."""
+    if _find(db, username):
+        return _find(db, username).source == "ldap"
+    user = _find(db, username.lower())
+    return not user or user.source == "ldap"
+
+
+def directory_login(db: Session, username: str, found) -> str | None:
+    """LDAP sonucunu uygular: hesap ilk girişte açılır, rol ve ekip her girişte güncellenir.
+
+    found: DirectoryUser veya None (doğrulama başarısız).
+    """
+    username = username.lower()
+    user = _find(db, username)
+    if not found:
+        if user and user.source == "ldap" and not _locked(user):
+            _failed(user)
+        return None
+    if user and (not user.active or _locked(user) or user.source != "ldap"):
+        return None
+    if not user:
+        user = User(username=username, password_hash="!", role=found.role, source="ldap")
+        db.add(user)
+        db.flush()
+        audit.record(db, username, "user.created", source="ldap", role=found.role)
+    user.role = found.role
+    set_teams(db, user.id, list(db.scalars(select(Project.id).where(Project.name.in_(found.teams)))))
+    return _new_session(db, user)
+
+
 def login(db: Session, username: str, password: str) -> str | None:
     """Başarılıysa oturum anahtarı döner. Hata nedeni dışarı söylenmez."""
-    user = db.scalar(select(User).where(User.username == username))
-    locked = bool(user and user.locked_until and user.locked_until > now())
+    user = _find(db, username)
+    if user and user.source != "local":
+        user = None  # LDAP hesabı yerel parolayla giremez
+    locked = _locked(user)
     try:
         _hasher.verify(user.password_hash if user else _dummy_hash, password)
         valid = bool(user) and user.active and not locked
     except VerifyMismatchError:
         valid = False
         if user and not locked:
-            user.failed_logins += 1
-            if user.failed_logins >= MAX_FAILURES:
-                user.locked_until, user.failed_logins = now() + LOCK_TIME, 0
-    if not valid:
-        return None
-    user.failed_logins, user.locked_until = 0, None
-    token = secrets.token_urlsafe(32)
-    db.add(LoginSession(token_hash=_hash_token(token), user_id=user.id,
-                        expires_at=now() + SESSION_TIME))
-    return token
+            _failed(user)
+    return _new_session(db, user) if valid else None
 
 
 def session_user(db: Session, token: str | None) -> User | None:
