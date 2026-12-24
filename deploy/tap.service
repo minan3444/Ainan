@@ -1,6 +1,6 @@
 # Linux servisi: /etc/systemd/system/tap.service  →  systemctl enable --now tap   (DENENMEDİ)
 [Unit]
-Description=Believe AI test otomasyon
+Description=Ainan test otomasyon
 After=network-online.target
 
 [Service]

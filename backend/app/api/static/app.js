@@ -241,7 +241,7 @@ function shell(page, content) {
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
   return h("div", { class: "shell" },
     h("nav", { class: "side" },
-      h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), "Believe AI"),
+      h("div", { class: "brand" }, h("img", { src: "mark.png", alt: "" }), "Ainan"),
       teamPicker(),
       link("#/", "home", "Genel bakış"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
       link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"),
@@ -266,7 +266,7 @@ function showLogin() {
   };
   const scenery = ["sky", "orbit", "planet"].map((part) => h("div", { class: part, "aria-hidden": "true" }));
   root.replaceChildren(h("div", { class: "login-page" }, scenery, h("form", { class: "login panel", onsubmit: submit },
-    h("img", { src: "logo.svg", alt: "" }), h("h1", {}, "Believe AI"), h("p", { class: "muted" }, "Test otomasyon platformu"),
+    h("h1", {}, h("img", { src: "logo.jpg", alt: "Ainan: Automation in Adaptive Navigation" })), h("p", { class: "muted" }, "Test otomasyon platformu"),
     user, password, h("button", { class: "primary" }, "Giriş yap"), notice)));
 }
 

@@ -1,4 +1,4 @@
-# Believe AI — AI destekli, sektörden bağımsız test otomasyon platformu (terminal komutu: tap)
+# Ainan — AI destekli, sektörden bağımsız test otomasyon platformu (terminal komutu: tap)
 Hedef: on-prem / kapalı ağda, banka dahil kurumsal kullanım.
 Plan: docs/blueprint.md · Durum: docs/progress.md · Kararlar ve tehdit modeli: docs/adr.md
 

@@ -174,9 +174,10 @@ def test_cli_init_and_add_user(tmp_path, monkeypatch, capsys):
 
 def test_product_name_and_logo_are_served(app):
     web = client(app)
-    assert "Believe AI" in web.get("/").text
-    logo = web.get("/logo.svg")
-    assert logo.status_code == 200 and logo.headers["content-type"].startswith("image/svg")
+    assert "Ainan" in web.get("/").text
+    for name, kind in (("/logo.jpg", "image/jpeg"), ("/mark.png", "image/png")):
+        image = web.get(name)
+        assert image.status_code == 200 and image.headers["content-type"] == kind
 
 
 def test_typed_passwords_cannot_poison_log_masking(app):

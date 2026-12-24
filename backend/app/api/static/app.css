@@ -16,7 +16,7 @@ h2 { font-size: 14px; font-weight: 650; margin: 0 0 14px; }
 .shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
 .side { background: var(--side); color: #aab5d0; padding: 18px 12px; display: flex; flex-direction: column; gap: 3px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: #fff; padding: 2px 8px 20px; }
-.brand img { width: 34px; height: 34px; }
+.brand img { width: 40px; height: 40px; border-radius: 10px; }
 .side a { display: flex; align-items: center; gap: 10px; color: inherit; padding: 9px 10px; border-radius: 8px; }
 .side a:hover { background: #ffffff12; color: #fff; }
 .side a[aria-current] { background: linear-gradient(90deg, #5b7cfa40, #8b5cf626); color: #fff; font-weight: 600; }
@@ -110,8 +110,12 @@ button.primary:hover { filter: brightness(1.12); }
   box-shadow: 0 0 90px #6f5cff66, inset -40px -30px 80px #0009; }
 .orbit { position: absolute; width: 760px; height: 220px; right: -290px; bottom: -80px; border: 1px solid #9db1ff40; border-radius: 50%; transform: rotate(-18deg); }
 .login { position: relative; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; padding: 36px 32px; text-align: center; backdrop-filter: blur(14px); border-radius: 20px; }
-.login img { width: 72px; height: 72px; margin: 0 auto; filter: drop-shadow(0 0 16px #8a78ffaa); }
-.login h1 { font-size: 28px; background: linear-gradient(90deg, #cfd9ff, #c39bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.login h1 { font-size: 0; margin: -20px 0 -8px; }
+/* Logonun koyu zemini kenarlara doğru eriyerek karta karışır */
+.login img { width: 320px; max-width: 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 94%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 .login p { margin: 0; }
 .login .primary { padding: 10px; }
 @keyframes drift { to { transform: translateY(900px); } }

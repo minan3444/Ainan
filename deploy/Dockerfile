@@ -1,4 +1,4 @@
-# Believe AI sunucu / ajan imajı. Sürüm, requirements.lock içindeki playwright ile aynı olmalı.
+# Ainan sunucu / ajan imajı. Sürüm, requirements.lock içindeki playwright ile aynı olmalı.
 # DENENMEDİ: bu bilgisayarda Docker ile henüz derlenmedi.
 FROM mcr.microsoft.com/playwright/python:v1.50.0-jammy
 WORKDIR /opt/tap

@@ -3,7 +3,7 @@
 # Ajanda bu proje kurulu olmalı (veritabanı bilgisi gerekmez). DENENMEDİ: gerçek Azure'da çalıştırılmadı.
 steps:
   - script: python -m app.cli plan "gece" --server https://testotomasyon.kurum.local:8443 --junit $(Agent.TempDirectory)/tap.xml
-    displayName: Believe AI senaryoları
+    displayName: Ainan senaryoları
     workingDirectory: /opt/tap
     env:
       PYTHONPATH: /opt/tap/backend
