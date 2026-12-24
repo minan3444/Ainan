@@ -9,6 +9,7 @@ Web, Android ve iOS ekranları için test senaryosu yazma, koşma ve raporlama a
 LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 
 ## Özellikler
+- Kayıt ederek senaryo: `tap record <adres> --out test.yaml` (tıkladıkça adım üretir, parolayı dosyaya yazmaz)
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama
 - Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme)
@@ -71,6 +72,7 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 ## Komutlar
 | Komut | İş |
 |---|---|
+| `tap record https://... --out t.yaml` | tarayıcıda yaparak senaryo oluştur |
 | `tap run tests\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
 | `tap plan "gece" --junit r.xml` | planı koş, rapor yaz |
 | `tap agent --server https://...` | uzak koşum makinesi |

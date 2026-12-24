@@ -46,6 +46,15 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
+## Kayıt ederek senaryo oluşturma
+`.\tap record https://test.kurum.local/giris --out tests\giris.yaml --name "Giriş"` bir tarayıcı açar. Ekranı
+normal kullanın; **Alt + tıklama** "bu görünür olmalı" doğrulaması ekler; bitince pencereyi kapatın. Dosyanın
+içeriğini web ekranında **Yeni test → YAML** alanına yapıştırabilirsiniz.
+- Komut, ekranı olan bilgisayarda çalışır (kullanıcının kendi bilgisayarında kurulu olmalı) ve adres `allowed_hosts`
+  listesinde olmalıdır.
+- Parola ve benzeri alanlar `{{secret:ad}}` olarak yazılır; diğer yazdıklarınız dosyada görünür, gerçek müşteri
+  verisi kullanmayın. iframe içindeki işlemler kaydedilmez.
+
 ## Tekrar deneme ve bildirim
 - `retries: 1` — kalan test bir kez daha denenir. İkinci denemede geçerse pipeline geçer; test sonuçta "2. deneme"
   diye işaretlenir ve Genel bakışta **kararsız** listesine girer. Hata (error) tekrar denenmez. Varsayılan 0.

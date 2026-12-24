@@ -33,6 +33,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.adapters import agent as agent_client
 from app.adapters import audit, database, directory, planning, plugins, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
+from app.adapters.recorder import record
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
 from app.adapters.vault import Vault
@@ -233,6 +234,21 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     return 0
 
 
+def record_scenario(url: str, out: Path, name: str) -> int:
+    if out.exists():
+        print(f"HATA: dosya zaten var: {out}", file=sys.stderr)
+        return 2
+    print("Tarayıcıda işlemleri yapın. Doğrulama için Alt + tıklayın. Bitince pencereyi kapatın.")
+    try:
+        source = record(load_config(), url, name, ROOT / "artifacts" / "record")
+    except (OSError, ValueError, Error) as exc:
+        print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
+        return 2
+    out.write_text(source, encoding="utf-8")
+    print(f"Kaydedildi: {out}\nYazılan değerleri kontrol edin: gerçek müşteri verisi dosyada kalmamalı.")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tap")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -256,6 +272,10 @@ def main(argv=None) -> int:
     plan_command.add_argument("--server")
     plan_command.add_argument("--timeout", type=int, default=60, help="dakika")
     plan_command.add_argument("--ca")
+    record_command = commands.add_parser("record", help="tarayıcıda yaparak senaryo oluştur")
+    record_command.add_argument("url")
+    record_command.add_argument("--out", type=Path, required=True)
+    record_command.add_argument("--name", default="Kaydedilen senaryo")
     agent_command = commands.add_parser("agent")
     agent_command.add_argument("--server", required=True)
     agent_command.add_argument("--slots", type=int, default=1, choices=range(1, 9))
@@ -283,6 +303,8 @@ def main(argv=None) -> int:
         return 0
     if args.command == "ldap":
         return check_ldap(args.username)
+    if args.command == "record":
+        return record_scenario(args.url, args.out, args.name)
     if args.command == "serve":
         return serve(args.port, args.host, args.cert, args.key)
     if args.command == "plan":

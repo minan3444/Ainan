@@ -1,0 +1,11 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Kayıt</title>
+<form onsubmit="return false">
+<label for="u">Kullanıcı adı</label> <input id="u">
+<label for="p">Şifre</label> <input id="p" name="password" type="password">
+<label>Vade <select><option>3 ay</option><option>12 ay</option></select></label>
+<label><input type="checkbox"> Kampanya istemiyorum</label>
+</form>
+<button>Sil</button> <button>Sil</button>
+<label>Arama <input id="q" onkeydown="if (event.key === 'Enter') sonuc.textContent = 'bulundu: ' + q.value"></label>
+<div class="kutu" style="width:40px;height:40px;background:#888"></div>
+<p id="sonuc">bekliyor</p>

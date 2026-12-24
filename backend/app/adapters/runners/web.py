@@ -19,10 +19,12 @@ def _bare(url: str) -> str:
 
 
 class WebRunner:
-    def __init__(self, config: Config, artifacts: Path, known: dict | None = None):
+    def __init__(self, config: Config, artifacts: Path, known: dict | None = None,
+                 headless: bool = True):
         """known: önceki başarılı koşumlardan adım bilgileri (yedek bulucu için)."""
         self.policy, self.secrets, self.artifacts = config.policy, config.secrets, artifacts
         self.timeout, self.channel = config.timeout_ms, config.browser_channel
+        self.headless = headless
         self.blocked: list[str] = []
         self.known = known if config.healing else None
         self.learned: dict[str, dict] = {}
@@ -32,7 +34,7 @@ class WebRunner:
     def __enter__(self):
         self._pw = sync_playwright().start()
         try:
-            self._browser = self._pw.chromium.launch(channel=self.channel)
+            self._browser = self._pw.chromium.launch(channel=self.channel, headless=self.headless)
             context = self._browser.new_context(service_workers="block")
             context.set_default_timeout(self.timeout)
             context.route("**/*", self._filter)
