@@ -16,8 +16,8 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, repository, security
-from app.adapters.db import AuditEntry, Environment, LlmSettings, Run, Test, User, now
+from app.adapters import ai, audit, planning as batches, repository, security
+from app.adapters.db import AuditEntry, Environment, LlmSettings, Run, Test, TestVersion, User, now
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
@@ -76,6 +76,7 @@ def run_summary(run: Run) -> dict:
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
             "test": run.version.test.name, "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
+            "row": None if run.data_row is None else run.data_row + 1,
             "created_at": run.created_at.isoformat() + "Z", "seconds": seconds}
 
 
@@ -147,6 +148,13 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             window = session.execute(select(Run.created_at, Run.status)
                                      .where(Run.created_at >= since.replace(hour=0, minute=0))).all()
             days = Counter((at.date(), status) for at, status in window)
+            screens: dict[str, Counter] = {}
+            by_screen = (select(Test.screen, Run.status).select_from(Run)
+                         .join(TestVersion, Run.version_id == TestVersion.id)
+                         .join(Test, TestVersion.test_id == Test.id)
+                         .where(Run.created_at >= since.replace(hour=0, minute=0)))
+            for screen, status in session.execute(by_screen):
+                screens.setdefault(screen or "(ekransız)", Counter())[status] += 1
             totals = Counter(status for _, status in window)
             finished = totals["passed"] + totals["failed"] + totals["error"]
             return {
@@ -158,6 +166,10 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                            "failed": days[day, "failed"] + days[day, "error"]}
                           for day in (since.date() + timedelta(days=i) for i in range(14))],
                 "recent": [run_summary(run) for run in recent],
+                "screens": sorted(({"screen": name, "passed": c["passed"],
+                                    "failed": c["failed"] + c["error"]}
+                                   for name, c in screens.items()),
+                                  key=lambda s: (-s["failed"], s["screen"])),
             }
 
     @app.get("/api/tests")
@@ -211,8 +223,9 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     @app.post("/api/runs", status_code=202)
     def create_run(body: RunRequest, user: User = require("runner")):
         with db.begin() as session:
-            run = repository.enqueue(session, body.test_id, body.environment_id, user.username)
-            return {"id": run.id}
+            runs, batch = batches.start_test(session, user.username, body.test_id,
+                                             body.environment_id)
+            return {"id": runs[0].id, "batch_id": batch.id if batch else None}
 
     @app.get("/api/runs/{job}")
     def run_detail(job: str, user: User = require("viewer")):

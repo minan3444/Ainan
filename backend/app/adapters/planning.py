@@ -1,11 +1,13 @@
 """Set ve plan yönetimi, toplu koşum. Koşum hiyerarşisi: test → set → plan."""
 import uuid
+from datetime import datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import or_, select, update
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters import audit, repository
-from app.adapters.db import Batch, Environment, Plan, Suite, Test
+from app.adapters.db import Batch, Environment, Plan, Run, Suite, Test
+from app.adapters.logs import log
 
 
 def suite_tests(db: Session, suite: Suite) -> list[Test]:
@@ -51,16 +53,43 @@ def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen:
 
 
 def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environment_id: int,
-              suite_ids: list[int]) -> Plan:
+              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None) -> Plan:
+    if run_time and not run_days:
+        raise ValueError("zamanlama için en az bir gün seçin")
     _existing(db, Suite, suite_ids, "set")
     _existing(db, Environment, [environment_id], "ortam")
     plan = _upsert(db, Plan, plan_id, name)
     plan.environment_id, plan.suite_ids = environment_id, suite_ids
+    plan.run_time, plan.run_days = run_time or None, sorted(set(run_days or []))
+    # Bugünün saati geçmişse kaydeder kaydetmez koşmasın; yarından başlar.
+    moment = datetime.now()
+    plan.last_scheduled = (moment.date().isoformat()
+                           if run_time and moment.strftime("%H:%M") >= run_time else None)
     db.add(plan)
     db.flush()
     audit.record(db, actor, "plan.saved", plan_id=plan.id, suite_ids=suite_ids,
-                 environment_id=environment_id)
+                 environment_id=environment_id, run_time=run_time, run_days=plan.run_days)
     return plan
+
+
+def _new_batch(db: Session, actor: str, title: str, environment_id: int) -> Batch:
+    batch = Batch(id=uuid.uuid4().hex, title=title, environment_id=environment_id,
+                  requested_by=actor)
+    db.add(batch)
+    db.flush()
+    return batch
+
+
+def start_test(db: Session, actor: str, test_id: int,
+               environment_id: int) -> tuple[list[Run], Batch | None]:
+    """Tek test; birden çok veri satırı varsa sonuçlar bir grupta toplanır."""
+    runs = repository.enqueue(db, test_id, environment_id, actor)
+    if len(runs) == 1:
+        return runs, None
+    batch = _new_batch(db, actor, f"Veri: {db.get(Test, test_id).name}", environment_id)
+    for run in runs:
+        run.batch_id = batch.id
+    return runs, batch
 
 
 def start_batch(db: Session, actor: str, title: str, environment_id: int,
@@ -70,12 +99,10 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
     if not tests:
         raise ValueError("çalıştırılacak test yok")
     _existing(db, Environment, [environment_id], "ortam")
-    batch = Batch(id=uuid.uuid4().hex, title=title, environment_id=environment_id,
-                  requested_by=actor)
-    db.add(batch)
-    db.flush()
+    batch = _new_batch(db, actor, title, environment_id)
     for test_id in tests:
-        repository.enqueue(db, test_id, environment_id, actor).batch_id = batch.id
+        for run in repository.enqueue(db, test_id, environment_id, actor):
+            run.batch_id = batch.id
     audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(tests))
     return batch
 
@@ -89,3 +116,26 @@ def run_plan(db: Session, actor: str, plan_id: int) -> Batch:
     plan = _existing(db, Plan, [plan_id], "plan")[0]
     suites = _existing(db, Suite, plan.suite_ids, "set")
     return start_batch(db, actor, f"Plan: {plan.name}", plan.environment_id, suites)
+
+
+def run_due(db: sessionmaker, moment: datetime) -> int:
+    """Zamanı gelen planları günde bir kez başlatır; başlatılan sayısını döner."""
+    today, clock, started = moment.date().isoformat(), moment.strftime("%H:%M"), 0
+    with db.begin() as session:
+        due = [p.id for p in session.scalars(select(Plan).where(Plan.run_time.is_not(None)))
+               if p.last_scheduled != today and moment.weekday() in p.run_days
+               and clock >= p.run_time]
+    for plan_id in due:
+        try:
+            with db.begin() as session:
+                # Koşullu güncelleme: iki worker aynı planı başlatamaz.
+                claimed = session.execute(update(Plan).where(
+                    Plan.id == plan_id,
+                    or_(Plan.last_scheduled.is_(None), Plan.last_scheduled != today),
+                ).values(last_scheduled=today))
+                if claimed.rowcount == 1:
+                    run_plan(session, "zamanlayıcı", plan_id)
+                    started += 1
+        except (ValueError, LookupError):
+            log.exception("schedule_error", extra={"data": {"plan_id": plan_id}})
+    return started

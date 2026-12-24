@@ -57,9 +57,17 @@ def expand(data: dict, blocks: dict[str, list]) -> dict:
 
 
 def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
-               blocks: dict[str, list] | None = None) -> TestCase:
+               blocks: dict[str, list] | None = None, row: int = 0) -> TestCase:
     """Göreli url'ler yalnızca dosyadan okunan testlerde (base verilince) çözülür."""
-    data = render(expand(load_yaml(text), blocks or {}), variables)
+    data = expand(load_yaml(text), blocks or {})
+    rows = data.pop("data", None)
+    if isinstance(rows, list) and rows:
+        if not 0 <= row < len(rows) or not isinstance(rows[row], dict):
+            raise ValueError("veri satırı bulunamadı")
+        variables = {**variables, **{str(k): str(v) for k, v in rows[row].items()}}
+    data = render(data, variables)
+    if rows is not None:
+        data["data"] = rows
     for section in ("steps", "teardown"):
         steps = data.get(section)
         for step in steps if isinstance(steps, list) else []:
@@ -69,8 +77,9 @@ def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
     return TestCase.model_validate(data)
 
 
-def load_test(path: Path, variables: dict[str, str] | None = None) -> TestCase:
-    return parse_test(path.read_text(encoding="utf-8"), variables or {}, path.resolve().parent)
+def load_test(path: Path, variables: dict[str, str] | None = None, row: int = 0) -> TestCase:
+    return parse_test(path.read_text(encoding="utf-8"), variables or {}, path.resolve().parent,
+                      row=row)
 
 
 def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:

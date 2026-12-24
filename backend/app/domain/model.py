@@ -1,7 +1,7 @@
 """Test modeli. Bilinmeyen alan veya eylem reddedilir."""
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.values import SECRET
 
@@ -57,6 +57,24 @@ class TestCase(Strict):
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
+    # Her satır ayrı bir koşumdur; sütun adları adımlarda {{ad}} olarak kullanılır.
+    data: list[dict[str, str]] = Field(default=[], max_length=200)
+
+    @field_validator("data", mode="before")
+    @classmethod
+    def cells_as_text(cls, rows):
+        if not isinstance(rows, list):
+            return rows
+        return [{str(k): str(v) for k, v in r.items()} if isinstance(r, dict) else r for r in rows]
+
+    @model_validator(mode="after")
+    def check_data(self):
+        for row in self.data:
+            if row.keys() != self.data[0].keys():
+                raise ValueError("veri satırlarının sütunları aynı olmalı")
+            if "base_url" in row or not all(name.isidentifier() for name in row):
+                raise ValueError("veri sütun adı geçersiz (harf/rakam/_ ; base_url olamaz)")
+        return self
 
     @model_validator(mode="after")
     def has_assertion(self):

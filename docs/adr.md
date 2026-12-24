@@ -23,6 +23,8 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 018 | Taşınabilir şema: metinler Unicode, JSON metin olarak, mikrosaniyeli zaman; iş alma koşullu UPDATE; audit yazımı satır kilidiyle | Aynı davranış 5 veritabanında | Kabul |
 | 019 | Senaryo formla veya YAML ile yazılır; adım bloğu koşum anında açılır; blok adı değişmez, blok içinde blok yok | YAML bilmeyen de yazar; tekrar tek yerden bakılır | Kabul |
 | 020 | Kullanıcı silinmez, devre dışı bırakılır; yetki/parola değişince oturumlar kapanır | Denetim izi korunur | Kabul |
+| 021 | Veri satırı = ayrı koşum; sütunlar {{ad}} değişkeni; sırlar satıra yazılmaz | Her veri için ayrı sonuç ve kanıt | Kabul |
+| 022 | Zamanlama: plan başına gün + saat (sunucu saati), worker içinde; günde bir kez | Ek zamanlayıcı bağımlılığı yok, tek süreç | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

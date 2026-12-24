@@ -47,7 +47,7 @@ function table(columns, rows, empty) {
 
 const runTable = (runs) => table(
   ["Durum", "Test", "Ortam", "Başlatan", "Zaman", "Süre"],
-  runs.map((r) => [badge(r.status), h("a", { href: `#/runs/${r.id}` }, `${r.test} (v${r.version})`),
+  runs.map((r) => [badge(r.status), h("a", { href: `#/runs/${r.id}` }, `${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
     r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
   "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
 
@@ -69,6 +69,8 @@ async function dashboardPage() {
       h("div", { class: "chart" }, d.trend.map((t) =>
         h("div", { class: "day", title: `${t.day}: ${t.passed} geçti, ${t.failed} kaldı` },
           bar("failed", t.failed), bar("passed", t.passed), h("small", {}, t.day.slice(8)))))),
+    d.screens.length > 0 && panel("Ekranlara göre (14 gün)", table(["Ekran", "Geçen", "Kalan / hatalı"],
+      d.screens.map((s) => [s.screen, s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]), "")),
     panel("Son koşumlar", runTable(d.recent)),
   ];
 }
@@ -80,7 +82,7 @@ async function testsPage() {
   const start = (test) => async () => {
     try {
       const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value) });
-      location.hash = `#/runs/${run.id}`;
+      location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
     } catch (error) { notice.textContent = error.message; }
   };
   const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, ekran veya etiket" });

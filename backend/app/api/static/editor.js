@@ -74,6 +74,26 @@ function newStep(action, blocks) {
 const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
   steps: [{ action: "goto", url: "{{base_url}}" }, { action: "assert_visible", target: { text: "Giriş" } }] });
 
+// İlk satır sütun adları; her satır ayrı koşum. Excel'den yapıştırılabilir (sekme veya ;).
+function dataEditor(data, readOnly) {
+  const rows = data.data || [];
+  const separator = rows.some((r) => Object.values(r).some((v) => String(v).includes(";"))) ? "\t" : ";";
+  const node = h("textarea", { class: "data", spellcheck: "false", "aria-label": "Test verisi",
+    placeholder: "kullanici;beklenen\ndemo;Hoş geldiniz" });
+  if (rows.length) {
+    node.value = [Object.keys(rows[0]), ...rows.map((r) => Object.values(r))].map((c) => c.join(separator)).join("\n");
+  }
+  node.readOnly = readOnly;
+  node.addEventListener("input", () => {
+    const lines = node.value.split("\n").filter((line) => line.trim());
+    const by = lines[0]?.includes("\t") ? "\t" : ";";
+    const [names, ...values] = lines.map((line) => line.split(by).map((cell) => cell.trim()));
+    if (values.length) data.data = values.map((cells) => Object.fromEntries(names.map((n, i) => [n, cells[i] ?? ""])));
+    else delete data.data;
+  });
+  return h("div", {}, node, h("p", { class: "muted" }, "Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."));
+}
+
 async function editorPage(id) {
   const [test, blocks] = await Promise.all([
     id === "new" ? { name: "Yeni test", case: NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
@@ -97,7 +117,8 @@ async function editorPage(id) {
         text("Senaryo adı", data.name, (v) => (data.name = v)),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"))),
-      panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)));
+      panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)),
+      panel("Test verisi (isteğe bağlı)", dataEditor(data, readOnly)));
   };
   const showYaml = async () => {
     source = h("textarea", { spellcheck: "false", "aria-label": "Test tanımı (YAML)" });

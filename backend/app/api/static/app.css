@@ -79,3 +79,10 @@ textarea { width: 100%; min-height: 380px; font-family: Consolas, monospace; }
   main { padding: 16px; }
 }
 .actions + .panel, .actions + div { margin-top: 12px; }
+textarea.data { min-height: 120px; }
+.days .checklist { display: flex; flex-wrap: wrap; gap: 12px; }
+@media print {
+  .side, button, .actions { display: none; }
+  .shell { display: block; }
+  body { background: #fff; }
+}

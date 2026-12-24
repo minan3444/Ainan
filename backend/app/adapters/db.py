@@ -130,6 +130,7 @@ class Run(Base):
     lease_until: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(UnicodeText)
+    data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
     version: Mapped[TestVersion] = relationship()
@@ -199,6 +200,10 @@ class Plan(Base):
     name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
     suite_ids: Mapped[list] = mapped_column(JsonText, default=list)
+    # Zamanlama: sunucu saatiyle "SS:DD" ve günler (0=Pazartesi)
+    run_time: Mapped[str] = mapped_column(Label(5), nullable=True)
+    run_days: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
+    last_scheduled: Mapped[str] = mapped_column(Label(10), nullable=True)
 
 
 class Batch(Base):

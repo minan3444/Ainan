@@ -43,15 +43,19 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None) 
     return test
 
 
-def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> Run:
+def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[Run]:
+    """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
     test = db.get(Test, test_id)
     if not test or not db.get(Environment, environment_id):
         raise LookupError("test veya ortam bulunamadı")
-    run = Run(id=uuid.uuid4().hex, version_id=test.versions[-1].id,
-              environment_id=environment_id, requested_by=actor)
-    db.add(run)
-    audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
-    return run
+    version = test.versions[-1]
+    rows = len(load_yaml(version.source).get("data") or [])
+    runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
+                requested_by=actor, data_row=row) for row in (range(rows) if rows else [None])]
+    db.add_all(runs)
+    for run in runs:
+        audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
+    return runs
 
 
 def claim_next(db: Session) -> Run | None:

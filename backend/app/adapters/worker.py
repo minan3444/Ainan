@@ -1,10 +1,11 @@
 """Kuyruktaki koşumları sırayla çalıştırır."""
 import dataclasses
 import threading
+from datetime import datetime
 
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import library, repository
+from app.adapters import library, planning, repository
 from app.adapters.db import Run, RunStep, now
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact, run_id
@@ -18,7 +19,7 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
         run = repository.claim_next(session)
         if not run:
             return False
-        job, source = run.id, run.version.source
+        job, source, row = run.id, run.version.source, run.data_row or 0
         variables = {**config.variables, **run.environment.variables}
         blocks = library.block_steps(session)
     run_id.set(job)
@@ -31,7 +32,7 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
 
     error = None
     try:
-        test = parse_test(source, variables, blocks=blocks)
+        test = parse_test(source, variables, blocks=blocks, row=row)
         with WebRunner(dataclasses.replace(config, variables=variables), artifacts / job) as runner:
             status = "passed" if run_test(test, runner, save_step) else "failed"
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
@@ -49,6 +50,7 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> 
     log.info("worker_started")
     while not stop.is_set():
         try:
+            planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
             busy = run_one(db, config, artifacts)
         except Exception:
             log.exception("worker_error")

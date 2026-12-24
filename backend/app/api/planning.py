@@ -1,13 +1,14 @@
 """Set, plan ve toplu koşum uç noktaları."""
 from collections import Counter
 from collections.abc import Callable
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import planning
+from app.adapters import planning, report
 from app.adapters.db import Batch, Plan, Run, Suite, User
 
 
@@ -22,6 +23,8 @@ class PlanBody(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     environment_id: int
     suite_ids: list[int] = Field(min_length=1, max_length=200)
+    run_time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
+    run_days: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[], max_length=7)
 
 
 class SuiteRun(BaseModel):
@@ -68,7 +71,8 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     def plans(user: User = require("viewer")):
         with db.begin() as session:
             return [{"id": p.id, "name": p.name, "environment_id": p.environment_id,
-                     "suite_ids": p.suite_ids}
+                     "suite_ids": p.suite_ids, "run_time": p.run_time or "",
+                     "run_days": p.run_days}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
 
     @routes.post("/plans", status_code=201)
@@ -98,5 +102,12 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             runs = session.scalars(select(Run).where(Run.batch_id == batch_id)
                                    .order_by(Run.created_at)).all()
             return {**batch_summary(session, batch), "runs": [run_summary(r) for r in runs]}
+
+    @routes.get("/batches/{batch_id}/junit.xml")
+    def batch_junit(batch_id: str, user: User = require("viewer")):
+        with db.begin() as session:
+            content = report.junit(session, batch_id)
+        return Response(content, media_type="application/xml",
+                        headers={"Content-Disposition": "attachment; filename=junit.xml"})
 
     return routes

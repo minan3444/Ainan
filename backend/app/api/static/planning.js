@@ -24,6 +24,8 @@ function action(notice, task) {
   };
 }
 
+const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", ")} ${p.run_time}` : "elle");
 const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
 
 async function suitesPage(id) {
@@ -71,9 +73,12 @@ async function plansPage(id) {
   const environment = h("select", {}, options(environments.map((e) => [e.id, e.name])));
   if (current) environment.value = current.environment_id;
   const picks = checklist(suites.map((s) => [s.id, `${s.name} (${s.count} test)`]), current?.suite_ids || []);
+  const runTime = h("input", { type: "time", value: current?.run_time });
+  const runDays = checklist(DAYS.map((d, i) => [i, d]), current?.run_days.length ? current.run_days : [0, 1, 2, 3, 4]);
   const save = action(notice, async () => {
     await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST",
-      { name: name.value, environment_id: Number(environment.value), suite_ids: picks.values() });
+      { name: name.value, environment_id: Number(environment.value), suite_ids: picks.values(),
+        run_time: runTime.value, run_days: runDays.values() });
     if (location.hash === "#/plans") render(); else location.hash = "#/plans";
   });
   const run = (plan) => action(notice, async () => {
@@ -84,9 +89,9 @@ async function plansPage(id) {
   return [
     head("Planlar"),
     notice,
-    panel(null, table(["Plan", "Setler", "Ortam", ""],
+    panel(null, table(["Plan", "Setler", "Ortam", "Zamanlama", ""],
       plans.map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), names(p.suite_ids),
-        environments.find((e) => e.id === p.environment_id)?.name,
+        environments.find((e) => e.id === p.environment_id)?.name, schedule(p),
         can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır")]),
       "Henüz plan yok.")),
     panel("Son toplu koşumlar", table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
@@ -94,6 +99,8 @@ async function plansPage(id) {
       "Henüz toplu koşum yok.")),
     can("designer") && panel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
       h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
+        field("Otomatik koşum saati (boş: yalnız elle)", runTime),
+        h("div", { class: "days" }, runDays.node),
         h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Planı kaydet")))),
   ];
 }
@@ -102,7 +109,8 @@ async function batchPage(id) {
   const batch = await api(`/batches/${id}`);
   if (batch.queued + batch.running) timer = setTimeout(render, 2000);
   return [
-    head(batch.title),
+    head(batch.title, h("a", { href: `/api/batches/${id}/junit.xml`, download: "" }, "JUnit indir"),
+      h("button", { onclick: () => window.print() }, "Yazdır / PDF")),
     h("p", { class: "muted" }, `${batch.total} test · ${batchLine(batch)}`),
     panel("Koşumlar", runTable(batch.runs)),
   ];
