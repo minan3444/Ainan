@@ -1,1 +1,64 @@
-# Ainan
+<p align="center"><img src="backend/app/api/static/logo.jpg" alt="Ainan" width="320"></p>
+
+# Ainan — test otomasyon platformu
+
+Web ekranları için test senaryosu yazma, koşma ve raporlama aracı. Kurum içinde (on-prem, internetsiz) çalışacak
+şekilde tasarlandı. Terminal komutu: `tap`.
+
+**Durum:** geliştirme aşamasında. Windows ve SQLite ile denendi; Linux, Docker, sunucu veritabanları ve gerçek
+LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
+
+## Özellikler
+- Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
+- Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
+- Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
+- Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
+- SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema
+- Cümleden test taslağı (Claude, Gemini veya OpenAI uyumlu yerel model). **Geçti/kaldı kararını yapay zekâ vermez.**
+
+## Hızlı başlangıç (Windows, Python 3.12, Microsoft Edge)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.lock
+Copy-Item .env.example .env
+.\tap init
+.\tap user yonetici --role admin
+.\tap serve
+```
+Tarayıcıda `http://127.0.0.1:8000`. Test edilecek adresler `config/tap.yaml` içindeki `allowed_hosts` listesine
+yazılmalıdır; liste varsayılan olarak boştur.
+
+Linux, internetsiz kurulum, HTTPS, servis, uzak makine ve yedekleme: [docs/KURULUM.md](docs/KURULUM.md).
+
+## Senaryo örneği
+```yaml
+name: Login başarılı
+steps:
+  - action: goto
+    url: "{{base_url}}"
+  - action: fill
+    target: {label: "Kullanıcı adı"}
+    value: demo
+  - action: click
+    target: {role: button, name: "Giriş"}
+  - action: assert_visible
+    target: {text: "Hoş geldiniz"}
+```
+
+## Komutlar
+| Komut | İş |
+|---|---|
+| `tap run tests\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
+| `tap plan "gece" --junit r.xml` | planı koş, rapor yaz |
+| `tap agent --server https://...` | uzak koşum makinesi |
+| `tap db` / `tap ldap` / `tap plugins` | bağlantı ve ayar denetimi |
+| `python -m pytest -q` | testler (`pip install pytest`) |
+
+## Yapı
+```
+backend/app/{domain,application,adapters,api}   uygulama (api/static: bağımlılıksız arayüz)
+backend/tests                                   testler
+config/  deploy/  docs/  plugins/  tests/        ayar, kurulum, belge, eklenti, örnek senaryo
+```
+Mimari kararlar ve tehdit modeli: [docs/adr.md](docs/adr.md) · Geliştirme kaydı: [step.log](step.log)

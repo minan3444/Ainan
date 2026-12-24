@@ -1,6 +1,6 @@
 # Ainan — AI destekli, sektörden bağımsız test otomasyon platformu (terminal komutu: tap)
 Hedef: on-prem / kapalı ağda, banka dahil kurumsal kullanım.
-Plan: docs/blueprint.md · Durum: docs/progress.md · Kararlar ve tehdit modeli: docs/adr.md
+Kararlar ve tehdit modeli: docs/adr.md
 
 ## Mimari
 Modüler monolit + Clean Architecture: backend/app/{domain, application, adapters}; api (REST + dashboard, api/static: bağımlılıksız HTML/CSS/JS).
@@ -14,10 +14,10 @@ Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.
 5. Her özellik testle gelir; testler yeşil olmadan commit yok. Testi gevşeterek "düzeltme" yok.
 6. Onaysız yeni bağımlılık, indirme veya mimari değişiklik yok.
 7. Gereksiz dosya ve boş klasör açma; klasör ihtiyaç olunca oluşur.
-8. Kapsam dışı (MVP): mobil, cihaz çiftliği, görsel test, agentic. Oracle Forms sonraki iş (docs/progress.md).
+8. Kapsam dışı (MVP): mobil, cihaz çiftliği, görsel test, agentic. Oracle Forms sonraki iş.
 
 ## Kullanıcı
-Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılacağını söyle. Commit için onay iste.
+Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılacağını söyle. Her adımdan sonra anlamlı açıklamayla commit edip origin/main'e push et.
 
 ## Komutlar (PowerShell)
     python -m pytest -q
@@ -38,12 +38,12 @@ Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_dat
 
 ## Yapay zekâ
 Sağlayıcılar adapters/llm.py içinde; yeni sağlayıcı = yeni sınıf + PROVIDERS kaydı. Testlerde gerçek API çağrısı yok.
-İzinli adresler ve kurum sertifikası: config/tap.yaml (llm_allowed_urls, llm_ca_file). Bağlantı adımları: docs/blueprint.md 20.b.
+İzinli adresler ve kurum sertifikası: config/tap.yaml (llm_allowed_urls, llm_ca_file).
 
 Ekip ayrımı: ekibe ait yeni bir model `db.SCOPED` listesine eklenir ve test_teams.py ile izolasyonu test edilir.
 
 ## Kayıt (her adımda zorunlu)
-Her iş adımından sonra step.log'a bir satır eklenir; etkilenen belgeler (progress, adr, blueprint, bu dosya) aynı commit'te güncellenir.
+Her iş adımından sonra step.log'a bir satır eklenir; etkilenen belgeler (README, adr, KURULUM, bu dosya) aynı commit'te güncellenir.
 
 ## Loglama
 stdlib `logging`, "tap" logger; mesaj sabit olay adı, ayrıntı `extra={"data": {...}}`.

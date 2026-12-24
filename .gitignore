@@ -10,3 +10,14 @@ docs/blueprint.md.pdf
 docs/progress.md.pdf
 deploy/certs/
 paket/
+*.db
+*.pem
+*.key
+.vscode/
+.idea/
+# yerel planlama notları
+docs/blueprint.md
+docs/progress.md
+docs/sonra-bakilacaklar.md
+docs/faz-takip.xlsx
+docs/*.pdf
