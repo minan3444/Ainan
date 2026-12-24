@@ -82,9 +82,47 @@ function meter(percent) {
   return h("div", { class: "meter", title: `%${percent} geçti` }, fill);
 }
 
+const filters = { days: "14", environment: "", screen: "" };
+
+// Uzun dönemlerde sütunlar okunabilsin diye günler haftalara toplanır.
+function buckets(trend) {
+  if (trend.length <= 30) return trend.map((t) => ({ ...t, label: t.day.slice(8), name: t.day }));
+  const weeks = [];
+  for (let end = trend.length; end > 0; end -= 7) {
+    const days = trend.slice(Math.max(0, end - 7), end);
+    weeks.unshift({
+      label: `${days[0].day.slice(8)}.${days[0].day.slice(5, 7)}`,
+      name: `${days[0].day} – ${days[days.length - 1].day}`,
+      passed: days.reduce((sum, t) => sum + t.passed, 0),
+      failed: days.reduce((sum, t) => sum + t.failed, 0),
+    });
+  }
+  return weeks;
+}
+
+function change(now, before, unit, lessIsBetter = false) {
+  if (now == null || before == null) return h("small", { class: "muted" }, "önceki dönem yok");
+  const diff = now - before;
+  if (!diff) return h("small", { class: "muted" }, "değişmedi");
+  const good = lessIsBetter ? diff < 0 : diff > 0;
+  return h("small", { class: good ? "passed" : "failed" }, `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit} önceki döneme göre`);
+}
+
 async function dashboardPage() {
-  const d = await api("/dashboard");
-  const max = Math.max(1, ...d.trend.map((t) => t.passed + t.failed));
+  const query = new URLSearchParams({ days: filters.days });
+  if (filters.environment) query.set("environment", filters.environment);
+  if (filters.screen) query.set("screen", filters.screen);
+  const d = await api(`/dashboard?${query}`);
+  if (d.queued || d.running) timer = setTimeout(render, 3000);
+  const pick = (name, label, items, empty) => {
+    const node = h("select", { "aria-label": label },
+      empty && h("option", { value: "" }, empty),
+      items.map(([value, text]) => h("option", { value, selected: String(value) === filters[name] }, text)));
+    node.addEventListener("change", () => { filters[name] = node.value; render(); });
+    return node;
+  };
+  const trend = buckets(d.trend);
+  const max = Math.max(1, ...trend.map((t) => t.passed + t.failed));
   const bar = (kind, count) => {
     if (!count) return null;
     const node = h("div", { class: `bar ${kind}` });
@@ -94,23 +132,44 @@ async function dashboardPage() {
   const card = (name, label, value, extra) =>
     h("div", { class: "card" }, icon(name), h("div", {}, h("span", {}, label), h("b", {}, String(value)), extra));
   const share = (s) => (s.passed + s.failed ? Math.round((100 * s.passed) / (s.passed + s.failed)) : 0);
+  const link = (item) => h("a", { href: `#/runs/${item.last_run}`, title: "Son koşumu aç" }, item.test);
+  const past = d.previous;
   return [
-    head("Genel bakış"),
+    head("Genel bakış",
+      pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
+      pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar"),
+      pick("screen", "Ekran süzgeci", d.screen_names.map((s) => [s, s]), "Tüm ekranlar")),
     h("div", { class: "cards" },
-      card("tests", "Test sayısı", d.tests), card("play", "Koşum (14 gün)", d.runs),
-      card("check", "Başarı oranı", d.pass_rate == null ? "—" : `%${d.pass_rate}`, d.pass_rate != null && meter(d.pass_rate)),
-      card("alert", "Kalan / hatalı", d.failed)),
+      card("tests", "Test sayısı", d.tests),
+      card("play", `Koşum (${d.days} gün)`, d.runs, change(d.runs, past.runs || null, "")),
+      card("check", "Başarı oranı", d.pass_rate == null ? "—" : `%${d.pass_rate}`,
+        [d.pass_rate != null && meter(d.pass_rate), change(d.pass_rate, past.pass_rate, " puan")]),
+      card("alert", "Kalan / hatalı", d.failed, change(d.failed, past.runs ? past.failed : null, "", true)),
+      card("audit", "Ortalama süre", d.avg_seconds == null ? "—" : `${d.avg_seconds} sn`),
+      card("plans", "Kuyrukta / koşuyor", `${d.queued} / ${d.running}`)),
     h("div", { class: "grid2" },
-      panel("Son 14 gün",
+      panel(`Son ${d.days} gün`,
         h("div", { class: "legend" }, h("span", {}, "Geçti"), h("span", { class: "bad" }, "Kaldı / hata")),
-        h("div", { class: "chart" }, d.trend.map((t) =>
-          h("div", { class: "day", title: `${t.day}: ${t.passed} geçti, ${t.failed} kaldı` },
-            bar("failed", t.failed), bar("passed", t.passed), h("small", {}, t.day.slice(8))))),
+        h("div", { class: "chart" }, trend.map((t) =>
+          h("div", { class: "day", title: `${t.name}: ${t.passed} geçti, ${t.failed} kaldı` },
+            bar("failed", t.failed), bar("passed", t.passed), h("small", {}, t.label)))),
         h("details", {}, h("summary", {}, "Tablo olarak göster"),
-          table(["Gün", "Geçti", "Kaldı"], d.trend.map((t) => [t.day, t.passed, t.failed]), ""))),
-      panel("Ekranlara göre (14 gün)", table(["Ekran", "Başarı", "Geçti", "Kaldı"],
+          table(["Dönem", "Geçti", "Kaldı"], trend.map((t) => [t.name, t.passed, t.failed]), ""))),
+      panel("Ekranlara göre", table(["Ekran", "Başarı", "Geçti", "Kaldı"],
         d.screens.map((s) => [s.screen, meter(share(s)), s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]),
         "Koşum olunca ekran bazlı sonuçlar burada görünür."))),
+    h("div", { class: "grid3" },
+      panel("En çok kalan testler", table(["Test", "Kalan"],
+        d.top_failing.map((t) => [link(t), h("span", { class: "failed" }, `${t.failed} / ${t.runs}`)]),
+        "Bu dönemde kalan test yok.")),
+      panel("Kararsız testler", table(["Test", "Geçti / kaldı"],
+        d.flaky.map((t) => [link(t), `${t.passed} / ${t.failed}`]),
+        "Aynı sürümü hem geçip hem kalan test yok.")),
+      panel("En yavaş testler", table(["Test", "Ortalama"],
+        d.slowest.map((t) => [link(t), `${t.seconds} sn`]),
+        "Süre bilgisi yeni koşumlarla oluşur."))),
+    d.machines.length > 0 && panel("Koşum makineleri", table(["Makine", "Grup", "Durum"],
+      d.machines.map((m) => [m.name, m.group || "—", h("span", { class: `badge ${m.online ? "passed" : "failed"}` }, m.online ? "Çevrimiçi" : "Çevrimdışı")]), "")),
     panel("Son koşumlar", runTable(d.recent)),
   ];
 }

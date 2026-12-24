@@ -27,3 +27,4 @@
 [24.12] 24 Eklenti yükleyici, 40 kullanıcı eşzamanlılık testi, kurulum dosyaları (Windows/Linux, Docker, Azure, KURULUM.md, sürüm listesi) | 126 test; Docker/Linux/CI dosyaları denenmedi | bu commit
 [24.12] 25 Ajan ve pipeline gerçek HTTPS üzerinden uçtan uca denendi; durum belgeleri güncellendi. Onaylanan sıra (ekip, LDAP, ajan, H) tamam; Faz 8 açık | 127 test | bu commit
 [25.12] 26 Ad Ainan, logo kullanıcıdan (logo.jpg, mark.png) | 125 test + tek başına 2 (tam koşuda yük altında 2 kararsız test; biri için bekleme uzatıldı) + ekran görüntüsü | bu commit
+[25.12] 27 GitHub'a ilk gönderim (temiz dal, README). Gelişmiş genel bakış: süzgeçler, karşılaştırma, kalan/kararsız/yavaş testler, makineler; koşum süresi artık kuyruk beklemesini saymıyor (migration 0013) | 130 test + ekran görüntüsü | bu commit

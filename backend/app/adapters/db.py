@@ -148,6 +148,7 @@ class Run(Base):
     status: Mapped[str] = mapped_column(Unicode(10), default="queued", index=True)
     requested_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(Timestamp)
     finished_at: Mapped[datetime | None]
     lease_until: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(default=0)

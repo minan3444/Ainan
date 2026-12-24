@@ -113,6 +113,7 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
             status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE,
+            started_at=now(),
             agent_id=agent_id))
         if taken.rowcount == 1:
             return db.get(Run, run_id, populate_existing=True)

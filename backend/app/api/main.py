@@ -1,7 +1,5 @@
 """REST API ve dashboard. Her uç nokta en az bir rol ister."""
 import time
-from collections import Counter
-from datetime import timedelta
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -10,15 +8,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, repository, scope, security
-from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, TestVersion, User, now
+from app.adapters import ai, audit, directory, planning as batches, repository, scope, security, stats
+from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
@@ -86,13 +84,12 @@ def to_yaml(data: dict) -> str:
 
 
 def run_summary(run: Run) -> dict:
-    seconds = (run.finished_at - run.created_at).total_seconds() if run.finished_at else None
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
             "test": run.version.test.name, "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
             "healed": any(s.healed for s in run.steps),
-            "created_at": run.created_at.isoformat() + "Z", "seconds": seconds}
+            "created_at": run.created_at.isoformat() + "Z", "seconds": stats.seconds(run)}
 
 
 def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
@@ -188,36 +185,15 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         return {"username": user.username, "role": user.role, "teams": teams}
 
     @app.get("/api/dashboard")
-    def dashboard(user: User = require("viewer")):
-        since = now() - timedelta(days=13)
+    def dashboard(days: int = 14, environment: int | None = None, screen: str | None = None,
+                  user: User = require("viewer")):
         with db.begin() as session:
-            recent = session.scalars(select(Run).order_by(Run.created_at.desc()).limit(10)).all()
-            window = session.execute(select(Run.created_at, Run.status)
-                                     .where(Run.created_at >= since.replace(hour=0, minute=0))).all()
-            days = Counter((at.date(), status) for at, status in window)
-            screens: dict[str, Counter] = {}
-            by_screen = (select(Test.screen, Run.status).select_from(Run)
-                         .join(TestVersion, Run.version_id == TestVersion.id)
-                         .join(Test, TestVersion.test_id == Test.id)
-                         .where(Run.created_at >= since.replace(hour=0, minute=0)))
-            for screen, status in session.execute(by_screen):
-                screens.setdefault(screen or "(ekransız)", Counter())[status] += 1
-            totals = Counter(status for _, status in window)
-            finished = totals["passed"] + totals["failed"] + totals["error"]
-            return {
-                "tests": session.scalar(select(func.count(Test.id))),
-                "runs": len(window),
-                "pass_rate": round(100 * totals["passed"] / finished) if finished else None,
-                "failed": totals["failed"] + totals["error"],
-                "trend": [{"day": str(day), "passed": days[day, "passed"],
-                           "failed": days[day, "failed"] + days[day, "error"]}
-                          for day in (since.date() + timedelta(days=i) for i in range(14))],
-                "recent": [run_summary(run) for run in recent],
-                "screens": sorted(({"screen": name, "passed": c["passed"],
-                                    "failed": c["failed"] + c["error"]}
-                                   for name, c in screens.items()),
-                                  key=lambda s: (-s["failed"], s["screen"])),
-            }
+            result = stats.dashboard(session, days, environment, screen,
+                                     machines=security.has_role(user, "runner"))
+            ids = result.pop("recent_ids")
+            found = {run.id: run for run in session.scalars(select(Run).where(Run.id.in_(ids)))}
+            result["recent"] = [run_summary(found[key]) for key in ids]
+        return result
 
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):

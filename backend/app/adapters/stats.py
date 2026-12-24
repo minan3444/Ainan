@@ -1,0 +1,112 @@
+"""Genel bakış sayıları. Ekip kapsamı sorgulara db.py'deki dinleyiciyle uygulanır."""
+from collections import Counter
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.adapters.db import Agent, Environment, Run, Test, TestVersion, now
+
+PERIODS = (7, 14, 30, 90)
+TOP = 5
+ONLINE = timedelta(seconds=60)  # ajan bu süre içinde ses vermediyse çevrimdışı
+
+
+def seconds(run) -> float | None:
+    """Koşum süresi; kuyrukta bekleme sayılmaz (eski kayıtlarda başlama anı yoktur)."""
+    if not run.finished_at or not run.started_at:
+        return None
+    return (run.finished_at - run.started_at).total_seconds()
+
+
+def _bad(row) -> bool:
+    return row.status in ("failed", "error")
+
+
+def _totals(rows: list) -> dict:
+    passed = sum(row.status == "passed" for row in rows)
+    failed = sum(_bad(row) for row in rows)
+    return {"runs": len(rows), "failed": failed,
+            "pass_rate": round(100 * passed / (passed + failed)) if passed + failed else None}
+
+
+def dashboard(db: Session, days: int, environment: int | None, screen: str | None,
+              machines: bool) -> dict:
+    days = days if days in PERIODS else 14
+    moment = now()
+    start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
+    query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
+                    Run.data_row, Run.environment_id, Run.version_id, Test.id.label("test_id"),
+                    Test.name, Test.screen)
+             .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
+             .join(Test, TestVersion.test_id == Test.id)
+             .where(Run.created_at >= start - timedelta(days=days))  # önceki dönem dahil
+             .order_by(Run.created_at))
+    if environment:
+        query = query.where(Run.environment_id == environment)
+    if screen is not None:
+        query = query.where(Test.screen == screen)
+    everything = db.execute(query).all()
+    rows = [row for row in everything if row.created_at >= start]
+
+    per_day = Counter((row.created_at.date(), "failed" if _bad(row) else row.status) for row in rows)
+    screens: dict[str, Counter] = {}
+    tests: dict[int, list] = {}
+    repeats: dict[tuple, list] = {}  # aynı sürüm + veri satırı + ortam
+    for row in rows:
+        screens.setdefault(row.screen or "(ekransız)", Counter())["failed" if _bad(row) else row.status] += 1
+        tests.setdefault(row.test_id, []).append(row)
+        repeats.setdefault((row.version_id, row.data_row, row.environment_id), []).append(row)
+
+    failing, slowest = [], []
+    for test_id, items in tests.items():
+        bad = [row for row in items if _bad(row)]
+        if bad:
+            failing.append({"test_id": test_id, "test": bad[-1].name, "failed": len(bad),
+                            "runs": len(items), "last_run": bad[-1].id})
+        timed = [(seconds(row), row) for row in items if seconds(row) is not None]
+        if timed:
+            slowest.append({"test_id": test_id, "test": timed[-1][1].name,
+                            "seconds": round(sum(s for s, _ in timed) / len(timed), 1),
+                            "last_run": timed[-1][1].id})
+    flaky: dict[int, dict] = {}
+    for items in repeats.values():
+        done = [row for row in items if row.status == "passed" or _bad(row)]
+        passed = sum(row.status == "passed" for row in done)
+        if 0 < passed < len(done):
+            flaky[done[-1].test_id] = {"test_id": done[-1].test_id, "test": done[-1].name,
+                                       "passed": passed, "failed": len(done) - passed,
+                                       "last_run": done[-1].id}
+
+    durations = [s for s in map(seconds, rows) if s is not None]
+    active = dict(db.execute(select(Run.status, func.count(Run.id))
+                             .where(Run.status.in_(("queued", "running")))
+                             .group_by(Run.status)).all())
+    count = select(func.count(Test.id))
+    if screen is not None:
+        count = count.where(Test.screen == screen)
+    result = {
+        "days": days, "tests": db.scalar(count), **_totals(rows),
+        "previous": _totals([row for row in everything if row.created_at < start]),
+        "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
+        "queued": active.get("queued", 0), "running": active.get("running", 0),
+        "trend": [{"day": str(day), "passed": per_day[day, "passed"], "failed": per_day[day, "failed"]}
+                  for day in (start.date() + timedelta(days=i) for i in range(days))],
+        "screens": sorted(({"screen": name, "passed": c["passed"], "failed": c["failed"]}
+                           for name, c in screens.items()), key=lambda s: (-s["failed"], s["screen"])),
+        "top_failing": sorted(failing, key=lambda t: (-t["failed"], t["test"]))[:TOP],
+        "flaky": sorted(flaky.values(), key=lambda t: (-t["failed"], t["test"]))[:TOP],
+        "slowest": sorted(slowest, key=lambda t: -t["seconds"])[:TOP],
+        "environments": [{"id": e.id, "name": e.name}
+                         for e in db.scalars(select(Environment).order_by(Environment.name))],
+        "screen_names": sorted({name for name in db.scalars(select(Test.screen)) if name}),
+        "recent_ids": [row.id for row in reversed(rows[-10:])],
+        "machines": [],
+    }
+    if machines:
+        agents = db.scalars(select(Agent).where(Agent.kind == "agent", Agent.active)
+                            .order_by(Agent.name))
+        result["machines"] = [{"name": a.name, "group": a.group or "",
+                               "online": bool(a.last_seen and moment - a.last_seen < ONLINE)}
+                              for a in agents]
+    return result

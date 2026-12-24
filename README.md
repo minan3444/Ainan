@@ -11,6 +11,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 ## Özellikler
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
+- Genel bakış: dönem / ortam / ekran süzgeci, önceki döneme göre değişim, en çok kalan, kararsız ve en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
 - SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema

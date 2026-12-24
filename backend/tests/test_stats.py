@@ -1,0 +1,62 @@
+"""Genel bakış: süzgeçler, önceki dönem, kararsız / kalan / yavaş testler, süre."""
+from datetime import timedelta
+
+from app.adapters import repository, stats
+from app.adapters.db import Agent, Run, now
+from test_platform import SOURCE, client, db, app  # noqa: F401  (fixtures)
+
+
+def add_run(session, test_id, status, age_days=0, took=None, environment=1):
+    run, = repository.enqueue(session, test_id, environment, "t")
+    run.status = status
+    run.created_at = now() - timedelta(days=age_days)
+    if status in ("passed", "failed", "error"):
+        run.finished_at = now()
+        if took is not None:
+            run.started_at = run.finished_at - timedelta(seconds=took)
+    return run.id
+
+
+def test_dashboard_numbers_and_filters(db):  # noqa: F811
+    with db.begin() as session:
+        stable = repository.save_test(session, SOURCE, "t").id
+        other = repository.save_test(
+            session, SOURCE.replace("name: ", "name: Diğer ", 1) + "screen: Kredi\n", "t").id
+        add_run(session, stable, "passed", took=2)
+        add_run(session, stable, "failed", took=4)
+        add_run(session, other, "passed", took=10)
+        add_run(session, stable, "passed", age_days=20)  # önceki dönem
+        add_run(session, stable, "queued")
+        session.add(Agent(name="m1", kind="agent", token_hash="x", last_seen=now()))
+        session.add(Agent(name="m2", kind="agent", token_hash="y"))
+    with db.begin() as session:
+        d = stats.dashboard(session, 14, None, None, machines=True)
+        assert (d["tests"], d["runs"], d["failed"], d["pass_rate"]) == (2, 4, 1, 67)
+        assert d["previous"] == {"runs": 1, "failed": 0, "pass_rate": 100}
+        assert d["avg_seconds"] == 5.3 and d["queued"] == 1 and len(d["trend"]) == 14
+        assert [t["test_id"] for t in d["top_failing"]] == [stable]
+        assert [(t["test_id"], t["passed"], t["failed"]) for t in d["flaky"]] == [(stable, 1, 1)]
+        assert [t["test_id"] for t in d["slowest"]] == [other, stable]
+        assert [(m["name"], m["online"]) for m in d["machines"]] == [("m1", True), ("m2", False)]
+        only = stats.dashboard(session, 14, None, "Kredi", machines=False)
+        assert (only["tests"], only["runs"], only["machines"]) == (1, 1, [])
+        assert stats.dashboard(session, 14, 999, None, False)["runs"] == 0
+        assert stats.dashboard(session, 30, None, None, False)["runs"] == 5
+        assert stats.dashboard(session, 5, None, None, False)["days"] == 14  # geçersiz dönem
+
+
+def test_duration_ignores_queue_time(db):  # noqa: F811
+    with db.begin() as session:
+        test_id = repository.save_test(session, SOURCE, "t").id
+        repository.enqueue(session, test_id, 1, "t")[0].created_at = now() - timedelta(hours=1)
+    with db.begin() as session:
+        run = repository.claim_next(session)
+        run.finished_at = now()
+        assert stats.seconds(run) < 5
+
+
+def test_dashboard_endpoint_accepts_filters(app):  # noqa: F811
+    admin = client(app, "admin")
+    reply = admin.get("/api/dashboard?days=90&environment=1&screen=Yok")
+    assert reply.status_code == 200 and reply.json()["days"] == 90 and reply.json()["recent"] == []
+    assert client(app).get("/api/dashboard").status_code == 401

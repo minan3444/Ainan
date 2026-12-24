@@ -27,14 +27,17 @@ main { padding: 28px 36px; max-width: 1240px; width: 100%; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; overflow-x: auto; box-shadow: var(--shadow); }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); display: flex; gap: 14px; align-items: center; }
 .card .icon { width: 42px; height: 42px; padding: 10px; border-radius: 11px; background: var(--soft); color: var(--accent); }
 .card div { flex: 1; min-width: 0; }
-.card b { display: block; font-size: 28px; font-weight: 650; line-height: 1.2; }
+.card b { display: block; font-size: 26px; font-weight: 650; line-height: 1.2; white-space: nowrap; }
+.card small { display: block; font-size: 12px; margin-top: 2px; }
 .card .meter { margin-top: 6px; }
 .muted, .card span { color: var(--muted); }
 .grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.head .actions { flex-wrap: wrap; }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }

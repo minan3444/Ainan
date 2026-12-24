@@ -42,6 +42,8 @@ def test_each_team_sees_only_its_own(teams, db, tmp_path):  # noqa: F811
         assert [item["id"] for item in api.get(f"/api/{path}").json()] == [mine[key]], path
     dashboard = api.get("/api/dashboard").json()
     assert (dashboard["tests"], dashboard["runs"], len(dashboard["recent"])) == (1, 1, 1)
+    seen = {item["test_id"] for key in ("top_failing", "flaky", "slowest") for item in dashboard[key]}
+    assert seen <= {mine["test"]} and len(dashboard["screens"]) == 1
     foreign = other["api"].get(f"/api/batches/{other['batch']}").json()["runs"][0]["id"]
     for path in (f"tests/{other['test']}", f"runs/{foreign}", f"batches/{other['batch']}",
                  f"batches/{other['batch']}/junit.xml", f"runs/{foreign}/steps/1/screenshot"):
