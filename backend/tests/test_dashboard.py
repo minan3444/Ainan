@@ -52,7 +52,7 @@ def test_user_journey(server, monkeypatch):
         page.get_by_role("button", name="Giriş yap").click()
         page.get_by_role("link", name="Ayarlar").click()
         page.get_by_label("Sağlayıcı").select_option("openai_compatible")
-        page.get_by_label("Model").fill("yerel-model")
+        page.get_by_label("Model", exact=True).fill("yerel-model")
         page.get_by_role("button", name="Kaydet").click()
         expect(page.get_by_text("Kaydedildi")).to_be_visible()
         page.get_by_role("link", name="Testler").click()

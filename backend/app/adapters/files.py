@@ -20,6 +20,7 @@ class Config:
     timeout_ms: int = 5000
     browser_channel: str | None = None
     llm_allowed_urls: tuple[str, ...] = ()
+    llm_ca_file: str | None = None
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -64,4 +65,5 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         timeout_ms=int(data.get("timeout_ms", 5000)),
         browser_channel=data.get("browser_channel") or None,
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
+        llm_ca_file=data.get("llm_ca_file") or None,
     )

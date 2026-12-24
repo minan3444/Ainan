@@ -1,8 +1,16 @@
 """AI katmanı testleri. Gerçek sağlayıcıya istek gitmez."""
 import json
+import ssl
+import threading
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
 from app.adapters import ai
 from app.adapters.db import AuditEntry, LlmSettings
@@ -29,7 +37,7 @@ def fake(payload, status=200, seen=None):
 def test_gemini_request_and_response():
     seen = []
     reply = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "ok"}]}}]}
-    model = Gemini("m", KEY, "https://g.test", fake(reply, seen=seen))
+    model = Gemini("m", KEY, "https://g.test", http=fake(reply, seen=seen))
     assert model.complete("s", "u") == "ok"
     assert str(seen[0].url) == "https://g.test/v1beta/models/m:generateContent"
     assert seen[0].headers["x-goog-api-key"] == KEY
@@ -37,10 +45,10 @@ def test_gemini_request_and_response():
 
 def test_openai_compatible_and_errors():
     reply = {"choices": [{"message": {"content": "ok"}}]}
-    assert OpenAICompatible("m", "", "http://l.test/v1", fake(reply)).complete("s", "u") == "ok"
+    assert OpenAICompatible("m", "", "http://l.test/v1", http=fake(reply)).complete("s", "u") == "ok"
     for status, text in [(401, "geçersiz"), (302, "HTTP 302")]:
         with pytest.raises(LLMError, match=text):
-            OpenAICompatible("m", KEY, "http://l.test/v1", fake({}, status)).complete("s", "u")
+            OpenAICompatible("m", KEY, "http://l.test/v1", http=fake({}, status)).complete("s", "u")
 
 
 @pytest.mark.parametrize("model, has_fallback", [("claude-opus-5-6", True), ("claude-haiku-4-5", False)])
@@ -49,10 +57,10 @@ def test_claude_uses_official_sdk(model, has_fallback):
     message = {"id": "x", "type": "message", "role": "assistant", "model": model,
                "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn",
                "usage": {"input_tokens": 1, "output_tokens": 1}}
-    assert Claude(model, KEY, CLAUDE_URL, fake(message, seen=seen)).complete("s", "u") == "ok"
+    assert Claude(model, KEY, CLAUDE_URL, http=fake(message, seen=seen)).complete("s", "u") == "ok"
     assert ("fallbacks" in json.loads(seen[0].content)) == has_fallback
     with pytest.raises(LLMError, match="refusal"):
-        Claude(model, KEY, CLAUDE_URL, fake({**message, "stop_reason": "refusal"})).complete("s", "u")
+        Claude(model, KEY, CLAUDE_URL, http=fake({**message, "stop_reason": "refusal"})).complete("s", "u")
 
 
 def test_draft_retries_then_succeeds():
@@ -117,3 +125,85 @@ def test_vault_roundtrip(tmp_path):
     assert token != KEY and Vault(tmp_path / "k").decrypt(token) == KEY
     with pytest.raises(ValueError):
         Vault(tmp_path / "other").decrypt(token)
+
+
+@pytest.fixture
+def https_server(tmp_path):
+    """Kurum içi ağ geçidi gibi: özel kök sertifikalı yerel HTTPS sunucusu."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    start = datetime.now(timezone.utc) - timedelta(minutes=1)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+            .public_key(key.public_key()).serial_number(1)
+            .not_valid_before(start).not_valid_after(start + timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+            .sign(key, hashes.SHA256()))
+    cert_file, key_file = tmp_path / "ca.pem", tmp_path / "key.pem"
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption()))
+    paths = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            paths.append(self.path)
+            self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path.startswith("/redirect"):
+                self.send_response(307)
+                self.send_header("Location", "/stolen")
+                self.end_headers()
+                return
+            body = json.dumps({"choices": [{"finish_reason": "stop", "message": {
+                "content": "<think>{plan}</think>\nok"}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_file, key_file)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"https://localhost:{server.server_port}", str(cert_file), paths
+    server.shutdown()
+
+
+def test_corporate_certificate_and_qwen_thinking(https_server):
+    url, ca_file, _ = https_server
+    with pytest.raises(LLMError, match="sertifika"):  # tanınmayan sertifikaya güvenilmez
+        OpenAICompatible("qwen", KEY, url).complete("s", "u")
+    assert OpenAICompatible("qwen", KEY, url, ca_file).complete("s", "u") == "ok"
+    with pytest.raises(LLMError, match="llm_ca_file"):
+        OpenAICompatible("qwen", KEY, url, ca_file + ".yok").complete("s", "u")
+
+
+@pytest.mark.parametrize("provider", [OpenAICompatible, Claude, Gemini])
+def test_redirect_is_never_followed(https_server, provider):
+    url, ca_file, paths = https_server
+    with pytest.raises(LLMError, match="HTTP 307"):
+        provider("m", KEY, url + "/redirect", ca_file).complete("s", "u")
+    assert not any(p.startswith("/stolen") for p in paths)
+
+
+def test_claude_gateway_gets_no_beta_fields():
+    seen = []
+    message = {"id": "x", "type": "message", "role": "assistant", "model": "m",
+               "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn",
+               "usage": {"input_tokens": 1, "output_tokens": 1}}
+    model = Claude("claude-opus-5-6", KEY, "https://claude.kurum.test", http=fake(message, seen=seen))
+    assert model.complete("s", "u") == "ok"
+    assert "fallbacks" not in json.loads(seen[0].content)
+    assert seen[0].url.host == "claude.kurum.test"
+
+
+def test_remote_address_must_be_https(db, tmp_path):  # noqa: F811
+    with db.begin() as session, pytest.raises(ValueError, match="https"):
+        ai.save_settings(session, Vault(tmp_path / "k"), ["http://llm.kurum.test/v1"], "a",
+                         "openai_compatible", "qwen", "http://llm.kurum.test/v1", KEY)

@@ -28,6 +28,10 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
 
 ## Yapay zekâ
 Sağlayıcılar adapters/llm.py içinde; yeni sağlayıcı = yeni sınıf + PROVIDERS kaydı. Testlerde gerçek API çağrısı yok.
+İzinli adresler ve kurum sertifikası: config/tap.yaml (llm_allowed_urls, llm_ca_file). Bağlantı adımları: docs/blueprint.md 20.b.
+
+## Kayıt (her adımda zorunlu)
+Her iş adımından sonra step.log'a bir satır eklenir; etkilenen belgeler (progress, adr, blueprint, bu dosya) aynı commit'te güncellenir.
 
 ## Loglama
 stdlib `logging`, "tap" logger; mesaj sabit olay adı, ayrıntı `extra={"data": {...}}`.

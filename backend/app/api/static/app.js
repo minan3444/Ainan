@@ -12,7 +12,7 @@ steps:
 const PROVIDERS = {
   anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com", model: "claude-opus-5-6" },
   gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
-  openai_compatible: { label: "Yerel / OpenAI uyumlu (Ollama, vLLM)", url: "http://localhost:11434/v1", model: "" },
+  openai_compatible: { label: "Qwen / yerel model (OpenAI uyumlu: vLLM, Ollama)", url: "http://localhost:11434/v1", model: "" },
 };
 let me = null;
 let timer = null;
@@ -154,6 +154,7 @@ async function settingsPage() {
   const preset = () => {
     model.value = PROVIDERS[provider.value].model;
     url.value = PROVIDERS[provider.value].url;
+    if (!url.value) url.selectedIndex = 0; // varsayılan adres ayarda yoksa ilk izinli adres
   };
   provider.addEventListener("change", preset);
   if (current) { provider.value = current.provider; model.value = current.model; url.value = current.base_url; }

@@ -254,7 +254,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     def provider():
         try:
             with db.begin() as session:
-                return ai.load_provider(session, vault, config.llm_allowed_urls)
+                return ai.load_provider(session, vault, config.llm_allowed_urls, config.llm_ca_file)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 

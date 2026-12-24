@@ -17,6 +17,7 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 012 | LLM: tek `complete` arayüzü; Claude resmi SDK, Gemini ve OpenAI uyumlu uçlar httpx | Sağlayıcı ayardan değişir; iş kodu SDK bilmez | Kabul |
 | 013 | API anahtarı arayüzden girilir, veritabanında şifreli; istek yalnız `llm_allowed_urls` adreslerine; adres değişirse anahtar silinir | Anahtar geri okunamaz ve başka sunucuya gönderilemez | Kabul |
 | 014 | AI yalnız taslak üretir; insan inceleyip kaydeder | 003 ile uyumlu | Kabul |
+| 015 | LLM bağlantısı: işletim sistemi sertifika deposu + `llm_ca_file`, uzak adreste https zorunlu, yönlendirme izlenmez | Kurum iç sertifikaları; anahtar ağda açık veya başka sunucuya gitmez | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

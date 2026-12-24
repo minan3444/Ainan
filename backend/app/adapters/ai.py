@@ -1,5 +1,6 @@
 """AI ayarları: kaydetme ve seçili sağlayıcıyı hazırlama."""
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,9 @@ def save_settings(db: Session, vault: Vault, allowed_urls: Sequence[str], actor:
         raise ValueError("bilinmeyen sağlayıcı")
     if base_url not in [url.rstrip("/") for url in allowed_urls]:
         raise ValueError("bu adres izinli değil (config/tap.yaml: llm_allowed_urls)")
+    parts = urlsplit(base_url)
+    if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1"):
+        raise ValueError("adres https olmalı (yalnız bu bilgisayardaki model için http olabilir)")
     settings = db.get(LlmSettings, 1) or LlmSettings(id=1)
     if (settings.provider, settings.base_url) != (provider, base_url):
         settings.api_key = None
@@ -30,7 +34,8 @@ def save_settings(db: Session, vault: Vault, allowed_urls: Sequence[str], actor:
                  base_url=base_url, key_changed=bool(api_key.strip()))
 
 
-def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str]) -> LLMProvider:
+def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str],
+                  ca_file: str | None = None) -> LLMProvider:
     settings = db.get(LlmSettings, 1)
     if not settings:
         raise LLMError("yapay zekâ ayarlanmamış (Ayarlar sayfası)")
@@ -40,4 +45,4 @@ def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str]) -> LLM
     if not key and settings.provider != "openai_compatible":
         raise LLMError("API anahtarı girilmemiş (Ayarlar sayfası)")
     register_secret(key)
-    return PROVIDERS[settings.provider](settings.model, key, settings.base_url)
+    return PROVIDERS[settings.provider](settings.model, key, settings.base_url, ca_file)

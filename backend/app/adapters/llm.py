@@ -1,4 +1,6 @@
 """LLM sağlayıcıları. İş kodu yalnızca `complete(system, user) -> str` bilir."""
+import re
+import ssl
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -13,6 +15,21 @@ _FALLBACK_MODELS = {"claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "
 
 class LLMError(Exception):
     """Kullanıcıya gösterilebilir hata; anahtar veya istek içeriği taşımaz."""
+
+
+OFFICIAL_CLAUDE = "https://api.anthropic.com"
+UNREACHABLE = "sağlayıcıya bağlanılamadı (adres, ağ/proxy veya sertifika)"
+
+
+def tls_context(ca_file: str | None = None) -> ssl.SSLContext:
+    """İşletim sistemi sertifika deposu (kurum kök sertifikası dahil) + isteğe bağlı dosya."""
+    context = ssl.create_default_context()
+    if ca_file:
+        try:
+            context.load_verify_locations(ca_file)
+        except OSError:
+            raise LLMError("kurum sertifika dosyası okunamadı (llm_ca_file)") from None
+    return context
 
 
 class LLMProvider(Protocol):
@@ -31,15 +48,20 @@ class Claude:
     model: str
     api_key: str
     base_url: str
+    ca_file: str | None = None
     http: httpx.Client | None = None
 
     def complete(self, system: str, user: str) -> str:
+        # yönlendirme izlenmez: x-api-key başka sunucuya taşınmasın
+        http = self.http or anthropic.DefaultHttpxClient(
+            verify=tls_context(self.ca_file), follow_redirects=False)
         client = anthropic.Anthropic(api_key=self.api_key, base_url=self.base_url,
-                                     timeout=TIMEOUT_SECONDS, http_client=self.http)
+                                     timeout=TIMEOUT_SECONDS, http_client=http)
         request = dict(model=self.model, max_tokens=MAX_TOKENS, system=system,
                        messages=[{"role": "user", "content": user}])
         try:
-            if self.model in _FALLBACK_MODELS:
+            # kurum ağ geçitleri beta alanlarını kabul etmeyebilir
+            if self.base_url == OFFICIAL_CLAUDE and self.model in _FALLBACK_MODELS:
                 response = client.beta.messages.create(
                     **request, betas=["server-side-fallback-2026-07-01"],
                     extra_body={"fallbacks": "default"})
@@ -48,7 +70,7 @@ class Claude:
         except anthropic.APIStatusError as exc:
             raise _http_error(exc.status_code) from None
         except anthropic.APIConnectionError:
-            raise LLMError("sağlayıcıya bağlanılamadı") from None
+            raise LLMError(UNREACHABLE) from None
         if response.stop_reason != "end_turn":
             raise LLMError(f"model yanıtı tamamlamadı ({response.stop_reason})")
         return "".join(block.text for block in response.content if block.type == "text")
@@ -60,14 +82,16 @@ class _Rest:
     model: str
     api_key: str
     base_url: str
+    ca_file: str | None = None
     http: httpx.Client | None = None
 
     def _post(self, path: str, headers: dict, body: dict) -> dict:
-        client = self.http or httpx.Client(timeout=TIMEOUT_SECONDS)
+        client = self.http or httpx.Client(timeout=TIMEOUT_SECONDS,
+                                           verify=tls_context(self.ca_file))
         try:
             response = client.post(self.base_url.rstrip("/") + path, headers=headers, json=body)
         except httpx.HTTPError:
-            raise LLMError("sağlayıcıya bağlanılamadı") from None
+            raise LLMError(UNREACHABLE) from None
         if response.status_code != 200:
             raise _http_error(response.status_code)
         return response.json()
@@ -89,7 +113,7 @@ class Gemini(_Rest):
 
 
 class OpenAICompatible(_Rest):
-    """Ollama, vLLM ve kurum içi modeller."""
+    """Qwen (vLLM, Ollama, DashScope uyumlu mod) ve diğer kurum içi modeller."""
 
     def complete(self, system: str, user: str) -> str:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
@@ -97,7 +121,11 @@ class OpenAICompatible(_Rest):
             "model": self.model, "messages": [{"role": "system", "content": system},
                                               {"role": "user", "content": user}]})
         try:
-            return data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            if choice.get("finish_reason") not in (None, "stop"):
+                raise LLMError(f"model yanıtı tamamlamadı ({choice['finish_reason']})")
+            # Qwen gibi modellerin düşünme metni yanıttan ayrılır
+            return re.sub(r"(?s)<think>.*?</think>", "", choice["message"]["content"]).strip()
         except (KeyError, IndexError, TypeError):
             raise LLMError("sağlayıcıdan beklenmeyen yanıt") from None
 
