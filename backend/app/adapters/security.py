@@ -157,6 +157,29 @@ def directory_login(db: Session, username: str, found) -> str | None:
     return _new_session(db, user)
 
 
+def directory_sessions(db: Session) -> list[str]:
+    """Açık oturumu olan LDAP kullanıcıları."""
+    query = (select(User.username).join(LoginSession)
+             .where(User.source == "ldap", LoginSession.expires_at > now()).distinct())
+    return list(db.scalars(query))
+
+
+def directory_refresh(db: Session, username: str, found) -> None:
+    """Dizindeki güncel durumu açık oturumlara uygular. found: DirectoryUser veya None."""
+    user = _find(db, username)
+    if not user:
+        return
+    if found:
+        teams = list(db.scalars(select(Project.id).where(Project.name.in_(found.teams))))
+        if found.role == user.role and set(teams) == set(team_ids(db, user.id)):
+            return
+        user.role = found.role
+        set_teams(db, user.id, teams)
+    db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    audit.record(db, "sistem", "session.revoked", username=username,
+                 reason="rol veya ekip değişti" if found else "dizinde yetkisi kalmadı")
+
+
 def login(db: Session, username: str, password: str) -> str | None:
     """Başarılıysa oturum anahtarı döner. Hata nedeni dışarı söylenmez."""
     user = _find(db, username)

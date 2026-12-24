@@ -8,9 +8,11 @@ from app.adapters import directory, security
 from app.adapters.directory import DirectorySettings
 from app.adapters.files import load_config
 from app.adapters.vault import Vault
+from app.adapters.worker import recheck_directory
 from app.api.main import create_app
 from test_platform import PASSWORD, client, db  # noqa: F401  (db fixture)
 
+REAL_CONNECT = directory._connect
 BASE = "ou=kisiler,dc=kurum"
 SERVICE = f"cn=servis,{BASE}"
 ALI = f"cn=ali,{BASE}"
@@ -98,3 +100,53 @@ def test_plain_ldap_and_missing_service_password_are_refused(monkeypatch):
         directory._connect(dataclasses.replace(SETTINGS, url="ldap://x"))
     empty = dataclasses.replace(SETTINGS, bind_password="")
     assert directory.authenticate(empty, "ali", "x", security.ROLES) is None
+
+
+def test_disabled_account_and_revoked_sessions(app, db, people):  # noqa: F811
+    config = dataclasses.replace(load_config(), ldap=SETTINGS)
+    api, _ = login(app, "ali", "test-ali-pass")
+    recheck_directory(db, config)
+    assert api.get("/api/me").status_code == 200          # değişiklik yok: oturum sürer
+    people[ALI]["userAccountControl"] = 514               # AD'de hesap kapatıldı
+    assert login(app, "ali", "test-ali-pass")[1].status_code == 401
+    recheck_directory(db, config)
+    assert api.get("/api/me").status_code == 401
+
+
+def test_outage_does_not_revoke_sessions(app, db, monkeypatch):  # noqa: F811
+    api, _ = login(app, "ali", "test-ali-pass")
+    monkeypatch.setattr(directory, "_connect", lambda settings: lambda dn, password: None)
+    recheck_directory(db, dataclasses.replace(load_config(), ldap=SETTINGS))
+    assert api.get("/api/me").status_code == 200
+
+
+def test_nested_group_is_asked_with_the_ad_rule():
+    asked = []
+
+    class Entry:
+        entry_dn = ALI
+        entry_attributes_as_dict = {"memberOf": []}
+
+    class Service:
+        entries = []
+
+        def search(self, base, query, attributes):
+            asked.append(query)
+            nested = directory.IN_CHAIN in query
+            self.entries = [Entry()] if not nested or "testciler" in query else []
+
+    settings = dataclasses.replace(SETTINGS, nested_groups=True)
+    found = directory.lookup(settings, "ali", security.ROLES, lambda dn, password: Service())
+    assert found[1].role == "designer" and any(directory.IN_CHAIN in q for q in asked)
+
+
+def test_backup_servers_must_all_be_encrypted():
+    with pytest.raises(ValueError, match="ldaps"):
+        REAL_CONNECT(dataclasses.replace(SETTINGS, url=("ldaps://a", "ldap://b")))
+    assert REAL_CONNECT(dataclasses.replace(SETTINGS, url=("ldaps://a", "ldaps://b")))
+
+
+def test_login_attempts_are_limited(app):
+    codes = [login(app, "yok", "x-test-pass")[1].status_code for _ in range(11)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429
+    assert login(app, "ali", "test-ali-pass")[1].status_code == 200  # başkası etkilenmez

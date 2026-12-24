@@ -6,6 +6,7 @@
   tap db                               veritabanı bağlantısını dene (ayarlar: .env)
   tap plan "<ad>" [--junit rapor.xml]  planı hemen koş (CI/CD için)
   tap cleanup                          saklama süresi dolan ekran görüntülerini sil
+  tap ldap [kullanıcı]                 LDAP ayarını ve bir kullanıcının rolünü dene
 """
 import argparse
 import getpass
@@ -24,7 +25,7 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.adapters import audit, database, planning, report, repository, retention, security
+from app.adapters import audit, database, directory, planning, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, run_id, setup_logging
@@ -119,6 +120,26 @@ def cleanup() -> int:
     return 0
 
 
+def check_ldap(username: str | None) -> int:
+    settings = load_config().ldap
+    if not settings:
+        print("LDAP kapalı (config/tap.yaml: ldap.url boş).")
+        return 2
+    try:
+        found = directory.lookup(settings, username or "-", security.ROLES)
+    except (directory.DirectoryUnavailable, ValueError) as exc:
+        print(f"HATA: {exc}", file=sys.stderr)
+        return 2
+    print("Servis hesabı bağlandı.")
+    if not username:
+        return 0
+    if not found:
+        print(f"{username}: bulunamadı, kapalı veya rol veren bir grupta değil")
+        return 1
+    print(f"{username}: rol={found[1].role}, ekipler={', '.join(found[1].teams) or '-'}")
+    return 0
+
+
 def serve(port: int) -> int:
     init()
     db, config, artifacts = connect(database_url()), load_config(), ROOT / "artifacts"
@@ -148,6 +169,7 @@ def main(argv=None) -> int:
     commands.add_parser("serve").add_argument("--port", type=int, default=8000)
     commands.add_parser("db")
     commands.add_parser("cleanup")
+    commands.add_parser("ldap").add_argument("username", nargs="?")
     plan_command = commands.add_parser("plan")
     plan_command.add_argument("name")
     plan_command.add_argument("--junit", type=Path)
@@ -162,6 +184,8 @@ def main(argv=None) -> int:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2
     setup_logging(ROOT / "logs")
+    if args.command == "ldap":
+        return check_ldap(args.username)
     if args.command == "serve":
         return serve(args.port)
     if args.command == "plan":

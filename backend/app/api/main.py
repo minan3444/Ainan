@@ -25,6 +25,7 @@ from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.api import manage, planning
+from app.api.throttle import LoginThrottle
 from app.application.generate import draft_test
 
 STATIC = Path(__file__).parent / "static"
@@ -98,6 +99,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     if config.four_eyes:
         db.configure(info={"four_eyes": True})
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    throttle = LoginThrottle()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -141,6 +143,9 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
 
     @app.post("/api/login")
     def login(body: Credentials, request: Request, response: Response):
+        address = request.client.host if request.client else "?"
+        if throttle.blocked(body.username, address):
+            raise HTTPException(429, "çok fazla deneme; birkaç dakika sonra tekrar deneyin")
         use_ldap, found = False, None
         if config.ldap:
             with db.begin() as session:
@@ -153,6 +158,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                      else security.login(session, body.username, body.password))
             audit.record(session, body.username, "login.ok" if token else "login.failed")
         if not token:  # hata, kayıt yazıldıktan sonra fırlatılır
+            throttle.failed(body.username, address)
             raise HTTPException(401, "kullanıcı adı veya parola hatalı")
         response.set_cookie(COOKIE, token, httponly=True, samesite="strict",
                             secure=request.url.scheme == "https")

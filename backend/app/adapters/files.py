@@ -91,11 +91,13 @@ def _directory(data: dict) -> DirectorySettings | None:
     if not data.get("url"):
         return None
     return DirectorySettings(
-        url=data["url"], base_dn=data["base_dn"], bind_dn=data["bind_dn"],
+        url=data["url"] if isinstance(data["url"], str) else tuple(data["url"]), base_dn=data["base_dn"], bind_dn=data["bind_dn"],
         bind_password=os.environ.get("TAP_LDAP_BIND_PASSWORD", ""),
         user_filter=data.get("user_filter") or "(sAMAccountName={username})",
         group_roles=data.get("group_roles") or {}, group_teams=data.get("group_teams") or {},
-        ca_file=data.get("ca_file") or None)
+        ca_file=data.get("ca_file") or None,
+        nested_groups=bool(data.get("nested_groups", False)),
+        recheck_minutes=int(data.get("recheck_minutes", 15)))
 
 
 def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:

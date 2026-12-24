@@ -8,16 +8,25 @@ import ssl
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
-from ldap3 import Connection, Server, Tls
+from ldap3 import FIRST, Connection, Server, ServerPool, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
 
 log = logging.getLogger("tap")
 
 
+# Active Directory: iç içe grup üyeliği eşleşme kuralı
+IN_CHAIN = "1.2.840.113556.1.4.1941"
+DISABLED = 0x2  # userAccountControl: hesap kapalı
+
+
+class DirectoryUnavailable(Exception):
+    """Dizine ulaşılamadı. "Kullanıcı yok" ile karıştırılmamalı."""
+
+
 @dataclass(frozen=True)
 class DirectorySettings:
-    url: str                              # ldaps://dc.kurum.local
+    url: str | tuple[str, ...]            # ldaps://dc1.kurum.local veya yedekli liste
     base_dn: str
     bind_dn: str                          # salt okunur servis hesabı
     bind_password: str
@@ -25,6 +34,8 @@ class DirectorySettings:
     group_roles: Mapping[str, str] = field(default_factory=dict)  # grup DN -> rol
     group_teams: Mapping[str, str] = field(default_factory=dict)  # grup DN -> ekip adı
     ca_file: str | None = None
+    nested_groups: bool = False           # yalnız Active Directory
+    recheck_minutes: int = 15             # açık oturumların dizinden yeniden denetlenmesi
 
 
 @dataclass(frozen=True)
@@ -33,51 +44,89 @@ class DirectoryUser:
     teams: tuple[str, ...]
 
 
-def _connect(settings: DirectorySettings) -> Callable[[str, str], Connection | None]:
-    if not settings.url.lower().startswith("ldaps://"):
+Opener = Callable[[str, str], "Connection | None"]
+
+
+def _connect(settings: DirectorySettings) -> Opener:
+    urls = [settings.url] if isinstance(settings.url, str) else list(settings.url)
+    if not urls or any(not url.lower().startswith("ldaps://") for url in urls):
         raise ValueError("ldap url 'ldaps://' ile başlamalı (parola açık gönderilmez)")
-    server = Server(settings.url, connect_timeout=5,
-                    tls=Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=settings.ca_file))
+    tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=settings.ca_file)
+    servers = [Server(url, connect_timeout=5, tls=tls) for url in urls]
+    target = servers[0] if len(servers) == 1 else ServerPool(servers, FIRST, active=1, exhaust=60)
 
     def open_as(dn: str, password: str) -> Connection | None:
-        connection = Connection(server, user=dn, password=password, receive_timeout=10,
+        connection = Connection(target, user=dn, password=password, receive_timeout=10,
                                 read_only=True, auto_referrals=False)
         return connection if connection.bind() else None
 
     return open_as
 
 
-def authenticate(settings: DirectorySettings, username: str, password: str, roles: tuple[str, ...],
-                 connect: Callable[[str, str], Connection | None] | None = None
-                 ) -> DirectoryUser | None:
-    """Başarılıysa rol ve ekipler; aksi halde None. roles: düşükten yükseğe sıralı."""
-    # Boş parola LDAP'ta "anonim bağlantı" sayılır ve başarılı görünür; asla denenmez.
-    if not password or not username:
+def _groups(settings: DirectorySettings, service, entry, query: str) -> set[str]:
+    """Kullanıcının, ayarda adı geçen gruplardan hangilerine üye olduğu (küçük harf)."""
+    attributes = entry.entry_attributes_as_dict
+    direct = {g.lower() for g in attributes.get("memberOf", [])}
+    if not settings.nested_groups:
+        return direct
+    for group in {*settings.group_roles, *settings.group_teams}:
+        if group.lower() in direct:
+            continue
+        nested = f"(&{query}(memberOf:{IN_CHAIN}:={escape_filter_chars(group)}))"
+        service.search(settings.base_dn, nested, attributes=[])
+        if service.entries:
+            direct.add(group.lower())
+    return direct
+
+
+def lookup(settings: DirectorySettings, username: str, roles: tuple[str, ...],
+           connect: Opener | None = None) -> tuple[str, DirectoryUser] | None:
+    """(kullanıcı DN, rol ve ekipler). Yoksa, kapalıysa veya yetkisizse None.
+
+    Parola istemez; dizine ulaşılamazsa DirectoryUnavailable. roles: düşükten yükseğe.
+    """
+    if not username:
         return None
     if not settings.bind_password:
         log.error("ldap_bind_password_missing")
-        return None
+        raise DirectoryUnavailable("servis parolası yok")
     open_as = connect or _connect(settings)
     try:
         service = open_as(settings.bind_dn, settings.bind_password)
         if not service:
             log.error("ldap_service_bind_failed")
-            return None
+            raise DirectoryUnavailable("servis hesabı bağlanamadı")
         query = settings.user_filter.format(username=escape_filter_chars(username))
-        service.search(settings.base_dn, query, attributes=["memberOf"])
+        service.search(settings.base_dn, query, attributes=["memberOf", "userAccountControl"])
         if len(service.entries) != 1:
             return None
         entry = service.entries[0]
-        if not open_as(entry.entry_dn, password):
+        flags = entry.entry_attributes_as_dict.get("userAccountControl") or [0]
+        if int(flags[0]) & DISABLED:
             return None
-        groups = {g.lower() for g in entry.entry_attributes_as_dict.get("memberOf", [])}
+        dn = entry.entry_dn
+        groups = _groups(settings, service, entry, query)
     except LDAPException as exc:
         log.error("ldap_error", extra={"data": {"type": type(exc).__name__}})
-        return None
+        raise DirectoryUnavailable(type(exc).__name__) from None
     granted = [role for group, role in settings.group_roles.items()
                if group.lower() in groups and role in roles]
     if not granted:
         return None
     teams = tuple(sorted({team for group, team in settings.group_teams.items()
                           if group.lower() in groups}))
-    return DirectoryUser(max(granted, key=roles.index), teams)
+    return dn, DirectoryUser(max(granted, key=roles.index), teams)
+
+
+def authenticate(settings: DirectorySettings, username: str, password: str, roles: tuple[str, ...],
+                 connect: Opener | None = None) -> DirectoryUser | None:
+    """Başarılıysa rol ve ekipler; aksi halde None."""
+    # Boş parola LDAP'ta "anonim bağlantı" sayılır ve başarılı görünür; asla denenmez.
+    if not password:
+        return None
+    try:
+        open_as = connect or _connect(settings)
+        found = lookup(settings, username, roles, open_as)
+        return found[1] if found and open_as(found[0], password) else None
+    except (DirectoryUnavailable, LDAPException):
+        return None
