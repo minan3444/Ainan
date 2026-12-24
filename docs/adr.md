@@ -28,6 +28,7 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 023 | Yedek bulucu deterministik; kayıtlı bilgi yalnız asıl hedefle geçen koşumdan güncellenir; iyileşen adım açıkça işaretlenir | Ekran değişince kırılmasın ama sessizce yanlış öğeye tıklamasın | Kabul |
 | 024 | Çift onay ayarla açılır; onaylayan ≠ yazan; onaylanan hal (bloklar dahil) sabitlenir | Blok değiştirerek onayı atlatmak engellenir | Kabul |
 | 025 | Saklama süresi yalnız ekran görüntülerini siler; koşum ve denetim kayıtları kalır | Kişisel veri azalır, iz korunur | Kabul |
+| 026 | Ekip = proje; süzme ORM sorgu seviyesinde tek noktada; rol kullanıcı bazında, ekip üyelik ile; yönetici hepsini görür; blok/set/plan adları ekipler arası tekil | Unutulan bir uç noktadan sızıntı olmasın | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

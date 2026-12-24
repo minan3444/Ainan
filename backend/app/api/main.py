@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload, sessionmaker
@@ -16,8 +17,8 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, planning as batches, repository, security
-from app.adapters.db import AuditEntry, Environment, LlmSettings, Run, Test, TestVersion, User, now
+from app.adapters import ai, audit, planning as batches, repository, scope, security
+from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, TestVersion, User, now
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
@@ -115,15 +116,23 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         return response
 
     def require(minimum: str):
-        def check(request: Request) -> User:
+        def load(token: str | None):
             with db.begin() as session:
-                user = security.session_user(session, request.cookies.get(COOKIE))
+                user = security.session_user(session, token)
                 if not user:
                     raise HTTPException(401, "giriş gerekli")
                 if not security.has_role(user, minimum):
                     raise HTTPException(403, "bu işlem için yetkiniz yok")
+                teams = security.team_ids(session, user.id)
                 session.expunge(user)
-                return user
+                return user, teams
+
+        # async: ekip kapsamı isteğin bağlamında kalsın ve uç noktaya taşınsın.
+        async def check(request: Request) -> User:
+            user, teams = await run_in_threadpool(load, request.cookies.get(COOKIE))
+            selected = request.headers.get("x-project", "")
+            scope.use(teams, int(selected) if selected.isdigit() else None, user.role == "admin")
+            return user
         return Depends(check)
 
     @app.exception_handler(LookupError)
@@ -151,7 +160,13 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
 
     @app.get("/api/me")
     def me(user: User = require("viewer")):
-        return {"username": user.username, "role": user.role}
+        with db.begin() as session:
+            mine = security.team_ids(session, user.id)
+            query = select(Project).order_by(Project.name)
+            if user.role != "admin":
+                query = query.where(Project.id.in_(mine))
+            teams = [{"id": p.id, "name": p.name} for p in session.scalars(query)]
+        return {"username": user.username, "role": user.role, "teams": teams}
 
     @app.get("/api/dashboard")
     def dashboard(user: User = require("viewer")):

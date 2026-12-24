@@ -17,23 +17,26 @@ LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
 def seed(db: Session, demo_url: str) -> None:
     if not db.scalar(select(Project).limit(1)):
         db.add(Project(name="Varsayılan"))
+        db.flush()
     if not db.scalar(select(Environment).limit(1)):
         db.add(Environment(name="demo", variables={"base_url": demo_url}))
 
 
 def save_test(db: Session, source: str, actor: str, test_id: int | None = None) -> Test:
     """Yapıyı doğrular ve yeni sürüm ekler. Değişkenler koşum anında çözülür."""
-    blocks = library.block_steps(db)
+    current = db.get(Test, test_id) if test_id is not None else None
+    if test_id is not None and not current:
+        raise LookupError("test bulunamadı")
+    team = current.project_id if current else library.new_item_team(db)
+    blocks = library.block_steps(db, team)
     used = str(expand(load_yaml(source), blocks))
     placeholders = {name: "x" for name in VARIABLE.findall(used)}
     case = parse_test(source, placeholders, blocks=blocks)
     if test_id is None:
-        test = Test(project_id=db.scalar(select(Project.id).limit(1)), name=case.name)
+        test = Test(project_id=team, name=case.name)
         db.add(test)
     else:
-        test = db.get(Test, test_id)
-        if not test:
-            raise LookupError("test bulunamadı")
+        test = current
         test.name = case.name
     test.screen = case.screen.strip()
     test.tags = sorted({tag.strip() for tag in case.tags if tag.strip()})
@@ -65,7 +68,7 @@ def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
         raise ValueError("test bu arada değişti; son sürümü inceleyin")
     if version.created_by == actor:
         raise ValueError("kendi değişikliğinizi onaylayamazsınız")
-    expanded = expand(load_yaml(version.source), library.block_steps(db))
+    expanded = expand(load_yaml(version.source), library.block_steps(db, test.project_id))
     version.approved_by = actor
     version.approved_source = yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
     audit.record(db, actor, "test.approved", test_id=test_id, version=number)
@@ -82,6 +85,7 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
         raise ValueError(f"onaylı sürüm yok: {test.name}")
     rows = len(load_yaml(source_of(db, version)).get("data") or [])
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
+                project_id=test.project_id,
                 requested_by=actor, data_row=row) for row in (range(rows) if rows else [None])]
     db.add_all(runs)
     for run in runs:

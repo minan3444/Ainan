@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.adapters import audit
-from app.adapters.db import LoginSession, User, now
+from app.adapters.db import LoginSession, Membership, Project, User, now
 
 ROLES = ("viewer", "runner", "designer", "admin")  # her rol öncekileri kapsar
 MIN_PASSWORD = 12
@@ -29,7 +29,7 @@ def _set_password(user: User, password: str) -> None:
 
 
 def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
-                password: str = "") -> User:
+                password: str = "", teams: list[int] | None = None) -> User:
     """Kullanıcı silinmez (denetim izi); devre dışı bırakılır."""
     user = db.get(User, user_id)
     if not user:
@@ -38,7 +38,10 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
         raise ValueError(f"rol şunlardan biri olmalı: {', '.join(ROLES)}")
     if user.username == actor and (role != user.role or not active):
         raise ValueError("kendi rolünüzü veya hesabınızı değiştiremezsiniz")
-    changed = (role, active) != (user.role, user.active) or bool(password)
+    teams_changed = teams is not None and set(teams) != set(team_ids(db, user.id))
+    changed = (role, active) != (user.role, user.active) or bool(password) or teams_changed
+    if teams_changed:
+        set_teams(db, user.id, teams)
     user.role, user.active = role, active
     if password:
         _set_password(user, password)
@@ -46,7 +49,7 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
     if changed:  # yetkisi değişenin açık oturumları kapanır
         db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     audit.record(db, actor, "user.updated", username=user.username, role=role, active=active,
-                 password_reset=bool(password))
+                 password_reset=bool(password), teams=list(team_ids(db, user.id)))
     return user
 
 
@@ -62,7 +65,21 @@ def change_password(db: Session, user_id: int, old: str, new: str, token: str) -
     audit.record(db, user.username, "user.password_changed")
 
 
-def create_user(db: Session, username: str, password: str, role: str) -> User:
+def team_ids(db: Session, user_id: int) -> tuple[int, ...]:
+    return tuple(db.scalars(select(Membership.project_id).where(Membership.user_id == user_id)
+                            .order_by(Membership.project_id)))
+
+
+def set_teams(db: Session, user_id: int, teams: list[int]) -> None:
+    if any(not db.get(Project, team) for team in teams):
+        raise LookupError("ekip bulunamadı")
+    db.execute(delete(Membership).where(Membership.user_id == user_id))
+    db.add_all(Membership(user_id=user_id, project_id=team) for team in set(teams))
+
+
+def create_user(db: Session, username: str, password: str, role: str,
+                teams: list[int] | None = None) -> User:
+    """teams verilmezse: tek ekip varsa ona eklenir."""
     if role not in ROLES:
         raise ValueError(f"rol şunlardan biri olmalı: {', '.join(ROLES)}")
     if len(password) < MIN_PASSWORD:
@@ -71,6 +88,11 @@ def create_user(db: Session, username: str, password: str, role: str) -> User:
         raise ValueError("bu kullanıcı adı zaten var")
     user = User(username=username, password_hash=_hasher.hash(password), role=role)
     db.add(user)
+    db.flush()
+    if teams is None:
+        existing = db.scalars(select(Project.id)).all()
+        teams = list(existing) if len(existing) == 1 else []
+    set_teams(db, user.id, teams)
     return user
 
 

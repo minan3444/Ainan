@@ -2,8 +2,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.adapters import audit, security
-from app.adapters.db import Block, Environment, User
+from app.adapters import audit, scope, security
+from app.adapters.db import Block, Environment, Project, User
 from app.domain.model import Step
 
 
@@ -11,11 +11,34 @@ def _named(db: Session, model, item_id: int | None, name: str):
     item = model() if item_id is None else db.get(model, item_id)
     if not item:
         raise LookupError("kayıt bulunamadı")
-    other = db.scalar(select(model).where(model.name == name))
+    # Adlar tüm ekiplerde tekildir; başka ekibinkini göremese de çakışma söylenir.
+    other = db.scalar(select(model).where(model.name == name).execution_options(all_teams=True))
     if other and other.id != item_id:
-        raise ValueError("bu ad zaten kullanılıyor")
+        raise ValueError("bu ad zaten kullanılıyor (başka bir ekipte olabilir)")
     item.name = name
+    if item_id is None and hasattr(model, "project_id"):
+        item.project_id = new_item_team(db)
     return item
+
+
+def new_item_team(db: Session) -> int:
+    """Yeni kaydın ekibi: seçili ekip; kapsam yoksa (CLI) ilk ekip."""
+    if team := scope.writing.get():
+        return team
+    teams = db.scalars(select(Project.id).order_by(Project.id).limit(2)).all()
+    if len(teams) == 1 or not scope.in_request.get():
+        return teams[0]
+    raise ValueError("önce bir ekip seçin")
+
+
+def save_team(db: Session, actor: str, name: str) -> Project:
+    if db.scalar(select(Project).where(Project.name == name.strip())):
+        raise ValueError("bu ekip zaten var")
+    team = Project(name=name.strip())
+    db.add(team)
+    db.flush()
+    audit.record(db, actor, "team.created", team_id=team.id, name=team.name)
+    return team
 
 
 def save_environment(db: Session, actor: str, environment_id: int | None, name: str,
@@ -47,12 +70,14 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
     return block
 
 
-def add_user(db: Session, actor: str, username: str, password: str, role: str) -> User:
-    user = security.create_user(db, username, password, role)
+def add_user(db: Session, actor: str, username: str, password: str, role: str,
+             teams: list[int] | None = None) -> User:
+    user = security.create_user(db, username, password, role, teams)
     db.flush()
     audit.record(db, actor, "user.created", username=username, role=role)
     return user
 
 
-def block_steps(db: Session) -> dict[str, list]:
-    return {block.name: block.steps for block in db.scalars(select(Block))}
+def block_steps(db: Session, team: int) -> dict[str, list]:
+    return {block.name: block.steps
+            for block in db.scalars(select(Block).where(Block.project_id == team))}

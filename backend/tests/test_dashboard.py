@@ -146,3 +146,28 @@ def test_second_person_approves_in_browser(server, db):  # noqa: F811
         expect(page.get_by_role("button", name="Onayla")).to_have_count(0)
         expect(page.get_by_text("Onay bekliyor")).to_have_count(0)
         browser.close()
+
+
+def test_team_picker_filters_in_browser(server, db):  # noqa: F811
+    with db.begin() as session:
+        repository.save_test(session, SOURCE, "admin")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Yönetim").click()
+        page.get_by_label("Ekip adı").fill("Kredi")
+        page.get_by_role("button", name="Ekip ekle").click()
+        page.get_by_label("Ekip", exact=True).select_option(label="Kredi")
+        page.get_by_role("link", name="Testler").click()
+        expect(page.get_by_text("0 / 0 test")).to_be_visible()
+        page.get_by_label("Ekip", exact=True).select_option(label="Tüm ekiplerim")
+        page.get_by_role("link", name="Testler").click()
+        expect(page.get_by_text("1 / 1 test")).to_be_visible()
+        assert not errors
+        browser.close()

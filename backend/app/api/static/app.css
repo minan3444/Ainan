@@ -115,3 +115,6 @@ textarea.data { min-height: 120px; }
   .shell { display: block; }
   body { background: #fff; }
 }
+.side .team { margin: 0 4px 12px; background: #ffffff14; border: 1px solid #ffffff24; color: #fff; border-radius: 8px; padding: 7px 10px; }
+.side select.team option { color: #161b2b; }
+td .checklist { max-height: 90px; }

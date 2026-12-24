@@ -26,7 +26,7 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
         known = {item.step_key: item.saved for item in
                  session.scalars(select(Locator).where(Locator.test_id == test_id))}
         variables = {**config.variables, **run.environment.variables}
-        blocks = library.block_steps(session)
+        blocks = library.block_steps(session, run.project_id)
     run_id.set(job)
     log.info("run_started")
 

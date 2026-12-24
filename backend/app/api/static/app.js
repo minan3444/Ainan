@@ -23,7 +23,7 @@ function h(tag, props = {}, ...children) {
 async function api(path, method = "GET", body) {
   const response = await fetch("/api" + path, {
     method,
-    headers: { "Content-Type": "application/json", "X-Requested-With": "tap" },
+    headers: { "Content-Type": "application/json", "X-Requested-With": "tap", "X-Project": localStorage.getItem("team") || "" },
     body: body && JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
@@ -222,12 +222,26 @@ async function auditPage() {
   ];
 }
 
+// Seçili ekip yalnız bir süzgeçtir; yetkiyi sunucu denetler.
+function teamPicker() {
+  if (me.teams.length < 2) return me.teams.length ? h("div", { class: "team" }, me.teams[0].name) : null;
+  const picker = h("select", { class: "team", "aria-label": "Ekip" },
+    options(me.teams.map((t) => [t.id, t.name]), "Tüm ekiplerim"));
+  picker.value = me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team") : "";
+  picker.addEventListener("change", () => {
+    localStorage.setItem("team", picker.value);
+    if (location.hash === "#/" || !location.hash) render(); else location.hash = "#/";
+  });
+  return picker;
+}
+
 function shell(page, content) {
   const link = (hash, name, label) => h("a", { href: hash, "aria-current": page === hash.slice(2) && "page" }, icon(name), label);
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
   return h("div", { class: "shell" },
     h("nav", { class: "side" },
       h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), "Believe AI"),
+      teamPicker(),
       link("#/", "home", "Genel bakış"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
       link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"),
       can("admin") && link("#/audit", "audit", "Denetim kaydı"), can("admin") && link("#/settings", "settings", "Ayarlar"),

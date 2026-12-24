@@ -35,6 +35,8 @@ Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_dat
 Sağlayıcılar adapters/llm.py içinde; yeni sağlayıcı = yeni sınıf + PROVIDERS kaydı. Testlerde gerçek API çağrısı yok.
 İzinli adresler ve kurum sertifikası: config/tap.yaml (llm_allowed_urls, llm_ca_file). Bağlantı adımları: docs/blueprint.md 20.b.
 
+Ekip ayrımı: ekibe ait yeni bir model `db.SCOPED` listesine eklenir ve test_teams.py ile izolasyonu test edilir.
+
 ## Kayıt (her adımda zorunlu)
 Her iş adımından sonra step.log'a bir satır eklenir; etkilenen belgeler (progress, adr, blueprint, bu dosya) aynı commit'te güncellenir.
 

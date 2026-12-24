@@ -9,8 +9,11 @@ from sqlalchemy import (DateTime, ForeignKey, Identity, Unicode, UnicodeText, Un
                         create_engine, event, true)
 from sqlalchemy.dialects import mssql, mysql, oracle
 from sqlalchemy.engine import URL, make_url
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy.orm import (DeclarativeBase, Mapped, Session, mapped_column, relationship,
+                            sessionmaker, with_loader_criteria)
 from sqlalchemy.types import TypeDecorator
+
+from app.adapters import scope
 
 
 def now() -> datetime:
@@ -123,6 +126,7 @@ class TestVersion(Base):
 
 class Run(Base):
     __tablename__ = "runs"
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     version_id: Mapped[int] = mapped_column(ForeignKey("test_versions.id"))
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
@@ -175,6 +179,7 @@ class AuditLock(Base):
 class Block(Base):
     """Senaryolarda tekrar kullanılan adım grubu."""
     __tablename__ = "blocks"
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     steps: Mapped[list] = mapped_column(JsonText, default=list)
@@ -200,6 +205,7 @@ class LlmSettings(Base):
 
 class Suite(Base):
     __tablename__ = "suites"
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     screen: Mapped[str] = mapped_column(Label(100), default="", nullable=True)
@@ -209,6 +215,7 @@ class Suite(Base):
 
 class Plan(Base):
     __tablename__ = "plans"
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
@@ -222,11 +229,35 @@ class Plan(Base):
 class Batch(Base):
     """Bir set veya planın toplu koşumu."""
     __tablename__ = "batches"
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     title: Mapped[str] = mapped_column(Unicode(200))
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
     requested_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
+
+
+class Membership(Base):
+    """Kullanıcının üye olduğu ekipler (ekip = projects tablosu)."""
+    __tablename__ = "memberships"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True,
+                                         autoincrement=False)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), primary_key=True,
+                                            autoincrement=False)
+
+
+# Ekibe ait kayıtlar. Yeni bir tür eklenirse buraya yazılmalı.
+SCOPED = (Test, Block, Suite, Plan, Batch, Run)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def only_visible_teams(state):
+    teams = scope.visible.get()
+    if teams is None or not state.is_select or state.execution_options.get("all_teams"):
+        return
+    state.statement = state.statement.options(*(
+        with_loader_criteria(model, model.project_id.in_(teams), include_aliases=True)
+        for model in SCOPED))
 
 
 def connect(url: str | URL) -> sessionmaker:

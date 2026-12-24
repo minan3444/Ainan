@@ -15,7 +15,14 @@ async function managePage() {
   const sections = [head("Yönetim"), notice];
 
   if (admin) {
-    const [environments, users] = await Promise.all([api("/environments"), api("/users")]);
+    const [environments, users, teams] = await Promise.all([api("/environments"), api("/users"), api("/teams")]);
+    const teamName = h("input", { "aria-label": "Ekip adı", placeholder: "Ekip adı (ör. Kredi)" });
+    const addTeam = action(notice, async () => {
+      await api("/teams", "POST", { name: teamName.value });
+      me = null; // ekip listesi yenilensin
+      render();
+    });
+    const memberOf = (ids) => checklist(teams.map((t) => [t.id, t.name]), ids);
     const name = h("input", { "aria-label": "Ortam adı", placeholder: "Ortam adı (ör. test)" });
     const url = h("input", { class: "grow", "aria-label": "Başlangıç adresi", placeholder: "https://uygulama.kurum.local" });
     const addEnvironment = action(notice, async () => {
@@ -37,8 +44,9 @@ async function managePage() {
       return node;
     };
     const role = roles("designer", "Yeni kullanıcı rolü");
+    const newTeams = memberOf(teams.length === 1 ? [teams[0].id] : []);
     const addUser = action(notice, async () => {
-      await api("/users", "POST", { username: username.value, password: userPassword.value, role: role.value });
+      await api("/users", "POST", { username: username.value, password: userPassword.value, role: role.value, team_ids: newTeams.values() });
       render();
     });
     const userRow = (u) => {
@@ -46,8 +54,9 @@ async function managePage() {
       const active = h("input", { type: "checkbox", "aria-label": `${u.username} etkin` });
       active.checked = u.active;
       const reset = passwordInput(`${u.username} için yeni parola`);
-      return [u.username, select, active, reset, h("button", { onclick: action(notice, async () => {
-        await api(`/users/${u.id}`, "PUT", { role: select.value, active: active.checked, password: reset.value });
+      const member = memberOf(u.team_ids);
+      return [u.username, select, member.node, active, reset, h("button", { onclick: action(notice, async () => {
+        await api(`/users/${u.id}`, "PUT", { role: select.value, active: active.checked, password: reset.value, team_ids: member.values() });
         reset.value = "";
         notice.textContent = "Kullanıcı güncellendi";
       }) }, "Güncelle")];
@@ -57,9 +66,13 @@ async function managePage() {
         h("p", { class: "muted" }, "Adresin sunucusu config/tap.yaml içindeki allowed_hosts listesinde de olmalıdır."),
         table(["Ortam", "Başlangıç adresi", ""], environments.map(environmentRow), "Ortam yok."),
         h("div", { class: "actions" }, name, url, h("button", { onclick: addEnvironment }, "Ortam ekle"))),
+      panel("Ekipler",
+        h("p", { class: "muted" }, "Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür."),
+        h("p", {}, teams.map((t) => t.name).join(", ")),
+        h("div", { class: "actions" }, teamName, h("button", { onclick: addTeam }, "Ekip ekle"))),
       panel("Kullanıcılar",
-        table(["Kullanıcı", "Rol", "Etkin", "Parola sıfırla", ""], users.map(userRow), ""),
-        h("div", { class: "actions" }, username, userPassword, role, h("button", { onclick: addUser }, "Kullanıcı ekle"))));
+        table(["Kullanıcı", "Rol", "Ekipler", "Etkin", "Parola sıfırla", ""], users.map(userRow), ""),
+        h("div", { class: "actions" }, username, userPassword, role, newTeams.node, h("button", { onclick: addUser }, "Kullanıcı ekle"))));
   }
   sections.push(panel("Parolamı değiştir",
     h("div", { class: "actions" }, oldPassword, newPassword, h("button", { onclick: changePassword }, "Parolayı değiştir"))));

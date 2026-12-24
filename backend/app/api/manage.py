@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters import library, security
-from app.adapters.db import Block, Environment, User
+from app.adapters.db import Block, Environment, Project, User
 from app.adapters.logs import register_secret
 
 
@@ -16,16 +16,22 @@ class EnvironmentBody(BaseModel):
     variables: dict[str, str] = Field(max_length=50)
 
 
+class TeamBody(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+
 class UserBody(BaseModel):
     username: str = Field(min_length=2, max_length=64, pattern=r"^[\w.\-@]+$")
     password: str = Field(max_length=200)
     role: str
+    team_ids: list[int] | None = Field(default=None, max_length=200)
 
 
 class UserUpdate(BaseModel):
     role: str
     active: bool
     password: str = Field(default="", max_length=200)
+    team_ids: list[int] | None = Field(default=None, max_length=200)
 
 
 class PasswordBody(BaseModel):
@@ -68,6 +74,16 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
         return write(library.save_environment, user.username, environment_id, body.name,
                      body.variables)
 
+    @routes.get("/teams")
+    def teams(user: User = require("admin")):
+        with db.begin() as session:
+            return [{"id": p.id, "name": p.name}
+                    for p in session.scalars(select(Project).order_by(Project.name))]
+
+    @routes.post("/teams", status_code=201)
+    def create_team(body: TeamBody, user: User = require("admin")):
+        return write(library.save_team, user.username, body.name)
+
     @routes.get("/blocks")
     def blocks(user: User = require("viewer")):
         with db.begin() as session:
@@ -85,19 +101,21 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
     @routes.get("/users")
     def users(user: User = require("admin")):
         with db.begin() as session:
-            return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active}
+            return [{"id": u.id, "username": u.username, "role": u.role, "active": u.active,
+                     "team_ids": list(security.team_ids(session, u.id))}
                     for u in session.scalars(select(User).order_by(User.username))]
 
     @routes.post("/users", status_code=201)
     def create_user(body: UserBody, user: User = require("admin")):
         register_secret(body.password)
-        return write(library.add_user, user.username, body.username, body.password, body.role)
+        return write(library.add_user, user.username, body.username, body.password, body.role,
+                     body.team_ids)
 
     @routes.put("/users/{user_id}")
     def update_user(user_id: int, body: UserUpdate, user: User = require("admin")):
         register_secret(body.password)
         return write(security.update_user, user.username, user_id, body.role, body.active,
-                     body.password)
+                     body.password, body.team_ids)
 
     @routes.post("/password")
     def change_password(body: PasswordBody, request: Request, user: User = require("viewer")):

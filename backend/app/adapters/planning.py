@@ -6,6 +6,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters import audit, repository
+from app.adapters.library import _named
 from app.adapters.db import Batch, Environment, Plan, Run, Suite, Test
 from app.adapters.logs import log
 
@@ -13,7 +14,8 @@ from app.adapters.logs import log
 def suite_tests(db: Session, suite: Suite) -> list[Test]:
     """Elle seçilenler + ekran/etiket kuralına uyanlar (yeni testler kendiliğinden girer)."""
     chosen = []
-    for test in db.scalars(select(Test).order_by(Test.screen, Test.name)):
+    query = select(Test).where(Test.project_id == suite.project_id).order_by(Test.screen, Test.name)
+    for test in db.scalars(query):
         by_rule = ((suite.screen or suite.tag)
                    and suite.screen in ("", test.screen)
                    and (not suite.tag or suite.tag in test.tags))
@@ -29,21 +31,16 @@ def _existing(db: Session, model, ids: list[int], label: str) -> list:
     return found
 
 
-def _upsert(db: Session, model, item_id: int | None, name: str):
-    item = model() if item_id is None else db.get(model, item_id)
-    if not item:
-        raise LookupError("kayıt bulunamadı")
-    other = db.scalar(select(model).where(model.name == name))
-    if other and other.id != item_id:
-        raise ValueError("bu ad zaten kullanılıyor")
-    item.name = name
-    return item
+def _same_team(owner, items: list) -> None:
+    if any(item.project_id != owner.project_id for item in items):
+        raise ValueError("farklı ekiplerin kayıtları birlikte kullanılamaz")
 
 
 def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen: str,
                tag: str, test_ids: list[int]) -> Suite:
-    _existing(db, Test, test_ids, "test")
-    suite = _upsert(db, Suite, suite_id, name)
+    tests = _existing(db, Test, test_ids, "test")
+    suite = _named(db, Suite, suite_id, name)
+    _same_team(suite, tests)
     suite.screen, suite.tag, suite.test_ids = screen.strip(), tag.strip(), test_ids
     db.add(suite)
     db.flush()
@@ -56,9 +53,10 @@ def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environme
               suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None) -> Plan:
     if run_time and not run_days:
         raise ValueError("zamanlama için en az bir gün seçin")
-    _existing(db, Suite, suite_ids, "set")
+    suites = _existing(db, Suite, suite_ids, "set")
     _existing(db, Environment, [environment_id], "ortam")
-    plan = _upsert(db, Plan, plan_id, name)
+    plan = _named(db, Plan, plan_id, name)
+    _same_team(plan, suites)
     plan.environment_id, plan.suite_ids = environment_id, suite_ids
     plan.run_time, plan.run_days = run_time or None, sorted(set(run_days or []))
     # Bugünün saati geçmişse kaydeder kaydetmez koşmasın; yarından başlar.
@@ -72,8 +70,8 @@ def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environme
     return plan
 
 
-def _new_batch(db: Session, actor: str, title: str, environment_id: int) -> Batch:
-    batch = Batch(id=uuid.uuid4().hex, title=title, environment_id=environment_id,
+def _new_batch(db: Session, actor: str, title: str, environment_id: int, team: int) -> Batch:
+    batch = Batch(id=uuid.uuid4().hex, title=title, environment_id=environment_id, project_id=team,
                   requested_by=actor)
     db.add(batch)
     db.flush()
@@ -86,7 +84,8 @@ def start_test(db: Session, actor: str, test_id: int,
     runs = repository.enqueue(db, test_id, environment_id, actor)
     if len(runs) == 1:
         return runs, None
-    batch = _new_batch(db, actor, f"Veri: {db.get(Test, test_id).name}", environment_id)
+    batch = _new_batch(db, actor, f"Veri: {db.get(Test, test_id).name}", environment_id,
+                       runs[0].project_id)
     for run in runs:
         run.batch_id = batch.id
     return runs, batch
@@ -105,7 +104,7 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
         raise ValueError("onaylı test yok")
     if skipped := len(tests) - len(ready):
         title = f"{title} ({skipped} onaysız test atlandı)"
-    batch = _new_batch(db, actor, title, environment_id)
+    batch = _new_batch(db, actor, title, environment_id, suites[0].project_id)
     for test_id in ready:
         for run in repository.enqueue(db, test_id, environment_id, actor):
             run.batch_id = batch.id
