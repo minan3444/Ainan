@@ -139,3 +139,4 @@ button.primary:hover { filter: brightness(1.12); }
 }
 .side .team { margin: 0 4px 12px; background: #ffffff14; border: 1px solid #ffffff24; color: #fff; border-radius: 8px; padding: 7px 10px; }
 td .checklist { max-height: 90px; }
+input.nth { width: 92px; }

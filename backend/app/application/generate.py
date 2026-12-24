@@ -8,8 +8,10 @@ from app.domain.values import SECRET
 ATTEMPTS = 3
 SYSTEM = """Sen bir web testi taslağı yazarısın. YALNIZCA şu yapıda JSON döndür:
 {"name": "...", "steps": [{"action": "...", ...}]}
-Eylemler: goto(url), fill(target, value), click(target), assert_visible(target),
-assert_text(target, value). target alanlarından tam biri: role (+name), label, text, test_id.
+Eylemler: goto(url), fill(target, value), click(target), hover(target), select(target, value=seçenek adı),
+press(target, value=Enter|Tab|Escape), assert_visible(target), assert_hidden(target),
+assert_text(target, value), assert_url(value=adres parçası).
+target alanlarından tam biri: role (+name), label, text, test_id, css (son çare).
 Kurallar:
 - goto url'i her zaman "{{base_url}}" olmalı.
 - Yalnızca sayfa özetinde gördüğün veya kullanıcının söylediği öğeleri kullan; uydurma.

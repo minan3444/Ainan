@@ -1,11 +1,12 @@
 """Playwright (Chromium) runner."""
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from app.adapters.files import Config
+from app.adapters.files import ROOT, Config
 from app.adapters.logs import log, redact, register_secret
 from app.adapters.runners import healing
 from app.domain.model import Step, StepResult, Target
@@ -86,14 +87,54 @@ class WebRunner:
         return locator, None
 
     def _find(self, t: Target):
+        found = self._match(t)
+        return found if t.nth is None else found.nth(t.nth)
+
+    def _match(self, t: Target):
+        if t.css:
+            return self.page.locator(f"css={t.css}")
         if t.role:
             return self.page.get_by_role(t.role, name=t.name, exact=True) if t.name \
                 else self.page.get_by_role(t.role)
         if t.label:
-            return self.page.get_by_label(t.label, exact=True)
+            # <label> içine sarılmış listelerde etiket metni seçenekleri de içerir; erişilebilir ad doğrudur.
+            return self.page.get_by_label(t.label, exact=True).or_(
+                self.page.get_by_role("combobox", name=t.label, exact=True))
         if t.text:
             return self.page.get_by_text(t.text)
         return self.page.get_by_test_id(t.test_id)
+
+    def _act(self, step: Step, locator):
+        if step.action == "fill":
+            self._fill(step, locator)
+        elif step.action == "click":
+            locator.click()
+        elif step.action == "hover":
+            locator.hover()
+        elif step.action == "select":
+            locator.select_option(label=step.value)
+        elif step.action == "press":
+            locator.press(step.value)
+        else:
+            locator.set_input_files(self._upload_path(step.value))
+
+    def _upload_path(self, name: str) -> Path:
+        """Yalnız izinli klasörlerdeki dosya yüklenir: test yazan, sunucudan dosya sızdıramaz."""
+        path = (ROOT / name).resolve()
+        if not self.policy.allows(path.as_uri()):
+            raise PermissionError("dosya izinli klasörlerde değil (config/tap.yaml file_roots)")
+        if not path.is_file():
+            raise PermissionError("yüklenecek dosya bulunamadı")
+        return path
+
+    def _optional(self, step: Step) -> bool:
+        locator = self._find(step.target)
+        try:
+            locator.wait_for(state="visible", timeout=min(self.timeout, 3000))
+        except PlaywrightTimeout:
+            return False
+        self._act(step, locator)
+        return True
 
     def describe_page(self, url: str) -> str:
         """Sayfanın erişilebilirlik özeti (rol ve adlar)."""
@@ -105,7 +146,8 @@ class WebRunner:
 
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
-        what = step.url if step.action == "goto" else step.target.describe()
+        what = (step.url if step.action == "goto" else
+                step.value if step.action == "assert_url" else step.target.describe())
         description = f"{step.action} {what}"
         healed = None
         try:
@@ -113,12 +155,17 @@ class WebRunner:
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
-            elif step.action in ("fill", "click"):
+            elif step.optional:
+                if not self._optional(step):
+                    return StepResult(number=number, description=description, passed=True,
+                                      error="isteğe bağlı adım atlandı: öğe görünmedi")
+            elif step.action in ("fill", "click", "hover", "select", "press", "upload"):
                 locator, healed = self._locate(step)
-                if step.action == "fill":
-                    self._fill(step, locator)
-                else:
-                    locator.click()
+                self._act(step, locator)
+            elif step.action == "assert_url":
+                expect(self.page).to_have_url(re.compile(re.escape(step.value)), timeout=self.timeout)
+            elif step.action == "assert_hidden":
+                expect(self._find(step.target)).to_be_hidden(timeout=self.timeout)
             elif step.action == "assert_visible":
                 expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
             else:

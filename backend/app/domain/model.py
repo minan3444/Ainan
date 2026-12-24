@@ -16,11 +16,13 @@ class Target(Strict):
     label: str | None = None
     text: str | None = None
     test_id: str | None = None
+    css: str | None = None  # etiketi ve rolü olmayan öğeler için son çare
+    nth: int | None = Field(default=None, ge=0, le=999)  # birden çok eşleşmede sıra (0'dan)
 
     @model_validator(mode="after")
     def one_strategy(self):
-        if sum(bool(v) for v in (self.role, self.label, self.text, self.test_id)) != 1:
-            raise ValueError("target: role, label, text, test_id alanlarından tam biri gerekli")
+        if sum(bool(v) for v in (self.role, self.label, self.text, self.test_id, self.css)) != 1:
+            raise ValueError("target: role, label, text, test_id, css alanlarından tam biri gerekli")
         if self.name and not self.role:
             raise ValueError("target: name yalnızca role ile kullanılır")
         return self
@@ -29,17 +31,25 @@ class Target(Strict):
         return " ".join(f"{k}={v!r}" for k, v in self.model_dump(exclude_none=True).items())
 
 
+# eylem -> zorunlu alanlar
+FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"target", "value"},
+          "select": {"target", "value"}, "press": {"target", "value"}, "upload": {"target", "value"},
+          "assert_visible": {"target"}, "assert_hidden": {"target"}, "assert_text": {"target", "value"},
+          "assert_url": {"value"}, "use": {"value"}}  # use: adım bloğu adı
+KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
+        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
+
+
 class Step(Strict):
-    action: Literal["goto", "fill", "click", "assert_visible", "assert_text", "use"]
+    action: Literal[tuple(FIELDS)]
     url: str | None = None
     target: Target | None = None
     value: str | None = None
+    optional: bool = False  # öğe yoksa atla (ör. her zaman çıkmayan açılır pencere)
 
     @model_validator(mode="after")
     def fields_match_action(self):
-        needed = {"goto": {"url"}, "fill": {"target", "value"}, "click": {"target"},
-                  "assert_visible": {"target"}, "assert_text": {"target", "value"},
-                  "use": {"value"}}[self.action]  # use: adım bloğu adı
+        needed = FIELDS[self.action]
         given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
@@ -47,6 +57,10 @@ class Step(Strict):
                    self.value if self.action != "fill" else None]
         if any(text and SECRET.search(text) for text in visible):
             raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
+        if self.optional and self.action not in ("click", "hover"):
+            raise ValueError("yalnız tıklama ve üzerine gelme isteğe bağlı olabilir")
+        if self.action == "press" and self.value not in KEYS:
+            raise ValueError(f"press: tuş şunlardan biri olmalı: {', '.join(KEYS)}")
         return self
 
 

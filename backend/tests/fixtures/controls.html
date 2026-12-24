@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Kontroller</title>
+<label>Vade <select id="vade"><option>3 ay</option><option>12 ay</option></select></label>
+<input class="tutar"><p id="sonuc">bekliyor</p>
+<label>Belge <input type="file" id="belge"></label>
+<button onmouseenter="ipucu.hidden=false">Yardım</button><p id="ipucu" hidden>İpucu metni</p>
+<div id="pencere"><button onclick="pencere.remove()">Kapat</button></div>
+<ul><li>bir</li><li>iki</li></ul>
+<script>
+const show = () => sonuc.textContent = vade.value + " " + document.querySelector(".tutar").value + " " + (belge.files[0]?.name || "");
+document.querySelector(".tutar").addEventListener("keydown", e => { if (e.key === "Enter") { show(); history.pushState(0, "", "#sonuc"); } });
+</script>

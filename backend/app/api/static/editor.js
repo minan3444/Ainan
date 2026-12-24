@@ -1,11 +1,15 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
-const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", assert_visible: "Görünür olmalı",
-  assert_text: "Metni içermeli", use: "Adım bloğu kullan" };
-const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", role: "Başka rol" };
+const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
+  hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
+  assert_text: "Metni içermeli", assert_url: "Adres içermeli", use: "Adım bloğu kullan" };
+const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)" };
+const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 
 function targetKind(target = {}) {
   if (target.role === "button" || target.role === "link") return target.role;
-  return target.role ? "role" : ["label", "text", "test_id"].find((k) => target[k] != null) || "button";
+  return target.role ? "role" : ["label", "text", "test_id", "css"].find((k) => target[k] != null) || "button";
 }
 
 // steps dizisini yerinde değiştirir.
@@ -32,21 +36,38 @@ function stepsEditor(steps, blocks, readOnly) {
     const actions = Object.entries(ACTIONS).filter(([key]) => key !== "use" || blocks.length);
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
     if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+    else if (step.action === "assert_url") fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Adresin içereceği metin"));
     else if (step.action === "use") {
       fields.push(choose(`Blok ${n}`, blocks.map((b) => [b.name, b.name]), step.value, (v) => (step.value = v)));
     } else {
       const kind = targetKind(step.target);
       const main = kind === "button" || kind === "link" ? step.target.name : kind === "role" ? step.target.role : step.target[kind];
       const setTarget = (k, value, name) => {
+        const nth = step.target.nth;
         step.target = k === "button" || k === "link" ? { role: k, ...(value && { name: value }) }
           : k === "role" ? { role: value, ...(name && { name }) } : { [k]: value };
+        if (nth != null) step.target.nth = nth;
       };
       fields.push(choose(`Öğe türü ${n}`, Object.entries(TARGETS), kind, (k) => { setTarget(k, main || ""); draw(); }));
       fields.push(input(`Öğe ${n}`, main, (v) => setTarget(kind, v, step.target.name),
         kind === "role" ? "Rol (ör. heading)" : "Ekranda görünen ad"));
       if (kind === "role") fields.push(input(`Ad ${n}`, step.target.name, (v) => setTarget("role", step.target.role, v), "Ad (isteğe bağlı)"));
-      if (step.action === "fill" || step.action === "assert_text") {
-        fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Değer"));
+      if (step.action in VALUE_HINT) {
+        fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), VALUE_HINT[step.action]));
+      }
+      if (step.action === "press") fields.push(choose(`Tuş ${n}`, KEYS.map((k) => [k, k]), step.value, (v) => (step.value = v)));
+      const nth = input(`Sıra ${n}`, step.target.nth == null ? "" : step.target.nth + 1, (v) => {
+        if (Number(v) >= 1) step.target.nth = Number(v) - 1; else delete step.target.nth;
+      }, "Kaçıncı");
+      nth.type = "number";
+      nth.min = "1";
+      nth.className = "nth";
+      fields.push(nth);
+      if (step.action === "click" || step.action === "hover") {
+        const box = h("input", { type: "checkbox", "aria-label": `İsteğe bağlı ${n}`, checked: step.optional });
+        box.disabled = readOnly;
+        box.addEventListener("change", () => (step.optional = box.checked));
+        fields.push(h("label", { class: "muted", title: "Öğe görünmezse adım atlanır" }, box, " isteğe bağlı"));
       }
     }
     return h("div", { class: "row" }, h("b", {}, String(n)), fields, !readOnly && h("span", { class: "row-tools" },
@@ -66,8 +87,10 @@ function stepsEditor(steps, blocks, readOnly) {
 function newStep(action, blocks) {
   if (action === "goto") return { action, url: "{{base_url}}" };
   if (action === "use") return { action, value: blocks[0].name };
-  const step = { action, target: action === "fill" ? { label: "" } : { role: "button" } };
-  if (action === "fill" || action === "assert_text") step.value = "";
+  if (action === "assert_url") return { action, value: "" };
+  const step = { action, target: ["fill", "select", "upload"].includes(action) ? { label: "" } : { role: "button" } };
+  if (action === "press") step.value = "Enter";
+  else if (action in VALUE_HINT) step.value = "";
   return step;
 }
 
@@ -124,7 +147,7 @@ async function editorPage(id) {
     source = h("textarea", { spellcheck: "false", "aria-label": "Test tanımı (YAML)" });
     source.value = (await api("/convert", "POST", { case: data })).source;
     source.readOnly = readOnly;
-    body.replaceChildren(panel("Adımlar: goto, fill, click, assert_visible, assert_text, use", source));
+    body.replaceChildren(panel("Adımlar (YAML)", source));
   };
   const toggle = h("button", { type: "button" }, "YAML görünümü");
   toggle.addEventListener("click", action(notice, async () => {

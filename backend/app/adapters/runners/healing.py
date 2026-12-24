@@ -32,7 +32,7 @@ def key(step: Step) -> str:
 
 
 def applies(step: Step) -> bool:
-    return step.action in ("click", "fill") and not SECRET.search(step.value or "")
+    return step.action in ("click", "fill", "select") and not step.optional and not SECRET.search(step.value or "")
 
 
 def page_identity(page) -> str:

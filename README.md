@@ -10,6 +10,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 
 ## Özellikler
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
+- Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Genel bakış: dönem / ortam / ekran süzgeci, önceki döneme göre değişim, en çok kalan, kararsız ve en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
