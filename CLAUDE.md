@@ -27,6 +27,7 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
     .\tap serve                     # http://127.0.0.1:8000
     .\tap db                        # veritabanı bağlantısını dene (.env; örnek .env.example)
     .\tap plan "gece" --junit r.xml # planı koş (CI); çıkış 0 = hepsi geçti
+    .\tap cleanup                   # eski ekran görüntülerini sil (retention_days)
 
 Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_database.py her veritabanı için betik üretir.
 

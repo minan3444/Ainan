@@ -62,6 +62,16 @@ class DraftRequest(BaseModel):
     environment_id: int
 
 
+class Approval(BaseModel):
+    version: int
+
+
+def approval(db_session, test: Test) -> str | None:
+    if not db_session.info.get("four_eyes"):
+        return None
+    return "approved" if test.versions[-1].approved_by else "pending"
+
+
 class Conversion(BaseModel):
     source: str | None = Field(default=None, max_length=50_000)
     case: dict | None = None
@@ -84,6 +94,8 @@ def run_summary(run: Run) -> dict:
 def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                config: Config, vault: Vault) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    if config.four_eyes:
+        db.configure(info={"four_eyes": True})
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
     @app.middleware("http")
@@ -177,7 +189,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     def tests(user: User = require("viewer")):
         with db.begin() as session:
             return [{"id": t.id, "name": t.name, "screen": t.screen, "tags": t.tags,
-                     "version": t.versions[-1].number,
+                     "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}
                     for t in session.scalars(select(Test).options(selectinload(Test.versions))
@@ -190,6 +202,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             if not test:
                 raise LookupError("test bulunamadı")
             return {"id": test.id, "name": test.name, "version": test.versions[-1].number,
+                    "approval": approval(session, test),
                     "source": test.versions[-1].source,
                     "case": load_yaml(test.versions[-1].source)}
 
@@ -221,12 +234,24 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     def update_test(test_id: int, body: TestSource, user: User = require("designer")):
         return save(body, user, test_id)
 
+    @app.post("/api/tests/{test_id}/approve")
+    def approve(test_id: int, body: Approval, user: User = require("designer")):
+        try:
+            with db.begin() as session:
+                repository.approve(session, user.username, test_id, body.version)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"ok": True}
+
     @app.post("/api/runs", status_code=202)
     def create_run(body: RunRequest, user: User = require("runner")):
-        with db.begin() as session:
-            runs, batch = batches.start_test(session, user.username, body.test_id,
-                                             body.environment_id)
-            return {"id": runs[0].id, "batch_id": batch.id if batch else None}
+        try:
+            with db.begin() as session:
+                runs, batch = batches.start_test(session, user.username, body.test_id,
+                                                 body.environment_id)
+                return {"id": runs[0].id, "batch_id": batch.id if batch else None}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.get("/api/runs/{job}")
     def run_detail(job: str, user: User = require("viewer")):

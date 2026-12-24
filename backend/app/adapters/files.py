@@ -22,6 +22,8 @@ class Config:
     llm_allowed_urls: tuple[str, ...] = ()
     llm_ca_file: str | None = None
     healing: bool = True
+    four_eyes: bool = False
+    retention_days: int = 0
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -95,4 +97,6 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
         llm_ca_file=data.get("llm_ca_file") or None,
         healing=bool(data.get("healing", True)),
+        four_eyes=bool(data.get("four_eyes", False)),
+        retention_days=int(data.get("retention_days", 0)),
     )

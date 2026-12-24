@@ -115,6 +115,9 @@ class TestVersion(Base):
     source: Mapped[str] = mapped_column(UnicodeText)
     created_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now)
+    # Çift onay: onaylayan ve onay anındaki (bloklar açılmış) hali
+    approved_by: Mapped[str | None] = mapped_column(Unicode(64))
+    approved_source: Mapped[str | None] = mapped_column(UnicodeText)
     test: Mapped[Test] = relationship(back_populates="versions")
 
 

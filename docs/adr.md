@@ -26,6 +26,8 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 021 | Veri satırı = ayrı koşum; sütunlar {{ad}} değişkeni; sırlar satıra yazılmaz | Her veri için ayrı sonuç ve kanıt | Kabul |
 | 022 | Zamanlama: plan başına gün + saat (sunucu saati), worker içinde; günde bir kez | Ek zamanlayıcı bağımlılığı yok, tek süreç | Kabul |
 | 023 | Yedek bulucu deterministik; kayıtlı bilgi yalnız asıl hedefle geçen koşumdan güncellenir; iyileşen adım açıkça işaretlenir | Ekran değişince kırılmasın ama sessizce yanlış öğeye tıklamasın | Kabul |
+| 024 | Çift onay ayarla açılır; onaylayan ≠ yazan; onaylanan hal (bloklar dahil) sabitlenir | Blok değiştirerek onayı atlatmak engellenir | Kabul |
+| 025 | Saklama süresi yalnız ekran görüntülerini siler; koşum ve denetim kayıtları kalır | Kişisel veri azalır, iz korunur | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

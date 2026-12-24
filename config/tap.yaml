@@ -17,3 +17,5 @@ secrets: {}                # sır -> kullanılabileceği siteler, örn: db_sifre
                            # değeri dosyaya değil TAP_SECRET_<AD> ortam değişkenine yazılır
 browser_channel: msedge     # msedge | chrome | boş = Playwright Chromium
 healing: true               # öğe bulunamazsa önceki koşumdan öğrenilen yedek seçiciler denensin mi
+four_eyes: false            # true: testi değiştiren dışında biri onaylamadan koşmaz
+retention_days: 0           # >0 ise bu kadar günden eski ekran görüntüleri silinir (kayıtlar kalır)

@@ -2,6 +2,7 @@
 import uuid
 from datetime import timedelta
 
+import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -43,13 +44,43 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None) 
     return test
 
 
+def runnable(db: Session, test: Test) -> TestVersion | None:
+    """Çift onay açıksa en son ONAYLI sürüm, değilse en son sürüm."""
+    if not db.info.get("four_eyes"):
+        return test.versions[-1]
+    return next((v for v in reversed(test.versions) if v.approved_by), None)
+
+
+def source_of(db: Session, version: TestVersion) -> str:
+    return version.approved_source if db.info.get("four_eyes") else version.source
+
+
+def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
+    """Son sürümü onaylar. Yazan kendisi onaylayamaz; bloklar o anki haliyle sabitlenir."""
+    test = db.get(Test, test_id)
+    if not test:
+        raise LookupError("test bulunamadı")
+    version = test.versions[-1]
+    if version.number != number:
+        raise ValueError("test bu arada değişti; son sürümü inceleyin")
+    if version.created_by == actor:
+        raise ValueError("kendi değişikliğinizi onaylayamazsınız")
+    expanded = expand(load_yaml(version.source), library.block_steps(db))
+    version.approved_by = actor
+    version.approved_source = yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
+    audit.record(db, actor, "test.approved", test_id=test_id, version=number)
+    return test
+
+
 def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[Run]:
     """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
     test = db.get(Test, test_id)
     if not test or not db.get(Environment, environment_id):
         raise LookupError("test veya ortam bulunamadı")
-    version = test.versions[-1]
-    rows = len(load_yaml(version.source).get("data") or [])
+    version = runnable(db, test)
+    if not version:
+        raise ValueError(f"onaylı sürüm yok: {test.name}")
+    rows = len(load_yaml(source_of(db, version)).get("data") or [])
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
                 requested_by=actor, data_row=row) for row in (range(rows) if rows else [None])]
     db.add_all(runs)

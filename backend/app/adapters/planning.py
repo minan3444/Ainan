@@ -99,11 +99,17 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
     if not tests:
         raise ValueError("çalıştırılacak test yok")
     _existing(db, Environment, [environment_id], "ortam")
+    # Onaysız testler grubu durdurmaz; atlanır ve başlıkta söylenir.
+    ready = [key for key, test in tests.items() if repository.runnable(db, test)]
+    if not ready:
+        raise ValueError("onaylı test yok")
+    if skipped := len(tests) - len(ready):
+        title = f"{title} ({skipped} onaysız test atlandı)"
     batch = _new_batch(db, actor, title, environment_id)
-    for test_id in tests:
+    for test_id in ready:
         for run in repository.enqueue(db, test_id, environment_id, actor):
             run.batch_id = batch.id
-    audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(tests))
+    audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(ready))
     return batch
 
 

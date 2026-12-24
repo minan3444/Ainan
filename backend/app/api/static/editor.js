@@ -153,7 +153,12 @@ async function editorPage(id) {
 
   showForm();
   return [
-    head(test.name, toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
+    head(test.name, test.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"),
+      !readOnly && test.approval === "pending" && h("button", { type: "button", onclick: action(notice, async () => {
+        await api(`/tests/${id}/approve`, "POST", { version: test.version });
+        render();
+      }) }, "Onayla"),
+      toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
       !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet")),
     notice, draft, body,
   ];

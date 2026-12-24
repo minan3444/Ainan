@@ -135,7 +135,8 @@ async function testsPage() {
       && [t.name, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
     count.textContent = `${shown.length} / ${tests.length} test`;
     list.replaceChildren(table(["Test", "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
-      shown.map((t) => [h("a", { href: `#/tests/${t.id}` }, t.name), t.screen, t.tags.join(", "),
+      shown.map((t) => [h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
+        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor")), t.screen, t.tags.join(", "),
         `v${t.version}`, t.updated_by, when(t.updated_at),
         can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
       "Test bulunamadı."));

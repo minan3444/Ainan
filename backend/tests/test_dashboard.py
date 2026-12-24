@@ -7,6 +7,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
+from app.adapters import repository
 from app.adapters.files import load_config
 from app.adapters.llm import OpenAICompatible
 from app.adapters.vault import Vault
@@ -125,3 +126,23 @@ def test_user_journey(server, monkeypatch):
         expect(page.get_by_text("Zincir sağlam")).to_be_visible()
         browser.close()
     assert not errors
+
+
+def test_second_person_approves_in_browser(server, db):  # noqa: F811
+    db.configure(info={"four_eyes": True})
+    with db.begin() as session:
+        repository.save_test(session, SOURCE, "baska.kisi")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").click()
+        expect(page.get_by_text("Onay bekliyor")).to_be_visible()
+        page.get_by_role("table").get_by_role("link").first.click()
+        page.get_by_role("button", name="Onayla").click()
+        expect(page.get_by_role("button", name="Onayla")).to_have_count(0)
+        expect(page.get_by_text("Onay bekliyor")).to_have_count(0)
+        browser.close()

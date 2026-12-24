@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import library, planning, repository
+from app.adapters import library, planning, repository, retention
 from app.adapters.db import Locator, Run, RunStep, now
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact, run_id
@@ -20,7 +20,8 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
         run = repository.claim_next(session)
         if not run:
             return False
-        job, source, row = run.id, run.version.source, run.data_row or 0
+        job, row = run.id, run.data_row or 0
+        source = repository.source_of(session, run.version)
         test_id = run.version.test_id
         known = {item.step_key: item.saved for item in
                  session.scalars(select(Locator).where(Locator.test_id == test_id))}
@@ -56,8 +57,12 @@ def run_one(db: sessionmaker, config: Config, artifacts) -> bool:
 
 def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event) -> None:
     log.info("worker_started")
+    cleaned_on = None
     while not stop.is_set():
         try:
+            if cleaned_on != datetime.now().date():  # günde bir kez
+                cleaned_on = datetime.now().date()
+                retention.clean(db, artifacts, config.retention_days)
             planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
             busy = run_one(db, config, artifacts)
         except Exception:

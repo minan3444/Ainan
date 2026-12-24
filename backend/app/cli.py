@@ -5,6 +5,7 @@
   tap serve                            dashboard + worker (http://127.0.0.1:8000)
   tap db                               veritabanı bağlantısını dene (ayarlar: .env)
   tap plan "<ad>" [--junit rapor.xml]  planı hemen koş (CI/CD için)
+  tap cleanup                          saklama süresi dolan ekran görüntülerini sil
 """
 import argparse
 import getpass
@@ -23,7 +24,7 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.adapters import audit, database, planning, report, repository, security
+from app.adapters import audit, database, planning, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, run_id, setup_logging
@@ -88,6 +89,7 @@ def add_user(username: str, role: str) -> int:
 def run_plan(name: str, junit: Path | None) -> int:
     init()
     db, config = connect(database_url()), load_config()
+    db.configure(info={"four_eyes": config.four_eyes})
     with db.begin() as session:
         plan = session.scalar(select(Plan).where(Plan.name == name))
         if not plan:
@@ -109,9 +111,18 @@ def run_plan(name: str, junit: Path | None) -> int:
     return 0 if set(statuses) == {"passed"} else 1
 
 
+def cleanup() -> int:
+    days = load_config().retention_days
+    count = retention.clean(connect(database_url()), ROOT / "artifacts", days)
+    print("Saklama süresi ayarlı değil (config/tap.yaml: retention_days)." if days <= 0
+          else f"{count} koşumun görüntüleri silindi ({days} günden eski).")
+    return 0
+
+
 def serve(port: int) -> int:
     init()
     db, config, artifacts = connect(database_url()), load_config(), ROOT / "artifacts"
+    db.configure(info={"four_eyes": config.four_eyes})
     stop = threading.Event()
     worker = threading.Thread(target=work, args=(db, config, artifacts, stop))
     worker.start()
@@ -136,12 +147,13 @@ def main(argv=None) -> int:
     user.add_argument("--role", choices=security.ROLES, default="viewer")
     commands.add_parser("serve").add_argument("--port", type=int, default=8000)
     commands.add_parser("db")
+    commands.add_parser("cleanup")
     plan_command = commands.add_parser("plan")
     plan_command.add_argument("name")
     plan_command.add_argument("--junit", type=Path)
     args = parser.parse_args(argv)
     load_dotenv(ROOT / ".env")  # var olan ortam değişkenleri ezilmez
-    database_commands = {"init": init, "db": check_database,
+    database_commands = {"init": init, "db": check_database, "cleanup": cleanup,
                          "user": lambda: add_user(args.username, args.role)}
     if args.command in database_commands:
         try:
