@@ -18,3 +18,4 @@
 [24.12] 15 Kullanıcı isteği kaydedildi: LDAP/AD girişi, ekip ayrımı, BDD sorusu (yalnız belge) | - | bu commit
 [24.12] 16 Ekip ayrımı: kayıtlar ekibe ait, süzme sorgu seviyesinde, ekip yönetimi ve seçici (migration 0009; var olan kullanıcılar mevcut ekibe eklendi) | 97 test (izolasyon + tarayıcı) | bu commit
 [24.12] 17 LDAP/AD girişi (yalnız ldaps, rol/ekip gruptan; migration 0010, ldap3 bağımlılığı). Güvenlik düzeltmesi: yazılan parolalar log maskeleme listesine eklenmiyor | 107 test (sahte LDAP; gerçek dizinde denenmedi) | bu commit
+[24.12] 18 Eksik içe aktarma düzeltildi (17 numaralı commit bu testte kırıktı) | 17 test | bu commit
