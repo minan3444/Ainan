@@ -19,6 +19,8 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 014 | AI yalnız taslak üretir; insan inceleyip kaydeder | 003 ile uyumlu | Kabul |
 | 015 | LLM bağlantısı: işletim sistemi sertifika deposu + `llm_ca_file`, uzak adreste https zorunlu, yönlendirme izlenmez | Kurum iç sertifikaları; anahtar ağda açık veya başka sunucuya gitmez | Kabul |
 | 016 | Set = kural (ekran/etiket) + elle seçim; Plan = setler + ortam; toplu koşum aynı kuyruğu kullanır | Yüzlerce senaryoda elle liste bakımı olmasın | Kabul |
+| 017 | Uygulama veritabanı `.env` (DB_*) ile seçilir; uzak sunucuda TLS + sertifika doğrulama varsayılan | Kurum standardı ne ise o; parola kodda/git'te yok | Kabul |
+| 018 | Taşınabilir şema: metinler Unicode, JSON metin olarak, mikrosaniyeli zaman; iş alma koşullu UPDATE; audit yazımı satır kilidiyle | Aynı davranış 5 veritabanında | Kabul |
 
 ## Tehdit modeli (ilk sürüm)
 | Tehdit | Önlem | Bugün | Kalan |

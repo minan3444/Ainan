@@ -2,7 +2,7 @@
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.adapters import audit
@@ -63,8 +63,11 @@ def claim_next(db: Session) -> Run | None:
             run.status, run.finished_at = "error", now()
             run.error = "koşum iki kez yarım kaldı"
     db.flush()
-    run = db.scalar(select(Run).where(Run.status == "queued")
-                    .order_by(Run.created_at).limit(1).with_for_update(skip_locked=True))
-    if run:
-        run.status, run.attempts, run.lease_until = "running", run.attempts + 1, now() + LEASE
-    return run
+    # Koşullu güncelleme: aynı işi iki worker alamaz (her veritabanında çalışır).
+    queued = select(Run.id).where(Run.status == "queued").order_by(Run.created_at).limit(5)
+    for run_id in db.scalars(queued).all():
+        taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
+            status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE))
+        if taken.rowcount == 1:
+            return db.get(Run, run_id, populate_existing=True)
+    return None

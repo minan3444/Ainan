@@ -1,7 +1,10 @@
 """Veritabanı, güvenlik, API ve worker testleri (geçici veritabanı ile)."""
+import os
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
@@ -20,9 +23,23 @@ SOURCE = (ROOT / "tests/login.yaml").read_text(encoding="utf-8").replace(
     "../backend/tests/fixtures/demo_login.html", '"{{base_url}}"')
 
 
+def drop_everything(url):
+    assert "test" in (make_url(url).database or "").lower(), "yalnız test veritabanı silinir"
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        Base.metadata.drop_all(connection)
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
+    engine.dispose()
+
+
 @pytest.fixture
 def db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 't.db').as_posix()}"
+    # TAP_TEST_DATABASE_URL ile aynı testler gerçek sunucuda koşulur (adında "test" olan boş db).
+    url = os.environ.get("TAP_TEST_DATABASE_URL")
+    if url:
+        drop_everything(url)
+    else:
+        url = f"sqlite:///{(tmp_path / 't.db').as_posix()}"
     migrate(url)
     database = connect(url)
     with database.begin() as session:

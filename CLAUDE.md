@@ -25,6 +25,9 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
     .\tap init                      # veritabanı kur / güncelle
     .\tap user AD --role admin      # parola sorulur (en az 12 karakter)
     .\tap serve                     # http://127.0.0.1:8000
+    .\tap db                        # veritabanı bağlantısını dene (.env; örnek .env.example)
+
+Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_database.py her veritabanı için betik üretir.
 
 ## Yapay zekâ
 Sağlayıcılar adapters/llm.py içinde; yeni sağlayıcı = yeni sınıf + PROVIDERS kaydı. Testlerde gerçek API çağrısı yok.

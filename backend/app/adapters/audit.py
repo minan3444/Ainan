@@ -2,10 +2,10 @@
 import hashlib
 import json
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.adapters.db import AuditEntry, now
+from app.adapters.db import AuditEntry, AuditLock, now
 
 _START = "0" * 64
 
@@ -16,6 +16,8 @@ def _digest(entry: AuditEntry) -> str:
 
 
 def record(db: Session, actor: str, action: str, **detail) -> None:
+    # Satır kilidi işlem bitene kadar tutulur; zincir iki kullanıcıda çatallanmaz.
+    db.execute(update(AuditLock).where(AuditLock.id == 1).values(writes=AuditLock.writes + 1))
     last = db.scalar(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(1))
     entry = AuditEntry(at=now(), actor=actor, action=action, detail=detail,
                        previous_hash=last.hash if last else _START)

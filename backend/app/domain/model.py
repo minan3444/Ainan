@@ -1,5 +1,5 @@
 """Test modeli. Bilinmeyen alan veya eylem reddedilir."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -53,7 +53,7 @@ class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
     screen: str = Field(default="", max_length=100)  # ekran / modül
-    tags: list[str] = Field(default=[], max_length=20)
+    tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
 

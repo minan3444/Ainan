@@ -1,11 +1,16 @@
-"""Veritabanı modelleri ve bağlantı. SQLite ile başlar; DATABASE_URL ile değişir."""
+"""Veritabanı modelleri ve bağlantı. Tipler SQLite, PostgreSQL, SQL Server, MySQL, Oracle'da aynı davranır."""
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config as AlembicConfig
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint, create_engine, event
+from sqlalchemy import (DateTime, ForeignKey, Identity, Unicode, UnicodeText, UniqueConstraint,
+                        create_engine, event)
+from sqlalchemy.dialects import mssql, mysql, oracle
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy.types import TypeDecorator
 
 
 def now() -> datetime:
@@ -13,23 +18,60 @@ def now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+# Mikrosaniye korunmalı: denetim zinciri özeti zamanı da kapsar.
+Timestamp = (DateTime().with_variant(mssql.DATETIME2(), "mssql")
+             .with_variant(mysql.DATETIME(fsp=6), "mysql", "mariadb")
+             .with_variant(oracle.TIMESTAMP(), "oracle"))
+
+
+class JsonText(TypeDecorator):
+    """JSON'u metin olarak saklar (her veritabanında aynı)."""
+    impl = UnicodeText
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return None if value is None else json.dumps(value, ensure_ascii=False)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else json.loads(value)
+
+
+class ShortJson(JsonText):
+    """Varsayılan değer gereken kısa listeler (MySQL uzun metne varsayılan veremez)."""
+    impl = Unicode(1000)
+    cache_ok = True
+
+
+class Label(TypeDecorator):
+    """Boş olabilen kısa metin. Oracle boş metni NULL sayar; uygulama hep "" görür."""
+    impl = Unicode
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        return value or ""
+
+
 class Base(DeclarativeBase):
-    pass
+    type_annotation_map = {datetime: Timestamp}
+
+
+def key_column():
+    return mapped_column(Identity(), primary_key=True)
 
 
 class User(Base):
     __tablename__ = "users"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(String(64), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(200))
-    role: Mapped[str] = mapped_column(String(16))
+    id: Mapped[int] = key_column()
+    username: Mapped[str] = mapped_column(Unicode(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(Unicode(200))
+    role: Mapped[str] = mapped_column(Unicode(16))
     failed_logins: Mapped[int] = mapped_column(default=0)
     locked_until: Mapped[datetime | None]
 
 
 class LoginSession(Base):
     __tablename__ = "sessions"
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(Unicode(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime]
     user: Mapped[User] = relationship()
@@ -37,25 +79,26 @@ class LoginSession(Base):
 
 class Project(Base):
     __tablename__ = "projects"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
 
 
 class Environment(Base):
     __tablename__ = "environments"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
-    variables: Mapped[dict] = mapped_column(JSON, default=dict)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    variables: Mapped[dict] = mapped_column(JsonText, default=dict)
 
 
 class Test(Base):
     __test__ = False
     __tablename__ = "tests"
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = key_column()
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
-    name: Mapped[str] = mapped_column(String(200))
-    screen: Mapped[str] = mapped_column(String(100), default="", server_default="", index=True)
-    tags: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    name: Mapped[str] = mapped_column(Unicode(200))
+    screen: Mapped[str] = mapped_column(Label(100), default="", server_default="", index=True,
+                                        nullable=True)
+    tags: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
     versions: Mapped[list["TestVersion"]] = relationship(order_by="TestVersion.number",
                                                          back_populates="test")
 
@@ -65,27 +108,27 @@ class TestVersion(Base):
     __test__ = False
     __tablename__ = "test_versions"
     __table_args__ = (UniqueConstraint("test_id", "number"),)
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = key_column()
     test_id: Mapped[int] = mapped_column(ForeignKey("tests.id"))
     number: Mapped[int]
-    source: Mapped[str] = mapped_column(Text)
-    created_by: Mapped[str] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(UnicodeText)
+    created_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now)
     test: Mapped[Test] = relationship(back_populates="versions")
 
 
 class Run(Base):
     __tablename__ = "runs"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     version_id: Mapped[int] = mapped_column(ForeignKey("test_versions.id"))
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
-    status: Mapped[str] = mapped_column(String(10), default="queued", index=True)
-    requested_by: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(Unicode(10), default="queued", index=True)
+    requested_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
     finished_at: Mapped[datetime | None]
     lease_until: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(default=0)
-    error: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(UnicodeText)
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
     version: Mapped[TestVersion] = relationship()
@@ -98,77 +141,88 @@ class RunStep(Base):
     __tablename__ = "run_steps"
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(UnicodeText)
     passed: Mapped[bool]
-    error: Mapped[str | None] = mapped_column(Text)
-    screenshot: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(UnicodeText)
+    screenshot: Mapped[str | None] = mapped_column(UnicodeText)
 
 
 class AuditEntry(Base):
     """Zincirli kayıt: her satır bir öncekinin özetini taşır."""
     __tablename__ = "audit_log"
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = key_column()
     at: Mapped[datetime]
-    actor: Mapped[str] = mapped_column(String(64))
-    action: Mapped[str] = mapped_column(String(64))
-    detail: Mapped[dict] = mapped_column(JSON)
-    previous_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    hash: Mapped[str] = mapped_column(String(64))
+    actor: Mapped[str] = mapped_column(Unicode(64))
+    action: Mapped[str] = mapped_column(Unicode(64))
+    detail: Mapped[dict] = mapped_column(JsonText)
+    previous_hash: Mapped[str] = mapped_column(Unicode(64), unique=True)
+    hash: Mapped[str] = mapped_column(Unicode(64))
+
+
+class AuditLock(Base):
+    """Tek satır: denetim kaydı yazanlar sıraya girer."""
+    __tablename__ = "audit_lock"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    writes: Mapped[int] = mapped_column(default=0)
 
 
 class LlmSettings(Base):
     __tablename__ = "llm_settings"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    provider: Mapped[str] = mapped_column(String(32))
-    model: Mapped[str] = mapped_column(String(100))
-    base_url: Mapped[str] = mapped_column(String(200))
-    api_key: Mapped[str | None] = mapped_column(Text)  # şifreli
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    provider: Mapped[str] = mapped_column(Unicode(32))
+    model: Mapped[str] = mapped_column(Unicode(100))
+    base_url: Mapped[str] = mapped_column(Unicode(200))
+    api_key: Mapped[str | None] = mapped_column(UnicodeText)  # şifreli
 
 
 class Suite(Base):
     __tablename__ = "suites"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
-    screen: Mapped[str] = mapped_column(String(100), default="")
-    tag: Mapped[str] = mapped_column(String(50), default="")
-    test_ids: Mapped[list] = mapped_column(JSON, default=list)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    screen: Mapped[str] = mapped_column(Label(100), default="", nullable=True)
+    tag: Mapped[str] = mapped_column(Label(50), default="", nullable=True)
+    test_ids: Mapped[list] = mapped_column(JsonText, default=list)
 
 
 class Plan(Base):
     __tablename__ = "plans"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
-    suite_ids: Mapped[list] = mapped_column(JSON, default=list)
+    suite_ids: Mapped[list] = mapped_column(JsonText, default=list)
 
 
 class Batch(Base):
     """Bir set veya planın toplu koşumu."""
     __tablename__ = "batches"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    title: Mapped[str] = mapped_column(String(200))
+    id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
+    title: Mapped[str] = mapped_column(Unicode(200))
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
-    requested_by: Mapped[str] = mapped_column(String(64))
+    requested_by: Mapped[str] = mapped_column(Unicode(64))
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
 
 
-def connect(url: str) -> sessionmaker:
+def connect(url: str | URL) -> sessionmaker:
+    url = make_url(url)
+    if url.get_backend_name() != "sqlite":
+        return sessionmaker(create_engine(url, pool_pre_ping=True, isolation_level="READ COMMITTED"))
     engine = create_engine(url)
-    if engine.dialect.name == "sqlite":
-        @event.listens_for(engine, "connect")
-        def configure(connection, _):
-            connection.isolation_level = None
-            connection.execute("PRAGMA foreign_keys=ON")
-            connection.execute("PRAGMA busy_timeout=15000")
 
-        @event.listens_for(engine, "begin")
-        def begin(connection):  # yazarlar sıraya girer; audit zinciri çatallanmaz
-            connection.exec_driver_sql("BEGIN IMMEDIATE")
+    @event.listens_for(engine, "connect")
+    def configure(connection, _):
+        connection.isolation_level = None
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=15000")
+
+    @event.listens_for(engine, "begin")
+    def begin(connection):  # yazarlar sıraya girer
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
     return sessionmaker(engine)
 
 
-def migrate(url: str) -> None:
+def migrate(url: str | URL) -> None:
     config = AlembicConfig()
     config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
-    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    text = make_url(url).render_as_string(hide_password=False)
+    config.set_main_option("sqlalchemy.url", text.replace("%", "%%"))
     command.upgrade(config, "head")

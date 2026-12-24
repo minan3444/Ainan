@@ -3,6 +3,7 @@
   tap init                             veritabanını kur / güncelle
   tap user <ad> --role admin           kullanıcı ekle (parola sorulur)
   tap serve                            dashboard + worker (http://127.0.0.1:8000)
+  tap db                               veritabanı bağlantısını dene (ayarlar: .env)
 """
 import argparse
 import getpass
@@ -14,12 +15,16 @@ from pathlib import Path
 
 import uvicorn
 import yaml
+from dotenv import load_dotenv
 from playwright.sync_api import Error
+from sqlalchemy import text
+from sqlalchemy.engine import URL
+from sqlalchemy.exc import SQLAlchemyError
 
-from app.adapters import audit, repository, security
+from app.adapters import audit, database, repository, security
 from app.adapters.db import connect, migrate
 from app.adapters.files import ROOT, load_config, load_test
-from app.adapters.logs import log, run_id, setup_logging
+from app.adapters.logs import log, redact, run_id, setup_logging
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.adapters.worker import work
@@ -35,9 +40,20 @@ def _show(r):
         print(f"        ekran görüntüsü: {r.screenshot}")
 
 
-def database_url() -> str:
-    (ROOT / "data").mkdir(exist_ok=True)
-    return os.environ.get("DATABASE_URL") or f"sqlite:///{(ROOT / 'data' / 'tap.db').as_posix()}"
+def database_url() -> URL:
+    return database.database_url(os.environ, ROOT)
+
+
+def check_database() -> int:
+    url = database_url()
+    where = url.database or url.query.get("service_name")
+    if url.host:
+        where = f"{url.host}:{url.port}/{where}"
+    print(f"Veritabanı: {url.get_backend_name()}  {where}")
+    with connect(url).begin() as db:
+        db.execute(text("SELECT 1 FROM dual" if url.get_backend_name() == "oracle" else "SELECT 1"))
+    print("Bağlantı başarılı.")
+    return 0
 
 
 def init() -> int:
@@ -91,11 +107,17 @@ def main(argv=None) -> int:
     user.add_argument("username")
     user.add_argument("--role", choices=security.ROLES, default="viewer")
     commands.add_parser("serve").add_argument("--port", type=int, default=8000)
+    commands.add_parser("db")
     args = parser.parse_args(argv)
-    if args.command == "init":
-        return init()
-    if args.command == "user":
-        return add_user(args.username, args.role)
+    load_dotenv(ROOT / ".env")  # var olan ortam değişkenleri ezilmez
+    database_commands = {"init": init, "db": check_database,
+                         "user": lambda: add_user(args.username, args.role)}
+    if args.command in database_commands:
+        try:
+            return database_commands[args.command]()
+        except (ValueError, SQLAlchemyError) as exc:
+            print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
+            return 2
     setup_logging(ROOT / "logs")
     if args.command == "serve":
         return serve(args.port)
