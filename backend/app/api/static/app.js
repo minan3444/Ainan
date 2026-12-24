@@ -264,7 +264,8 @@ function showLogin() {
       render();
     } catch (error) { notice.textContent = error.message; }
   };
-  root.replaceChildren(h("div", { class: "login-page" }, h("form", { class: "login panel", onsubmit: submit },
+  const scenery = ["sky", "orbit", "planet"].map((part) => h("div", { class: part, "aria-hidden": "true" }));
+  root.replaceChildren(h("div", { class: "login-page" }, scenery, h("form", { class: "login panel", onsubmit: submit },
     h("img", { src: "logo.svg", alt: "" }), h("h1", {}, "Believe AI"), h("p", { class: "muted" }, "Test otomasyon platformu"),
     user, password, h("button", { class: "primary" }, "Giriş yap"), notice)));
 }
