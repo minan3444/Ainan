@@ -16,7 +16,7 @@ function h(tag, props = {}, ...children) {
     if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
     else if (value !== false && value != null) node.setAttribute(key, value);
   });
-  node.append(...children.flat().filter((c) => c !== null && c !== false));
+  node.append(...children.flat().filter((c) => c != null && c !== false));
   return node;
 }
 
@@ -51,26 +51,66 @@ const runTable = (runs) => table(
     r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
   "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
 
+// Sade çizgi simgeleri (24x24); ek kütüphane yok.
+const ICONS = {
+  home: "M3 11l9-8 9 8M5 10v10h14V10",
+  tests: "M9 6h11M9 12h11M9 18h11M4 6l.5.5L6 5M4 12l.5.5L6 11M4 18l.5.5L6 17",
+  blocks: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  suites: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  plans: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  audit: "M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4",
+  settings: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
+  manage: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 5-6 8-6s7 1 8 6",
+  play: "M8 5l11 7-11 7z",
+  check: "M5 13l4 4L19 7",
+  alert: "M12 4l9 16H3zM12 10v4M12 17v.5",
+};
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function meter(percent) {
+  const fill = h("i");
+  fill.style.width = `${percent}%`;
+  return h("div", { class: "meter", title: `%${percent} geçti` }, fill);
+}
+
 async function dashboardPage() {
   const d = await api("/dashboard");
   const max = Math.max(1, ...d.trend.map((t) => t.passed + t.failed));
   const bar = (kind, count) => {
+    if (!count) return null;
     const node = h("div", { class: `bar ${kind}` });
-    node.style.height = `${(count / max) * 100}px`;
+    node.style.height = `${(count / max) * 130}px`;
     return node;
   };
-  const card = (label, value) => h("div", { class: "card" }, h("span", {}, label), h("b", {}, String(value)));
+  const card = (name, label, value, extra) =>
+    h("div", { class: "card" }, icon(name), h("div", {}, h("span", {}, label), h("b", {}, String(value)), extra));
+  const share = (s) => (s.passed + s.failed ? Math.round((100 * s.passed) / (s.passed + s.failed)) : 0);
   return [
     head("Genel bakış"),
     h("div", { class: "cards" },
-      card("Test sayısı", d.tests), card("Koşum (14 gün)", d.runs),
-      card("Başarı oranı", d.pass_rate == null ? "—" : `%${d.pass_rate}`), card("Kalan / hatalı", d.failed)),
-    panel("Son 14 gün (yeşil: geçti, kırmızı: kaldı)",
-      h("div", { class: "chart" }, d.trend.map((t) =>
-        h("div", { class: "day", title: `${t.day}: ${t.passed} geçti, ${t.failed} kaldı` },
-          bar("failed", t.failed), bar("passed", t.passed), h("small", {}, t.day.slice(8)))))),
-    d.screens.length > 0 && panel("Ekranlara göre (14 gün)", table(["Ekran", "Geçen", "Kalan / hatalı"],
-      d.screens.map((s) => [s.screen, s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]), "")),
+      card("tests", "Test sayısı", d.tests), card("play", "Koşum (14 gün)", d.runs),
+      card("check", "Başarı oranı", d.pass_rate == null ? "—" : `%${d.pass_rate}`, d.pass_rate != null && meter(d.pass_rate)),
+      card("alert", "Kalan / hatalı", d.failed)),
+    h("div", { class: "grid2" },
+      panel("Son 14 gün",
+        h("div", { class: "legend" }, h("span", {}, "Geçti"), h("span", { class: "bad" }, "Kaldı / hata")),
+        h("div", { class: "chart" }, d.trend.map((t) =>
+          h("div", { class: "day", title: `${t.day}: ${t.passed} geçti, ${t.failed} kaldı` },
+            bar("failed", t.failed), bar("passed", t.passed), h("small", {}, t.day.slice(8))))),
+        h("details", {}, h("summary", {}, "Tablo olarak göster"),
+          table(["Gün", "Geçti", "Kaldı"], d.trend.map((t) => [t.day, t.passed, t.failed]), ""))),
+      panel("Ekranlara göre (14 gün)", table(["Ekran", "Başarı", "Geçti", "Kaldı"],
+        d.screens.map((s) => [s.screen, meter(share(s)), s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]),
+        "Koşum olunca ekran bazlı sonuçlar burada görünür."))),
     panel("Son koşumlar", runTable(d.recent)),
   ];
 }
@@ -182,14 +222,15 @@ async function auditPage() {
 }
 
 function shell(page, content) {
-  const link = (hash, label) => h("a", { href: hash, "aria-current": page === hash.slice(2) && "page" }, label);
+  const link = (hash, name, label) => h("a", { href: hash, "aria-current": page === hash.slice(2) && "page" }, icon(name), label);
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
   return h("div", { class: "shell" },
     h("nav", { class: "side" },
-      h("div", { class: "brand" }, "tap"),
-      link("#/", "Genel bakış"), link("#/tests", "Testler"), link("#/blocks", "Adım blokları"), link("#/suites", "Setler"), link("#/plans", "Planlar"), can("admin") && link("#/audit", "Denetim kaydı"),
-      can("admin") && link("#/settings", "Ayarlar"),
-      link("#/manage", "Yönetim"),
+      h("div", { class: "brand" }, h("img", { src: "logo.svg", alt: "" }), "Believe AI"),
+      link("#/", "home", "Genel bakış"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
+      link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"),
+      can("admin") && link("#/audit", "audit", "Denetim kaydı"), can("admin") && link("#/settings", "settings", "Ayarlar"),
+      link("#/manage", "manage", "Yönetim"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, content));
 }
@@ -207,8 +248,9 @@ function showLogin() {
       render();
     } catch (error) { notice.textContent = error.message; }
   };
-  root.replaceChildren(h("form", { class: "login panel", onsubmit: submit },
-    h("h1", {}, "tap"), user, password, h("button", { class: "primary" }, "Giriş yap"), notice));
+  root.replaceChildren(h("div", { class: "login-page" }, h("form", { class: "login panel", onsubmit: submit },
+    h("img", { src: "logo.svg", alt: "" }), h("h1", {}, "Believe AI"), h("p", { class: "muted" }, "Test otomasyon platformu"),
+    user, password, h("button", { class: "primary" }, "Giriş yap"), notice)));
 }
 
 let generation = 0;

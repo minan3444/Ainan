@@ -13,3 +13,4 @@
 [24.12] 10 C: formla senaryo editörü, adım blokları, kopyalama. D: ortam ve kullanıcı yönetimi, devre dışı bırakma, parola değiştirme (migration 0005) | 77 test (gerçek tarayıcı dahil), ekran görüntüsü bakıldı | bu commit
 [24.12] 11 E: veri satırlarıyla koşum, JUnit + yazdır/PDF, `tap plan` (CI), gün/saat zamanlama, ekran bazlı özet (migration 0006) | 83 test (E2E dahil) | bu commit
 [24.12] 12 F: deterministik yedek bulucu (başarılı koşumdan öğrenir; yalnız tıklama/yazma, tek eşleşme, aynı sayfa; assert ve sır yazımı hariç; `healing` ayarı; migration 0007) | 86 test | bu commit
+[24.12] 13 Ürün adı Believe AI, SVG logo, yenilenen giriş ve genel bakış (kartlar, başarı çubuğu, ekran özeti); kartlarda 'undefined' hatası görüntüde bulundu, düzeltildi | 87 test, açık/koyu görüntüye bakıldı | bu commit

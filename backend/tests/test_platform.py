@@ -169,3 +169,10 @@ def test_cli_init_and_add_user(tmp_path, monkeypatch, capsys):
     assert cli.main(["user", "ayse", "--role", "admin"]) == 0
     assert cli.main(["user", "ayse"]) == 2
     assert PASSWORD not in "".join(capsys.readouterr())
+
+
+def test_product_name_and_logo_are_served(app):
+    web = client(app)
+    assert "Believe AI" in web.get("/").text
+    logo = web.get("/logo.svg")
+    assert logo.status_code == 200 and logo.headers["content-type"].startswith("image/svg")
