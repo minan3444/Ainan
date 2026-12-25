@@ -1,4 +1,6 @@
 """Taslak uç noktaları: cümleden / gereksinim metninden taslak ve kuru koşum. Hiçbiri kaydetmez."""
+import time
+
 from fastapi import APIRouter, HTTPException
 from playwright.sync_api import Error as BrowserError
 from pydantic import BaseModel, Field
@@ -7,8 +9,29 @@ from yaml import YAMLError
 from app.adapters import audit, library, proposals
 from app.adapters.db import Environment, User
 from app.adapters.files import Config, parse_test, to_yaml
+from app.adapters.llm import LLMError
 from app.adapters.runners.web import WebRunner
 from app.application.generate import MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
+
+
+PAGE_SECONDS = 300  # aynı sayfanın özeti bu süre boyunca yeniden okunmaz
+BUSY = ("HTTP 503", "HTTP 529")  # sağlayıcı geçici olarak meşgul
+
+
+def patient(complete):
+    """Sağlayıcı meşgulse bir kez daha dener."""
+    def ask(system: str, user: str) -> str:
+        try:
+            return complete(system, user)
+        except LLMError as exc:
+            if not any(code in str(exc) for code in BUSY):
+                raise
+            time.sleep(2)
+        try:
+            return complete(system, user)
+        except LLMError as exc:
+            raise LLMError(f"yapay zekâ sağlayıcısı şu an meşgul; birazdan yeniden deneyin ({exc})") from None
+    return ask
 
 
 class DraftRequest(BaseModel):
@@ -28,6 +51,7 @@ class DryRun(BaseModel):
 
 def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     routes = APIRouter(prefix="/api/drafts")
+    pages: dict[str, tuple[float, str]] = {}  # adres -> (okunma anı, özet)
 
     def environment_of(session, environment_id: int) -> Environment:
         environment = session.get(Environment, environment_id)
@@ -38,9 +62,12 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     def read_page(environment_id: int) -> str:
         with db.begin() as session:
             url = {**config.variables, **environment_of(session, environment_id).variables}.get("base_url", "")
+        if (cached := pages.get(url)) and time.monotonic() - cached[0] < PAGE_SECONDS and config.policy.allows(url):
+            return cached[1]
         try:
             with WebRunner(config, artifacts / "drafts") as runner:
-                return runner.describe_page(url)
+                pages[url] = (time.monotonic(), runner.describe_page(url))
+                return pages[url][1]
         except PermissionError as exc:
             raise HTTPException(422, str(exc)) from None
         except BrowserError:
@@ -51,7 +78,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             proposals.decision(session, user.username, "draft", model, prompt, "proposed" if ok else "invalid")
 
     def draft(model, sentence: str, page: str) -> dict:
-        data = draft_test(model.complete, sentence, page).model_dump(exclude_none=True, exclude_defaults=True)
+        data = draft_test(patient(model.complete), sentence, page).model_dump(exclude_none=True, exclude_defaults=True)
         return {"source": to_yaml(data), "case": data}
 
     def where(environment_id: int) -> str:
@@ -81,7 +108,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         model, sentences = provider(), []
         page = read_page(body.environment_id)
         try:
-            sentences = split_requirements(model.complete, body.text)
+            sentences = split_requirements(patient(model.complete), body.text)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         finally:

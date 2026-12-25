@@ -426,22 +426,32 @@ function requirementDrafts(environment, notice) {
 async function draftPanel(apply, notice) {
   const environments = await api("/environments");
   const select = h("select", { "aria-label": "Taslak ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
-  const sentence = h("input", { class: "grow", "aria-label": "Ne test etmek istiyorsun?",
-    placeholder: "Örn: Kullanıcı adı ve şifre ile giriş yap, 'Hoş geldiniz' yazısını gör" });
-  const button = h("button", {}, "Taslak üret");
+  const last = localStorage.getItem("runEnvironment");
+  if (environments.some((e) => String(e.id) === last)) select.value = last;
+  const sentence = h("textarea", { class: "sentence", "aria-label": "Ne test etmek istiyorsun?",
+    placeholder: "Adımları yazın, ör.\nGiriş'e tıkla\nKullanıcı adını yaz\n'Hoş geldiniz' yazısını gör\n(Ctrl+Enter ile üretilir)" });
+  const button = h("button", { type: "button", class: "primary" }, "Taslak üret");
+  sentence.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !button.disabled) button.click();
+  });
   button.addEventListener("click", async () => {
     button.disabled = true;
     notice.textContent = "";
-    button.textContent = "Üretiliyor…";
+    localStorage.setItem("runEnvironment", select.value);
+    const started = Date.now();
+    const tick = () => { button.textContent = `Üretiliyor… ${Math.round((Date.now() - started) / 1000)} sn`; };
+    tick();
+    const timer = setInterval(tick, 1000);
     try {
       apply(await api("/drafts", "POST", { sentence: sentence.value, environment_id: Number(select.value) }));
       notice.textContent = "Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.";
     } catch (error) { notice.textContent = error.message; }
+    clearInterval(timer);
     button.disabled = false;
     button.textContent = "Taslak üret";
   });
   return panel("Yapay zekâ ile taslak",
-    h("div", { class: "actions" }, sentence, select, button),
+    sentence, h("div", { class: "actions" }, select, button),
     h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."),
     requirementDrafts(select, notice));
 }

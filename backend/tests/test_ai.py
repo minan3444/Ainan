@@ -15,6 +15,7 @@ from cryptography.x509.oid import NameOID
 from app.adapters import ai
 from app.adapters.db import AuditEntry, LlmSettings
 from app.adapters.llm import Claude, Gemini, LLMError, OpenAICompatible
+from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.application.generate import ATTEMPTS, draft_test
 from test_platform import app, client, db  # noqa: F401  (fixtures)
@@ -221,3 +222,24 @@ def test_slow_reply_is_not_reported_as_unreachable(error, expected):
     model = Gemini("m", "k", "https://x", http=httpx.Client(transport=httpx.MockTransport(fail)))
     with pytest.raises(LLMError, match=expected):
         model.complete("s", "u")
+
+
+def test_page_is_read_once_and_busy_provider_is_retried(app, monkeypatch):  # noqa: F811
+    reads, calls = [], []
+    original = WebRunner.describe_page
+    monkeypatch.setattr(WebRunner, "describe_page", lambda self, url: reads.append(url) or original(self, url))
+
+    def complete(self, system, user):
+        calls.append(user)
+        if len(calls) == 1:
+            raise LLMError("sağlayıcı hatası (HTTP 503)")
+        return GOOD
+
+    monkeypatch.setattr(OpenAICompatible, "complete", complete)
+    monkeypatch.setattr("app.api.drafting.time.sleep", lambda seconds: None)
+    admin = client(app, "admin")
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
+                                        "base_url": "http://localhost:11434/v1"})
+    for _ in range(2):
+        assert admin.post("/api/drafts", json={"sentence": "giriş görünsün", "environment_id": 1}).status_code == 200
+    assert len(reads) == 1 and len(calls) == 3

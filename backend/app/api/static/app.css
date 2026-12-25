@@ -316,3 +316,4 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 .form [hidden] { display: none; }
 table.compact td { padding-top: 5px; padding-bottom: 5px; }
 table.compact button { padding: 3px 10px; }
+textarea.sentence { min-height: 96px; margin-bottom: 8px; font-family: inherit; resize: vertical; }
