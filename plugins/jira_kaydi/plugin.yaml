@@ -1,4 +1,0 @@
-name: jira_kaydi
-version: "1.0"
-core_api: "1"
-description: Kalan koşum için Jira'da kayıt açar (Jira Server / Data Center REST v2). Gerçek Jira ile DENENMEDİ.

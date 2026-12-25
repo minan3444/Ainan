@@ -165,3 +165,11 @@ Not: gerçek bir MCP istemcisiyle henüz denenmedi.
 - Görüntü referansları `data/baselines` altındadır; yedeğe dahil edin. Referans, koşumun yapıldığı makinede tutulur.
 - İsteğe bağlı ayarlar (`config/tap.yaml`): `browser: chromium`, `visual_tolerance: 0.1` (farklı piksel yüzdesi), `baseline_dir: data/baselines`.
 - Erişilebilirlik denetimi axe-core 4.10.2 (MPL-2.0) ile yapılır; yalnız ana sayfayı denetler, iç çerçeveleri (iframe) değil.
+
+## Entegrasyonlar sayfasından Jira ve Teams
+
+1. `config/tap.yaml` → `integration_hosts` listesine sunucu adını yazın (ör. `jira.kurum.local`) ve uygulamayı yeniden başlatın.
+2. Arayüzde **Entegrasyonlar** → Proje yönetimi (Jira) veya Bildirim (Teams): adresi ve anahtarı yazıp **Kaydet**, sonra **Bağlantıyı dene**.
+
+Anahtarlar veritabanında şifreli durur ve ekranda bir daha gösterilmez. Gerçek Jira ve Teams ile henüz denenmedi.
+

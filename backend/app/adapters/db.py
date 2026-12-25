@@ -293,6 +293,15 @@ class LlmSettings(Base):
     api_key: Mapped[str | None] = mapped_column(UnicodeText)  # şifreli
 
 
+class Integration(Base):
+    """Uygulamadan bağlanan dış sistem (jira, teams)."""
+    __tablename__ = "integrations"
+    name: Mapped[str] = mapped_column(Unicode(16), primary_key=True)
+    url: Mapped[str] = mapped_column(Unicode(300))  # teams için yalnız sunucu adı
+    project: Mapped[str] = mapped_column(Unicode(32), default="")
+    secret: Mapped[str | None] = mapped_column(UnicodeText)  # şifreli
+
+
 class Suite(Base):
     __tablename__ = "suites"
     __table_args__ = (UniqueConstraint("project_id", "name", name="uq_suites_team_name"),)

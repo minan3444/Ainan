@@ -4,6 +4,7 @@ allowed_hosts: []          # örn: ["localhost:8000", "test.sirket.local"]
 file_roots:                # açılmasına izin verilen yerel klasörler
   - backend/tests/fixtures
 timeout_ms: 5000
+integration_hosts: []       # Entegrasyonlar sayfasındaki Jira / Teams istekleri yalnız bu sunuculara gider; ör. [jira.kurum.local]
 llm_allowed_urls:          # yapay zekâ isteği yalnız bu adreslere gider. Kapalı ağda bulut satırlarını silin.
   - https://api.anthropic.com
   - https://generativelanguage.googleapis.com

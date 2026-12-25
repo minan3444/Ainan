@@ -35,7 +35,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import agent as agent_client
-from app.adapters import ai, audit, backup, database, directory, planning, plugins, report, repository, retention, security
+from app.adapters import ai, audit, backup, database, directory, integrations, planning, plugins, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.llm import LLMError
 from app.adapters.recorder import record
@@ -111,6 +111,8 @@ def run_plan(name: str, junit: Path | None) -> int:
     init()
     db, config = connect(database_url()), load_config()
     db.configure(info={"four_eyes": config.four_eyes})
+    registry = plugins.load(ROOT / "plugins", config.plugins)
+    config = integrations.connect_events(db, config, Vault(ROOT / "data" / "master.key"), registry)
     with db.begin() as session:
         found = session.scalars(select(Plan).where(Plan.name == name)).all()
         if len(found) > 1:
@@ -125,7 +127,7 @@ def run_plan(name: str, junit: Path | None) -> int:
         batch, not_run = queued.id, list(queued.skipped or [])
     idle_since = time.monotonic()
     while True:
-        while run_one(db, config, ROOT / "artifacts"):
+        while run_one(db, config, ROOT / "artifacts", registry):
             idle_since = time.monotonic()
         with db.begin() as session:  # başka bir worker'ın aldığı işleri bekle
             statuses = session.scalars(select(Run.status).where(Run.batch_id == batch)).all()
@@ -282,13 +284,15 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     db.configure(info={"four_eyes": config.four_eyes})
     stop = threading.Event()
     registry = plugins.load(ROOT / "plugins", config.plugins)
+    vault = Vault(ROOT / "data" / "master.key")
+    config = integrations.connect_events(db, config, vault, registry)
     workers = start_workers(db, config, artifacts, stop, registry)
     names = ["127.0.0.1", "localhost", *config.server_names]
     scheme = "https" if cert else "http"
     print(f"Dashboard: {scheme}://{names[-1] if config.server_names else host}:{port}   (durdurmak için Ctrl+C)")
     try:
         app = create_app(db, artifacts, names, config,
-                         Vault(ROOT / "data" / "master.key"), registry)
+                         vault, registry)
         uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False,
                     ssl_certfile=cert, ssl_keyfile=key)
     finally:

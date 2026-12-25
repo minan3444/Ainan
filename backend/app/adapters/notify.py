@@ -37,9 +37,12 @@ def summary(db, batch: Batch) -> tuple[str, str] | None:
 
 def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> None:
     """Gruptaki son koşum bitince bir kez gönderir."""
-    if not config.notify or not batch_id:
+    if not (config.notify or config.teams_webhook) or not batch_id:
         return
     try:
+        teams = config.teams_webhook() if config.teams_webhook else None
+        if not (config.notify or teams):
+            return
         with db.begin() as session:
             open_runs = session.scalar(select(Run.id).where(
                 Run.batch_id == batch_id, Run.status.in_(("queued", "running"))).limit(1))
@@ -50,21 +53,25 @@ def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> No
             batch = session.get(Batch, batch_id)
             message = claimed.rowcount and batch and summary(session, batch)
         if message:
-            send(config, *message)
+            send(config, *message, teams=teams)
     except Exception as exc:  # bildirim koşumu bozmamalı; adres loga yazılmasın
         log.warning("notify_failed", extra={"data": {"batch": batch_id, "type": type(exc).__name__}})
 
 
-def send(config: Config, subject: str, text: str) -> None:
+def send(config: Config, subject: str, text: str, teams: str | None = None) -> None:
+    """teams: Entegrasyonlar sayfasında kayıtlı adres; dosyadaki bildirim ayarına ek olarak kullanılır."""
     settings = config.notify
-    if settings.webhook:
+    urls = [teams] if teams else []
+    if settings and settings.webhook:
         url = os.environ.get("TAP_NOTIFY_WEBHOOK", "")
         parts = urlsplit(url)
         if parts.scheme != "https" and parts.hostname not in ("127.0.0.1", "localhost"):
             raise ValueError("TAP_NOTIFY_WEBHOOK https olmalı")
+        urls.append(url)
+    for url in dict.fromkeys(urls):
         context = ssl.create_default_context()  # işletim sistemi sertifika deposu
         httpx.post(url, json={"text": text}, timeout=10, verify=context).raise_for_status()
-    if settings.host:
+    if settings and settings.host:
         mail = EmailMessage()
         mail["Subject"], mail["From"], mail["To"] = subject, settings.sender, ", ".join(settings.to)
         mail.set_content(text)

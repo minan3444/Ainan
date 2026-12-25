@@ -75,3 +75,4 @@
 [25.12] 71 Set ve proje kaydet düğmeleri de yalnız değişiklik varken aktif | test_products, test_dashboard | bu commit
 [25.12] 72 Yönetim sayfası: solda başlık listesi, sağda içerik | test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
 [25.12] 73 Aydınlık/karanlık tema; Yönetim -> Ayarlar, Ayarlar -> Entegrasyonlar (bölümlü düzen) | test_products, test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
+[25.12] 74 Entegrasyonlar: kategori + kartlar; Jira ve Teams uygulamadan bağlanır (göç 0025, integration_hosts), Jira eklentisi çekirdeğe taşındı | test_integrations, ekran görüntüsü | bu commit

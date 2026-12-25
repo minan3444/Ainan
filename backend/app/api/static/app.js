@@ -389,45 +389,6 @@ async function testsPage() {
   ];
 }
 
-async function integrationsPage(id) {
-  const { current, allowed_urls: urls } = await api("/settings/ai");
-  const provider = h("select", {}, Object.entries(PROVIDERS).map(([id, p]) => h("option", { value: id }, p.label)));
-  const model = h("input", { autocomplete: "off" });
-  const url = h("select", {}, urls.map((u) => h("option", { value: u }, u)));
-  const key = h("input", { type: "password", autocomplete: "off" });
-  const notice = h("p", { class: "notice", role: "status" });
-  const preset = () => {
-    model.value = PROVIDERS[provider.value].model;
-    url.value = PROVIDERS[provider.value].url;
-    if (!url.value) url.selectedIndex = 0; // varsayılan adres ayarda yoksa ilk izinli adres
-  };
-  provider.addEventListener("change", preset);
-  if (current) { provider.value = current.provider; model.value = current.model; url.value = current.base_url; }
-  else preset();
-  key.placeholder = current?.has_key ? "Kayıtlı (değiştirmek için yenisini yazın)" : "API anahtarı";
-
-  const run = (action, success) => async () => {
-    notice.textContent = "Bekleyin…";
-    try {
-      await action();
-      notice.textContent = success;
-    } catch (error) { notice.textContent = error.message; }
-  };
-  const save = run(async () => {
-    await api("/settings/ai", "PUT", { provider: provider.value, model: model.value, base_url: url.value, api_key: key.value });
-    key.value = "";
-    key.placeholder = "Kaydedildi (değiştirmek için yenisini yazın)";
-  }, "Kaydedildi");
-  const ai = () => panel("Yapay zekâ sağlayıcısı",
-      h("div", { class: "form" },
-        field("Sağlayıcı", provider), field("Model", model), field("Adres", url), field("API anahtarı", key),
-        h("div", { class: "actions" },
-          h("button", { class: "primary", onclick: save }, "Kaydet"),
-          h("button", { onclick: run(() => api("/settings/ai/test", "POST"), "Bağlantı başarılı") }, "Bağlantıyı dene")),
-        notice));
-  return sectionPage("integrations", "Entegrasyonlar", [["ai", "Yapay zekâ"]], id, { ai }, null);
-}
-
 // Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.
 function causeLine(id, run) {
   if (!run.cause) return null;
@@ -592,7 +553,7 @@ async function render() {
     else if (page === "batches") content = await batchPage(id);
     else if (page === "proposals") content = await proposalsPage();
     else if (page === "audit") content = await auditPage();
-    else if (page === "integrations") content = await integrationsPage(id);
+    else if (page === "integrations") content = await integrationsPage(id, location.hash.split("/")[3]);
     else content = await dashboardPage();
     if (current === generation) root.replaceChildren(shell(page, content));
   } catch (error) {

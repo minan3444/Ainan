@@ -29,7 +29,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - MCP sunucusu (`/api/mcp`): dış yapay zekâ asistanları pipeline anahtarıyla testleri listeler, plan başlatır, sonucu okur
 - Ortam başına tarayıcı: Chrome/Edge, Firefox, Safari motoru (WebKit)
 - "Görüntü aynı olmalı" adımı (referans görüntü, farklar kırmızı, yeni görünümü onaylama) ve "Erişilebilirlik" adımı (axe-core)
-- İzleme için `/health`; kalan testte Jira kaydı açan eklenti (`plugins/jira_kaydi`); sıkı kurum ayar örneği (`deploy/tap.regulated.yaml`); GitHub Actions ile otomatik test
+- İzleme için `/health`; Entegrasyonlar sayfasından Jira kaydı ve Teams bildirimi; sıkı kurum ayar örneği (`deploy/tap.regulated.yaml`); GitHub Actions ile otomatik test
 - Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, gereksinim kapsamı, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı

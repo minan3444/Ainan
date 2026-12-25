@@ -21,7 +21,7 @@ from app.adapters.llm import LLMError
 from app.adapters.runners import checks
 from app.adapters.logs import log
 from app.adapters.vault import Vault
-from app.api import agents, devices, recording, manage, planning, drafting, healing
+from app.api import integrations, agents, devices, recording, manage, planning, drafting, healing
 from app.api.throttle import LoginThrottle
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
@@ -413,5 +413,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.include_router(devices.router(db, require, config))
     app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
     app.include_router(manage.router(db, require, COOKIE))
+    app.include_router(integrations.router(db, require, config, vault))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

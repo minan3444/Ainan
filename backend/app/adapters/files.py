@@ -1,6 +1,7 @@
 """Test ve ayar dosyalarını okur."""
 import os
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
@@ -31,6 +32,8 @@ class Config:
     visual_tolerance: float = 0.1  # farklı piksel yüzdesi
     llm_allowed_urls: tuple[str, ...] = ()
     llm_ca_file: str | None = None
+    integration_hosts: tuple[str, ...] = ()  # Jira / Teams isteği yalnız bu sunuculara gider
+    teams_webhook: Callable[[], str | None] | None = None  # uygulamada kayıtlı adres (çalışırken bağlanır)
     healing: bool = True
     four_eyes: bool = False
     retention_days: int = 0
@@ -139,6 +142,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         visual_tolerance=float(data.get("visual_tolerance", 0.1)),
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
         llm_ca_file=data.get("llm_ca_file") or None,
+        integration_hosts=tuple(str(h) for h in data.get("integration_hosts") or ()),
         healing=bool(data.get("healing", True)),
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),
