@@ -81,18 +81,20 @@ async function projectsPage(id) {
   };
   search.addEventListener("input", fill);
   fill();
+  const body = () => ({ name: name.value });
   const save = action(notice, async () => {
-    await api(current ? `/projects/${current.id}` : "/projects", current ? "PUT" : "POST", { name: name.value });
+    await api(current ? `/projects/${current.id}` : "/projects", current ? "PUT" : "POST", body());
     if (location.hash === "#/projects") render(); else location.hash = "#/projects";
   });
-  name.addEventListener("keydown", (event) => { if (event.key === "Enter") save(); });
+  const form = h("div", { class: "form" }, field("Proje adı", name));
+  const submit = saveButton(form, body, save, "Projeyi kaydet");
+  name.addEventListener("keydown", (event) => { if (event.key === "Enter" && !submit.disabled) save(); });
   return [
     head("Projeler"),
     notice,
     split(h("section", { class: "panel" }, h("div", { class: "actions" }, search), list),
       can("designer") && sidePanel(current ? `Projeyi düzenle: ${current.name}` : "Yeni proje",
-        h("div", { class: "form" }, field("Proje adı", name)),
-        h("button", { class: "primary", onclick: save }, "Projeyi kaydet"))),
+        form, submit)),
   ];
 }
 
@@ -140,9 +142,9 @@ async function suitesPage(id) {
   screen.value = current?.screen || "";
   tag.value = current?.tag || "";
   const picks = checklist(tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")]), current?.test_ids || []);
+  const body = () => ({ name: name.value, screen: screen.value, tag: tag.value, test_ids: picks.values() });
   const save = action(notice, async () => {
-    await api(current ? `/suites/${current.id}` : "/suites", current ? "PUT" : "POST",
-      { name: name.value, screen: screen.value, tag: tag.value, test_ids: picks.values() });
+    await api(current ? `/suites/${current.id}` : "/suites", current ? "PUT" : "POST", body());
     if (location.hash === "#/suites") render(); else location.hash = "#/suites";
   });
   const run = (suite) => action(notice, async () => {
@@ -158,16 +160,16 @@ async function suitesPage(id) {
         removeButton(notice, `/suites/${s.id}`, s.name))]),
     suites.length ? "Süzgece uyan set yok." : "Henüz set yok."));
   fill();
+  const form = h("div", { class: "form" }, field("Set adı", name),
+    field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
+    h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node);
   return [
     head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target,
       current && h("a", { href: "#/suites" }, h("button", {}, "Yeni set"))),
     notice,
     split(h("section", { class: "panel" }, h("div", { class: "actions" }, by.project, by.screen), list),
       can("designer") && sidePanel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
-        h("div", { class: "form" }, field("Set adı", name),
-          field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
-          h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node),
-        h("button", { class: "primary", onclick: save }, "Seti kaydet"))),
+        form, saveButton(form, body, save, "Seti kaydet"))),
   ];
 }
 

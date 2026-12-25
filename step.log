@@ -72,3 +72,4 @@
 [25.12] 68 Testler ekranına Tarayıcıyı göster tiki (göç 0024; uzak makinede de geçerli) | test_products, görünür pencereyle deneme | bu commit
 [25.12] 69 Test ayrıntısındaki Proje alanı: tarayıcı öneri kutusu yerine açılır liste + Yeni proje | test_products, test_dashboard | bu commit
 [25.12] 70 Planı kaydet düğmesi yalnız değişiklik varken aktif | test_products, test_dashboard | bu commit
+[25.12] 71 Set ve proje kaydet düğmeleri de yalnız değişiklik varken aktif | test_products, test_dashboard | bu commit

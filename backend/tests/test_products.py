@@ -91,6 +91,7 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_label("Proje süzgeci").select_option(label="Kredi")
         expect(page.get_by_text("1 / 2 test")).to_be_visible()
         page.get_by_role("link", name="Projeler").click()
+        expect(page.get_by_role("button", name="Projeyi kaydet")).to_be_disabled()
         page.get_by_label("Proje adı", exact=True).fill("Döviz")
         page.get_by_role("button", name="Projeyi kaydet").click()
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi
@@ -110,6 +111,11 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
             page.get_by_role("link", name=link).click()
             expect(page.locator(".split")).to_be_visible()
             assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
+        page.get_by_role("link", name="Setler").click()
+        save = page.get_by_role("button", name="Seti kaydet")
+        expect(save).to_be_disabled()
+        page.get_by_label("Set adı").fill("Gece")
+        expect(save).to_be_enabled()
         page.get_by_role("link", name="Planlar").click()
         save = page.get_by_role("button", name="Planı kaydet")
         expect(save).to_be_disabled()
