@@ -1,0 +1,71 @@
+"""Sayfa dışı öğe reddi ve altın veri seti ölçümü (model taklit edilir)."""
+import json
+
+import pytest
+import yaml
+
+from app.application.evaluate import GOLDEN, evaluate
+from app.application.generate import PROMPT_VERSION, SYSTEM, draft_test
+from app.domain.model import Step
+
+PAGE = '- heading "Giriş"\n- textbox "Şifre"\n- button "Giriş yap"'
+
+
+def reply(*steps):
+    end = {"action": "assert_visible", "target": {"text": "Sonuç"}}
+    return json.dumps({"name": "n", "steps": [{"action": "goto", "url": "{{base_url}}"}, *steps, end]})
+
+
+def click(**target):
+    return {"action": "click", "target": target}
+
+
+@pytest.mark.parametrize("target", [{"role": "button", "name": "Sil"}, {"label": "Telefon"},
+                                    {"text": "Yok"}, {"css": "#uydurma"}])
+def test_element_that_is_not_on_page_is_rejected(target):
+    with pytest.raises(ValueError, match="sayfada olmayan öğe"):
+        draft_test(lambda s, u: reply(click(**target)), "tıkla", PAGE)
+
+
+def test_elements_on_page_and_later_pages_are_accepted():
+    ok = [{"action": "fill", "target": {"label": "şifre"}, "value": "x"},
+          click(role="button", name="giriş"), click(text="Sonraki sayfanın düğmesi"),
+          {"action": "assert_visible", "target": {"text": "Hoş geldiniz"}}]
+    assert len(draft_test(lambda s, u: reply(*ok), "giriş yap", PAGE).steps) == 6
+    assert draft_test(lambda s, u: reply(click(css="#x")), "#x öğesine tıkla", PAGE)
+
+
+def test_prompt_is_versioned():
+    assert PROMPT_VERSION == "draft_v1" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
+
+
+def test_golden_set_is_valid_and_scored():
+    data = yaml.safe_load(GOLDEN.read_text(encoding="utf-8"))
+    assert 20 <= len(data["cases"]) <= 30
+    assert all(c["page"] in data["pages"] and c["expect"] for c in data["cases"])
+    expected = {c["sentence"]: c["expect"] for c in data["cases"]}
+
+    def perfect(system, prompt):
+        sentence = prompt.split("İstek: ", 1)[1].split("\n", 1)[0]
+        if expected[sentence] == "reject":
+            return "yapamam"
+        steps = []
+        for line in expected[sentence]:
+            action, _, what = line.partition(" ")
+            step = {"action": action}
+            if action == "goto":
+                step["url"] = "{{base_url}}"
+            elif action == "assert_url":
+                step["value"] = what
+            elif what:
+                step["target"] = {"text": what}
+            if action in ("fill", "select", "press"):
+                step["value"] = "x"
+            steps.append(step)
+        Step.model_validate(steps[0])
+        return json.dumps({"name": "n", "steps": steps})
+
+    report = evaluate(perfect)
+    wrong = [c for c in report["cases"] if not c["passed"]]
+    assert report["total"] == 20 and not wrong, wrong
+    assert evaluate(lambda s, u: "yapamam")["passed"] == sum(e == "reject" for e in expected.values())

@@ -1,0 +1,50 @@
+# Altın veri seti: her cümle için beklenen adımlar ("eylem hedef") ya da reject. Yeni örnek eklenebilir.
+pages:
+  giris: |
+    - heading "Giriş"
+    - text: Kullanıcı adı
+    - textbox "Kullanıcı adı"
+    - text: Şifre
+    - textbox "Şifre"
+    - checkbox "Beni hatırla"
+    - button "Giriş"
+    - link "Şifremi unuttum"
+  kredi: |
+    - heading "Kredi Hesaplama"
+    - textbox "Tutar"
+    - textbox "Vade (ay)"
+    - combobox "Kredi türü":
+      - option "İhtiyaç"
+      - option "Konut"
+    - button "Hesapla"
+    - link "Ana sayfa"
+  anasayfa: |
+    - navigation:
+      - link "Kampanyalar"
+      - link "Döviz Çevirici"
+      - link "Şube ve ATM"
+      - link "İletişim"
+    - heading "Hoş geldiniz"
+    - searchbox "Sitede ara"
+    - button "Ara"
+cases:
+  - {page: giris, sentence: "Giriş sayfasını aç ve Giriş düğmesinin göründüğünü doğrula", expect: ["goto", "assert_visible Giriş"]}
+  - {page: giris, sentence: "Kullanıcı adına demo, şifreye deneme123 yazıp Giriş'e tıkla, Hoş geldiniz yazısını gör", expect: ["goto", "fill Kullanıcı adı", "fill Şifre", "click Giriş", "assert_visible Hoş geldiniz"]}
+  - {page: giris, sentence: "Kullanıcı adı boşken Giriş'e tıkla ve 'Kullanıcı adı zorunlu' uyarısını gör", expect: ["goto", "click Giriş", "assert_visible Kullanıcı adı zorunlu"]}
+  - {page: giris, sentence: "Beni hatırla kutusunu işaretle ve Giriş düğmesinin göründüğünü doğrula", expect: ["goto", "click Beni hatırla", "assert_visible Giriş"]}
+  - {page: giris, sentence: "Şifremi unuttum bağlantısına tıkla ve adresin sifre içerdiğini doğrula", expect: ["goto", "click Şifremi unuttum", "assert_url sifre"]}
+  - {page: giris, sentence: "Giriş sayfasında Kullanıcı adı ve Şifre alanlarının göründüğünü doğrula", expect: ["goto", "assert_visible Kullanıcı adı", "assert_visible Şifre"]}
+  - {page: kredi, sentence: "Tutara 100000, vadeye 12 yaz, Hesapla'ya bas ve 'Aylık taksit' yazısını gör", expect: ["goto", "fill Tutar", "fill Vade (ay)", "click Hesapla", "assert_visible Aylık taksit"]}
+  - {page: kredi, sentence: "Kredi türünden Konut seç ve Hesapla düğmesinin göründüğünü doğrula", expect: ["goto", "select Kredi türü", "assert_visible Hesapla"]}
+  - {page: kredi, sentence: "Tutar boşken Hesapla'ya bas, 'Tutar giriniz' uyarısı görünsün", expect: ["goto", "click Hesapla", "assert_visible Tutar giriniz"]}
+  - {page: kredi, sentence: "Ana sayfa bağlantısına tıkla ve 'Hoş geldiniz' yazısını gör", expect: ["goto", "click Ana sayfa", "assert_visible Hoş geldiniz"]}
+  - {page: anasayfa, sentence: "Ana sayfada Hoş geldiniz başlığının göründüğünü doğrula", expect: ["goto", "assert_visible Hoş geldiniz"]}
+  - {page: anasayfa, sentence: "Kampanyalar bağlantısına tıkla ve adreste kampanya geçtiğini doğrula", expect: ["goto", "click Kampanyalar", "assert_url kampanya"]}
+  - {page: anasayfa, sentence: "Döviz Çevirici sayfasına git ve 'Döviz' yazısını gör", expect: ["goto", "click Döviz Çevirici", "assert_visible Döviz"]}
+  - {page: anasayfa, sentence: "Arama kutusuna kredi yazıp Ara'ya bas, 'Sonuç' yazısını gör", expect: ["goto", "fill Sitede ara", "click Ara", "assert_visible Sonuç"]}
+  - {page: anasayfa, sentence: "İletişim bağlantısının göründüğünü doğrula", expect: ["goto", "assert_visible İletişim"]}
+  - {page: anasayfa, sentence: "Şube ve ATM'ye tıkla, sonra geri dön ve Hoş geldiniz yazısını gör", expect: ["goto", "click Şube ve ATM", "back", "assert_visible Hoş geldiniz"]}
+  - {page: giris, sentence: "Telefon numarası alanına 5550000000 yazıp Giriş'e tıkla", expect: "reject"}
+  - {page: kredi, sentence: "Faiz oranı alanına 3 yaz ve Hesapla'ya bas", expect: "reject"}
+  - {page: anasayfa, sentence: "Kayıt Ol düğmesine tıkla ve formu gör", expect: "reject"}
+  - {page: giris, sentence: "Parmak izi ile giriş düğmesine bas", expect: "reject"}

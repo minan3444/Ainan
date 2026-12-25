@@ -14,6 +14,7 @@
 """
 import argparse
 import getpass
+import json
 import os
 import sqlite3
 import sys
@@ -21,6 +22,7 @@ import threading
 import time
 import uuid
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -33,14 +35,16 @@ from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import agent as agent_client
-from app.adapters import audit, backup, database, directory, planning, plugins, report, repository, retention, security
+from app.adapters import ai, audit, backup, database, directory, planning, plugins, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
+from app.adapters.llm import LLMError
 from app.adapters.recorder import record
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one, work
 from app.api.main import create_app
+from app.application import evaluate
 from app.application.run_test import run_test
 
 
@@ -142,6 +146,26 @@ def run_plan(name: str, junit: Path | None) -> int:
         if flaky := sum(r.quarantined and r.status != "passed" for r in runs):
             print(f"UYARI: karantinadaki {flaky} koşum kaldı; kapıyı düşürmedi")
         return 0 if report.passes(runs, not_run) else 1
+
+
+def evaluate_ai() -> int:
+    """Kayıtlı sağlayıcıyla altın veri setini koşar (model başına 20 istek; ücretli olabilir)."""
+    db, config = connect(database_url()), load_config()
+    try:
+        with db.begin() as session:
+            model = ai.load_provider(session, Vault(ROOT / "data" / "master.key"),
+                                     config.llm_allowed_urls, config.llm_ca_file)
+        report = evaluate.evaluate(model.complete, progress=print)
+    except LLMError as exc:
+        print(f"HATA: {redact(str(exc))}", file=sys.stderr)
+        return 2
+    print(f"{model.model} · {report['prompt']}: {report['passed']}/{report['total']} "
+          f"(%{100 * report['passed'] // report['total']})")
+    (ROOT / "logs" / "eval.jsonl").parent.mkdir(exist_ok=True)
+    with (ROOT / "logs" / "eval.jsonl").open("a", encoding="utf-8") as out:
+        out.write(json.dumps({"at": datetime.now().isoformat(timespec="seconds"),
+                              "model": model.model, **report}, ensure_ascii=False) + "\n")
+    return 0
 
 
 def cleanup() -> int:
@@ -295,6 +319,7 @@ def main(argv=None) -> int:
     server_command.add_argument("--cert", type=Path)
     server_command.add_argument("--key", type=Path)
     commands.add_parser("db")
+    commands.add_parser("eval", help="yapay zekâ taslak kalitesini altın veri setiyle ölç")
     commands.add_parser("cleanup")
     commands.add_parser("plugins")
     backup_command = commands.add_parser("backup", help="veritabanı ve kanıtları yedekle")
@@ -343,6 +368,8 @@ def main(argv=None) -> int:
         for folder in sorted((ROOT / "plugins").glob("*/main.py")):
             print(f"  {folder.parent.name}: {plugins.digest(folder.parent)}")
         return 0
+    if args.command == "eval":
+        return evaluate_ai()
     if args.command == "ldap":
         return check_ldap(args.username)
     if args.command == "record":
