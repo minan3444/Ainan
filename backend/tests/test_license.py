@@ -11,6 +11,7 @@ from app.adapters import license
 from app.adapters.files import load_config
 from app.adapters.vault import Vault
 from app.api.main import create_app
+from app.cli import main
 from test_platform import client, db  # noqa: F401  (fixtures)
 from test_recording_ui import signed_in_browser
 
@@ -30,6 +31,15 @@ def test_only_signed_unexpired_license_opens_features(tmp_path):
     assert license.enabled([], file, public) == frozenset()
     assert license.enabled([], tmp_path / "yok.json", public) == frozenset()
     assert license.enabled([], None, "") == {"ai", "recording", "pipeline", "mobile"}  # anahtar yoksa aranmaz
+
+
+def test_quick_cli_commands_run(tmp_path, capsys):
+    """Hızlı komutlar uçtan uca açılır (eksik import gibi hatalar burada yakalanır)."""
+    assert main(["license"]) == 0 and main(["plugins"]) == 0
+    assert main(["license", "keygen", "--folder", str(tmp_path)]) == 0
+    assert main(["license", "sign", "--key", str(tmp_path / "license-private.key"),
+                 "--customer", "Örnek", "--package", "core", "--expires", "2099-01-01"]) == 0
+    assert '"package": "core"' in capsys.readouterr().out
 
 
 def test_health_needs_no_login(db, tmp_path):  # noqa: F811
