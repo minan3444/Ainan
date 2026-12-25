@@ -31,6 +31,33 @@ def _totals(rows: list) -> dict:
             "pass_rate": round(100 * passed / (passed + failed)) if passed + failed else None}
 
 
+def changes(everything: list, start: datetime) -> list[dict]:
+    """Her testin (ortam ve veri satırı ayrı) son sonucu bir öncekiyle karşılaştırılır.
+
+    new: yeni kaldı · still: hâlâ kalıyor · fixed: düzeldi. Son koşumu dönem dışındaysa sayılmaz.
+    """
+    history: dict[tuple, list] = {}
+    for row in everything:
+        if row.status == "passed" or _bad(row):
+            history.setdefault((row.test_id, row.environment_id, row.data_row), []).append(row)
+    found = []
+    for items in history.values():
+        last = items[-1]
+        before = items[-2] if len(items) > 1 else None
+        if last.created_at < start:
+            continue
+        if _bad(last):
+            kind = "still" if before and _bad(before) else "new"
+        elif before and _bad(before):
+            kind = "fixed"
+        else:
+            continue
+        found.append({"kind": kind, "test": last.name, "test_id": last.test_id, "last_run": last.id,
+                      "environment_id": last.environment_id, "row": None if last.data_row is None else last.data_row + 1})
+    order = ("new", "still", "fixed")
+    return sorted(found, key=lambda c: (order.index(c["kind"]), c["test"]))
+
+
 def dashboard(db: Session, days: int, environment: int | None, screen: str | None,
               machines: bool) -> dict:
     days = days if days in PERIODS else 14
@@ -99,6 +126,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "days": days, "tests": db.scalar(count), **_totals(rows),
         "previous": _totals([row for row in everything if row.created_at < start]),
         "passed": sum(row.status == "passed" for row in rows),
+        "changes": changes(everything, start),
         "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
         "queued": active.get("queued", 0), "running": active.get("running", 0),

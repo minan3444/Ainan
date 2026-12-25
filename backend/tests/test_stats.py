@@ -46,6 +46,22 @@ def test_dashboard_numbers_and_filters(db):  # noqa: F811
         assert stats.dashboard(session, 5, None, None, False)["days"] == 14  # geçersiz dönem
 
 
+def test_changes_compare_each_result_with_the_previous_one(db):  # noqa: F811
+    with db.begin() as session:
+        ids = {name: repository.save_test(session, SOURCE.replace("name: ", f"name: {name} ", 1), "t").id
+               for name in ("yeni", "hala", "duzelen", "saglam", "eski")}
+        for name, history in (("yeni", ("passed", "failed")), ("hala", ("failed", "error")),
+                              ("duzelen", ("failed", "passed")), ("saglam", ("passed", "passed"))):
+            for age, status in zip((1, 0), history):
+                add_run(session, ids[name], status, age_days=age)
+        add_run(session, ids["eski"], "failed", age_days=10)  # dönem dışında
+        add_run(session, ids["yeni"], "queued")               # sonucu olmayan koşum sayılmaz
+    with db.begin() as session:
+        found = stats.dashboard(session, 7, None, None, False)["changes"]
+        assert [(c["test_id"], c["kind"]) for c in found] == [
+            (ids["yeni"], "new"), (ids["hala"], "still"), (ids["duzelen"], "fixed")]
+
+
 def test_duration_ignores_queue_time(db):  # noqa: F811
     with db.begin() as session:
         test_id = repository.save_test(session, SOURCE, "t").id

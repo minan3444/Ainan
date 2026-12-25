@@ -134,6 +134,8 @@ function donut(parts, centre, caption) {
   return ring;
 }
 
+const CHANGES = { new: ["Yeni kaldı", "failed"], still: ["Hâlâ kalıyor", "error"], fixed: ["Düzeldi", "passed"] };
+
 let dashboardTab = 0;
 function tabs(items) {
   const body = h("div", { class: "scroll", role: "tabpanel" });
@@ -201,7 +203,13 @@ async function dashboardPage() {
     fill.style.width = `${(100 * c.count) / mostCauses}%`;
     return h("li", {}, h("div", {}, h("span", {}, c.cause), h("b", {}, String(c.count))), h("div", { class: "meter bad" }, fill));
   };
+  const environmentName = (id) => d.environments.find((e) => e.id === id)?.name;
+  const broken = d.changes.filter((c) => c.kind === "new").length;
   const lists = [
+    [broken ? `Değişenler (${broken} yeni)` : "Değişenler", table(["Değişim", "Test", "Ortam"],
+      d.changes.map((c) => [h("span", { class: `badge ${CHANGES[c.kind][1]}` }, CHANGES[c.kind][0]),
+        h("a", { href: `#/runs/${c.last_run}` }, c.row ? `${c.test} · satır ${c.row}` : c.test), environmentName(c.environment_id)]),
+      "Bu dönemde yeni kalan, kalmaya devam eden veya düzelen test yok.")],
     ["Ekranlar", table(["Ekran", "Başarı", "Geçti", "Kaldı"],
       d.screens.map((s) => [s.screen, meter(share(s)), s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]),
       "Koşum olunca ekran bazlı sonuçlar burada görünür.")],

@@ -16,7 +16,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi
 - Ekipler: her ekip yalnız kendi kayıtlarını görür; testlerden seçerek set oluşturma, listede arama, set ve plan silme; aynı ad farklı ekiplerde kullanılabilir
-- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
+- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
 - SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema
