@@ -16,7 +16,7 @@ from app.adapters import agent as agent_client, devices, inventory, recorder
 from app.adapters.worker import run_one
 from app.adapters.files import load_config, parse_test
 from app.adapters.mobile_recorder import elements, target_at
-from app.adapters.runners.mobile import ELEMENT, DriverError
+from app.adapters.runners.mobile import DriverError
 from app.api import recording
 from app.api.main import create_app
 from test_mobile import MOBILE, FakeAppium, appium, phone  # noqa: F401  (fixtures)

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from app.adapters import devices, repository
+from app.adapters import devices
 from app.adapters.db import Run
 from app.adapters.files import load_config, parse_test
 from app.adapters.runners.mobile import ELEMENT, MobileRunner, locators

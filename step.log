@@ -55,3 +55,4 @@
 [25.12] 52 5.5 Kuru koşum (değiştirmeden dene); 11.3 CSV dosyasından veri | test_dry_run | bu commit
 [25.12] 53 11.2 Özellik açma/kapama ve imzalı lisans (tap license; core/pro/enterprise) | test_license | bu commit
 [25.12] 54 9.5 Jira eklentisi; 12.2 /health; 11.6 sıkı kurum ayar örneği; 9.4 GitHub Actions | test_jira_plugin, test_license | bu commit
+[25.12] 55 9.4 CI lint+test+Docker build; DÜZELTME: tap run dosya.yaml bozuktu (eksik import), testi eklendi | test_run | bu commit

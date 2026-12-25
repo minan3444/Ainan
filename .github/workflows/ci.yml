@@ -24,7 +24,7 @@ jobs:
       - name: Düşen testleri göster
         if: failure()
         run: |
-          grep -aE "^(FAILED|ERROR) " test-output.txt | head -9 | cut -c1-900 | sed 's/^/::error::/'
+          { grep -aE "^(FAILED|ERROR) " test-output.txt | head -5; grep -aE "^E |\.py:[0-9]+:|^>" test-output.txt | tail -20; } | cut -c1-300 | paste -sd'~' - | sed 's/~/%0A/g; s/^/::error::/'
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

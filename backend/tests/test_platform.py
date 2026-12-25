@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app import cli
 from app.adapters import audit, repository, security
-from app.adapters.db import AuditEntry, Base, Run, User, connect, migrate, now
+from app.adapters.db import AuditEntry, Base, Run, connect, migrate, now
 from app.adapters.files import load_config, load_yaml
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one

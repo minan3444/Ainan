@@ -30,7 +30,7 @@ def make_plan(api, **extra):
     return test_id, api.post("/api/plans", json=body)
 
 
-def drain(db, tmp_path):
+def drain(db, tmp_path):  # noqa: F811
     while run_one(db, load_config(), tmp_path / "art"):
         pass
 

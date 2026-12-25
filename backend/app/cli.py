@@ -39,6 +39,7 @@ from app.adapters import ai, audit, backup, database, directory, planning, plugi
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.llm import LLMError
 from app.adapters.recorder import record
+from app.adapters.execution import open_runner
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
 from app.adapters.vault import Vault

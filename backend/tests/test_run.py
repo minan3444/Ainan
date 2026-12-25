@@ -1,6 +1,4 @@
 import dataclasses
-import json
-import logging
 from pathlib import Path
 
 import pytest
@@ -89,3 +87,9 @@ def test_page_cannot_call_unlisted_host(tmp_path):
     assert passed
     assert "http://blocked.invalid/x.png" in blocked
     assert "ws://socket.invalid/" in blocked
+
+
+def test_tap_run_command_runs_a_file(capsys):
+    """En temel komut uçtan uca: `tap run tests/login.yaml`."""
+    assert main(["run", str(LOGIN)]) == 0
+    assert "SONUÇ: GEÇTİ" in capsys.readouterr().out
