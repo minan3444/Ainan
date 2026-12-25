@@ -1,6 +1,6 @@
 """Test ve ayar dosyalarını okur."""
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from collections.abc import Callable
 from pathlib import Path
 
@@ -50,6 +50,26 @@ class Config:
     retries: int = 0
     local_recording: bool = True
     notify: NotifySettings | None = None
+    allowlist_editable: bool = False  # yönetici izinli sunucuları arayüzden de ekleyebilsin mi
+    # uygulamada kayıtlı ayarlar (çalışırken bağlanır); dosyadaki ayar her zaman önce gelir
+    extra_integration_hosts: Callable[[], frozenset[str]] | None = None
+    saved_ldap: Callable[[], DirectorySettings | None] | None = None
+    saved_smtp: Callable[[], NotifySettings | None] | None = None
+
+    def hosts_for_integrations(self) -> tuple[str, ...]:
+        extra = self.extra_integration_hosts() if self.extra_integration_hosts else ()
+        return (*self.integration_hosts, *extra)
+
+    def current_ldap(self) -> DirectorySettings | None:
+        return self.ldap or (self.saved_ldap() if self.saved_ldap else None)
+
+    def current_notify(self) -> NotifySettings | None:
+        if (self.notify and self.notify.host) or not self.saved_smtp:
+            return self.notify
+        saved = self.saved_smtp()
+        if not saved:
+            return self.notify
+        return replace(saved, webhook=bool(self.notify and self.notify.webhook))
 
 
 class _NoAliasLoader(yaml.SafeLoader):
@@ -143,6 +163,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
         llm_ca_file=data.get("llm_ca_file") or None,
         integration_hosts=tuple(str(h) for h in data.get("integration_hosts") or ()),
+        allowlist_editable=data.get("allowlist_editable") is True,
         healing=bool(data.get("healing", True)),
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),

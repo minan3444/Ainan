@@ -296,12 +296,25 @@ class LlmSettings(Base):
 
 
 class Integration(Base):
-    """Uygulamadan bağlanan dış sistem (jira, teams)."""
+    """Uygulamadan bağlanan dış sistem (jira, teams, smtp, ldap)."""
     __tablename__ = "integrations"
     name: Mapped[str] = mapped_column(Unicode(16), primary_key=True)
     url: Mapped[str] = mapped_column(Unicode(300))  # teams için yalnız sunucu adı
     project: Mapped[str] = mapped_column(Unicode(32), default="")
     secret: Mapped[str | None] = mapped_column(UnicodeText)  # şifreli
+    options: Mapped[dict | None] = mapped_column(JsonText, nullable=True)  # gizli olmayan ek alanlar
+
+
+class AllowedHost(Base):
+    """Arayüzden izin verilen sunucu (dosyadaki listeye ek)."""
+    __tablename__ = "allowed_hosts"
+    __table_args__ = (UniqueConstraint("host", "kind", name="uq_allowed_hosts"),)
+    id: Mapped[int] = key_column()
+    host: Mapped[str] = mapped_column(Unicode(260))
+    kind: Mapped[str] = mapped_column(Unicode(16))  # test | integration
+    note: Mapped[str | None] = mapped_column(Label(200), nullable=True)
+    added_by: Mapped[str] = mapped_column(Unicode(64))
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class Suite(Base):

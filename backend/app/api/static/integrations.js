@@ -39,7 +39,7 @@ async function integrationsPage(category, chosen) {
     gemini: current?.provider === "gemini" && current.has_key,
     openai_compatible: current?.provider === "openai_compatible",
     jira: Boolean(state.jira), teams: Boolean(state.teams) || state.webhook_file,
-    smtp: state.smtp, ldap: state.ldap,
+    smtp: state.smtp_file || Boolean(state.smtp), ldap: state.ldap_file || Boolean(state.ldap),
   };
 
   const aiForm = () => {
@@ -70,7 +70,7 @@ async function integrationsPage(category, chosen) {
       h("p", { class: "muted" }, "Aynı anda tek sağlayıcı kullanılır; son kaydedilen geçerlidir."));
   };
 
-  // Jira ve Teams: kaydet, dene, bağlantıyı kaldır
+  // Jira, Teams, e-posta ve LDAP: kaydet, dene, bağlantıyı kaldır
   const connection = (name, title, fields, body, hint) => {
     const save = run(async () => {
       await api(`/integrations/${name}`, "PUT", body());
@@ -78,8 +78,8 @@ async function integrationsPage(category, chosen) {
     }, "Kaydedildi");
     return form(title, ...fields,
       h("p", { class: "muted" }, hint),
-      h("p", { class: "muted" }, state.hosts.length ? `İzinli sunucular: ${state.hosts.join(", ")}`
-        : "Henüz izinli sunucu yok: config/tap.yaml → integration_hosts listesine sunucu adını ekleyip uygulamayı yeniden başlatın."),
+      h("p", { class: "muted" }, state.hosts.length ? `${state.hosts.length} izinli sunucu tanımlı. ` : "Henüz izinli sunucu yok. ",
+        h("a", { href: "#/settings/allowlist" }, "İzin verilen siteler")),
       h("div", { class: "actions" },
         h("button", { class: "primary", onclick: save }, "Kaydet"),
         state[name] && h("button", { onclick: run(() => api(`/integrations/${name}/test`, "POST"), "Bağlantı başarılı") }, "Bağlantıyı dene"),
@@ -89,20 +89,83 @@ async function integrationsPage(category, chosen) {
           render();
         }, "") }, "Bağlantıyı kaldır")));
   };
+  const input = (value, placeholder, type) => h("input", { value: value || "", placeholder, type: type || "text", autocomplete: "off" });
+  const secretInput = (name, label) => input("", state[name]?.has_secret ? "Kayıtlı (değiştirmek için yenisini yazın)" : label, "password");
+
+  // En çok iki bağlantı yolu; seçime göre yalnız o yolun alanları görünür.
+  const modes = (name, choices) => {
+    const select = h("select", {}, choices.map(([value, label]) => h("option", { value }, label)));
+    select.value = state[name]?.options.mode || choices[0][0];
+    return select;
+  };
+  const only = (select, mode, node) => {
+    const toggle = () => { node.hidden = select.value !== mode; };
+    select.addEventListener("change", toggle);
+    toggle();
+    return node;
+  };
+
   const jiraForm = () => {
-    const url = h("input", { value: state.jira?.url, placeholder: "https://jira.kurum.local" });
-    const project = h("input", { value: state.jira?.project, placeholder: "ör. QA" });
-    const secret = h("input", { type: "password", autocomplete: "off",
-      placeholder: state.jira ? "Kayıtlı (değiştirmek için yenisini yazın)" : "Kişisel erişim anahtarı" });
-    return connection("jira", "Jira", [field("Jira adresi", url), field("Proje anahtarı", project), field("Erişim anahtarı", secret)],
-      () => ({ url: url.value, project: project.value, secret: secret.value }),
-      "Kayda yalnız senaryo adı ve koşum numarası yazılır. Jira Server / Data Center içindir.");
+    const saved = state.jira?.options || {};
+    const mode = modes("jira", [["server", "Server / Data Center"], ["cloud", "Cloud (e-posta ile)"]]);
+    const url = input(state.jira?.url, "https://jira.kurum.local");
+    const project = input(state.jira?.project, "ör. QA");
+    const email = input(saved.email, "ad.soyad@kurum.com");
+    const secret = secretInput("jira", "Erişim veya API anahtarı");
+    return connection("jira", "Jira",
+      [field("Jira türü", mode), field("Jira adresi", url), field("Proje anahtarı", project),
+        only(mode, "cloud", field("Hesap e-postası", email)), field("Erişim anahtarı", secret)],
+      () => ({ url: url.value, project: project.value, secret: secret.value, options: { mode: mode.value, email: email.value } }),
+      "Kayda yalnız senaryo adı ve koşum numarası yazılır.");
   };
   const teamsForm = () => {
-    const secret = h("input", { type: "password", autocomplete: "off",
-      placeholder: state.teams ? `Kayıtlı: ${state.teams.url}` : "https://…" });
+    const secret = input("", state.teams ? `Kayıtlı: ${state.teams.url}` : "https://…", "password");
     return connection("teams", "Microsoft Teams", [field("Webhook adresi", secret)], () => ({ secret: secret.value }),
       "Mesajda yalnız test adları ve sayılar bulunur. \"Bağlantıyı dene\" kanala bir deneme mesajı yollar.");
+  };
+  const smtpForm = () => {
+    if (state.smtp_file) return info("E-posta", "Kurulum dosyasında tanımlı (config/tap.yaml → notify.smtp); o ayar kullanılır.");
+    const saved = state.smtp?.options || {};
+    const mode = modes("smtp", [["starttls", "STARTTLS (genellikle 587)"], ["ssl", "SSL/TLS (genellikle 465)"]]);
+    const host = input(state.smtp?.url, "smtp.kurum.local");
+    const port = input(saved.port, "boş: 587 veya 465");
+    const sender = input(saved.sender, "ainan@kurum.com");
+    const to = input(saved.to, "qa@kurum.com, ekip@kurum.com");
+    const user = input(saved.user, "boş: oturum açılmaz");
+    const secret = secretInput("smtp", "Parola");
+    return connection("smtp", "E-posta",
+      [field("Güvenlik", mode), field("Sunucu", host), field("Port", port), field("Gönderen", sender),
+        field("Alıcılar", to), field("Kullanıcı adı", user), field("Parola", secret)],
+      () => ({ url: host.value, secret: secret.value, options: { mode: mode.value, port: port.value,
+        sender: sender.value, to: to.value, user: user.value } }),
+      "Bağlantı her iki yolda da şifrelidir. \"Bağlantıyı dene\" e-posta göndermez.");
+  };
+  const ldapForm = () => {
+    if (state.ldap_file) return info("LDAP / Active Directory", "Kurulum dosyasında tanımlı (config/tap.yaml → ldap); o ayar kullanılır.");
+    const saved = state.ldap?.options || {};
+    const mode = modes("ldap", [["ldaps", "LDAPS (636)"], ["starttls", "STARTTLS (389)"]]);
+    const url = input(state.ldap?.url, "ldaps://dc1.kurum.local");
+    mode.addEventListener("change", () => { url.placeholder = mode.value === "ldaps" ? "ldaps://dc1.kurum.local" : "ldap://dc1.kurum.local"; });
+    const fields = {
+      base_dn: ["Arama kökü (base DN)", "DC=kurum,DC=local"],
+      bind_dn: ["Servis hesabı (bind DN)", "CN=svc-ainan,OU=Servis,DC=kurum,DC=local"],
+      user_filter: ["Kullanıcı süzgeci", "(sAMAccountName={username})"],
+      admin_group: ["Yönetici grubu (DN)", "CN=ainan-yonetici,OU=Gruplar,DC=kurum,DC=local"],
+      designer_group: ["Tasarımcı grubu (DN)", "CN=ainan-tasarimci,…"],
+      runner_group: ["Koşucu grubu (DN)", "CN=ainan-kosucu,…"],
+      viewer_group: ["İzleyici grubu (DN)", "CN=ainan-izleyici,…"],
+    };
+    const inputs = Object.fromEntries(Object.entries(fields).map(([key, [, hint]]) => [key, input(saved[key], hint)]));
+    const teamsBox = h("textarea", { class: "data", placeholder: "Her satıra: Ekip adı = CN=grup,OU=…,DC=…" });
+    teamsBox.value = saved.team_groups || "";
+    const secret = secretInput("ldap", "Servis hesabı parolası");
+    return connection("ldap", "LDAP / Active Directory",
+      [field("Güvenlik", mode), field("Sunucu adresi", url),
+        ...Object.entries(fields).map(([key, [label]]) => field(label, inputs[key])),
+        field("Ekip grupları", teamsBox), field("Servis parolası", secret)],
+      () => ({ url: url.value, secret: secret.value, options: { mode: mode.value, team_groups: teamsBox.value,
+        ...Object.fromEntries(Object.entries(inputs).map(([key, node]) => [key, node.value])) } }),
+      "Parola şifreli bağlantı kurulmadan gönderilmez. Eşleşen grubu olmayan kullanıcı giremez; yerel yönetici hesabı çalışmaya devam eder.");
   };
 
   // CI/CD ve MCP: Ainan anahtar verir, karşı taraf bu anahtarla bağlanır
@@ -128,10 +191,7 @@ async function integrationsPage(category, chosen) {
     azure: pipeline("Azure DevOps"), jenkins: pipeline("Jenkins"),
     mcp: () => keyForm("MCP", "Asistanınızın MCP ayarına aşağıdaki adresi ve başlığı yazın. Anahtar yalnız seçtiğiniz ekibi görür.",
       (token) => `Adres: ${location.origin}/api/mcp\nAuthorization: Bearer ${token}`),
-    smtp: () => info("E-posta", state.smtp ? "Tanımlı." : "Tanımlı değil.",
-      "config/tap.yaml → notify.smtp bölümünden ayarlanır; parola .env içinde TAP_SMTP_PASSWORD."),
-    ldap: () => info("LDAP / Active Directory", state.ldap ? "Tanımlı." : "Tanımlı değil.",
-      "config/tap.yaml → ldap bölümünden ayarlanır; servis parolası .env içinde TAP_LDAP_BIND_PASSWORD."),
+    smtp: smtpForm, ldap: ldapForm,
   };
 
   const card = ([id, title, text, letters]) => h("a", { class: "tile", href: `#/integrations/${key}/${id}`,

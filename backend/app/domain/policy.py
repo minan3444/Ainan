@@ -26,3 +26,13 @@ class UrlPolicy:
             return False
         host = parts.hostname.lower()
         return host in self.hosts or f"{host}:{port}" in self.hosts
+
+
+class LivePolicy(UrlPolicy):
+    """Dosyadaki liste + arayüzden eklenenler; ekleme ve silme yeniden başlatma istemez."""
+    def __init__(self, base: UrlPolicy, extra):
+        self.base_hosts, self.roots, self.extra = base.hosts, base.roots, extra
+
+    @property
+    def hosts(self) -> set[str]:
+        return self.base_hosts | self.extra()

@@ -5,6 +5,7 @@ Gönderim hatası koşumu etkilemez, loga yazılır.
 """
 import os
 import smtplib
+from contextlib import contextmanager
 import ssl
 from email.message import EmailMessage
 from urllib.parse import urlsplit
@@ -15,6 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters.db import Batch, Run, now
 from app.adapters.files import Config
+from app.adapters.notify_settings import NotifySettings
 from app.adapters.logs import log
 
 LISTED = 20
@@ -37,11 +39,11 @@ def summary(db, batch: Batch) -> tuple[str, str] | None:
 
 def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> None:
     """Gruptaki son koşum bitince bir kez gönderir."""
-    if not (config.notify or config.teams_webhook) or not batch_id:
+    if not (config.notify or config.teams_webhook or config.saved_smtp) or not batch_id:
         return
     try:
         teams = config.teams_webhook() if config.teams_webhook else None
-        if not (config.notify or teams):
+        if not (config.current_notify() or teams):
             return
         with db.begin() as session:
             open_runs = session.scalar(select(Run.id).where(
@@ -58,9 +60,23 @@ def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> No
         log.warning("notify_failed", extra={"data": {"batch": batch_id, "type": type(exc).__name__}})
 
 
+@contextmanager
+def smtp_connection(settings: NotifySettings):
+    """Şifreli (seçime göre baştan TLS veya STARTTLS) ve gerekiyorsa oturum açılmış bağlantı."""
+    context = ssl.create_default_context()
+    server = (smtplib.SMTP_SSL(settings.host, settings.port, timeout=10, context=context) if settings.ssl
+              else smtplib.SMTP(settings.host, settings.port, timeout=10))
+    with server:
+        if settings.starttls and not settings.ssl:
+            server.starttls(context=context)
+        if settings.user:
+            server.login(settings.user, settings.password or os.environ.get("TAP_SMTP_PASSWORD", ""))
+        yield server
+
+
 def send(config: Config, subject: str, text: str, teams: str | None = None) -> None:
     """teams: Entegrasyonlar sayfasında kayıtlı adres; dosyadaki bildirim ayarına ek olarak kullanılır."""
-    settings = config.notify
+    settings = config.current_notify()
     urls = [teams] if teams else []
     if settings and settings.webhook:
         url = os.environ.get("TAP_NOTIFY_WEBHOOK", "")
@@ -75,9 +91,5 @@ def send(config: Config, subject: str, text: str, teams: str | None = None) -> N
         mail = EmailMessage()
         mail["Subject"], mail["From"], mail["To"] = subject, settings.sender, ", ".join(settings.to)
         mail.set_content(text)
-        with smtplib.SMTP(settings.host, settings.port, timeout=10) as server:
-            if settings.starttls:
-                server.starttls(context=ssl.create_default_context())
-            if settings.user:
-                server.login(settings.user, os.environ.get("TAP_SMTP_PASSWORD", ""))
+        with smtp_connection(settings) as server:
             server.send_message(mail)

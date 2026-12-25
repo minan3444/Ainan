@@ -127,7 +127,7 @@ def test_integration_cards_in_browser(server):  # noqa: F811
         expect(page.get_by_role("status")).to_contain_text("izinli değil")
         page.get_by_role("link", name="Giriş").click()
         expect(page.locator("main")).not_to_contain_text("[object")
-        expect(page.get_by_text("config/tap.yaml → ldap", exact=False)).to_be_visible()
+        expect(page.get_by_label("Arama kökü (base DN)")).to_be_visible()
         page.get_by_role("link", name="CI/CD").click()
         page.get_by_label("Anahtar adı").fill("azure-deneme")
         page.get_by_role("button", name="Anahtar oluştur").click()

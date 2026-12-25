@@ -21,11 +21,12 @@ from app.adapters.llm import LLMError
 from app.adapters.runners import checks
 from app.adapters.logs import log
 from app.adapters.vault import Vault
-from app.api import integrations, agents, devices, recording, manage, planning, drafting, healing
+from app.api import allowlist, integrations, agents, devices, recording, manage, planning, drafting, healing
 from app.api.throttle import LoginThrottle
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
 from app.domain.model import test_code
+from app.adapters import integrations as integrations_store
 from app.application.run_test import PRECONDITION
 from tap_sdk import Registry
 
@@ -103,6 +104,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         db.configure(info={"four_eyes": True})
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     throttle = LoginThrottle()
+    config = integrations_store.apply_saved(db, config, vault)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -157,11 +159,12 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         if throttle.blocked(body.username, address):
             raise HTTPException(429, "çok fazla deneme; birkaç dakika sonra tekrar deneyin")
         use_ldap, found = False, None
-        if config.ldap:
+        ldap = config.current_ldap()
+        if ldap:
             with db.begin() as session:
                 use_ldap = security.uses_directory(session, body.username)
         if use_ldap:  # ağ çağrısı veritabanı işlemi dışında: yavaş LDAP herkesi bekletmesin
-            found = directory.authenticate(config.ldap, body.username, body.password,
+            found = directory.authenticate(ldap, body.username, body.password,
                                            security.ROLES)
         with db.begin() as session:
             token = (security.directory_login(session, body.username, found) if use_ldap
@@ -417,5 +420,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
     app.include_router(manage.router(db, require, COOKIE))
     app.include_router(integrations.router(db, require, config, vault))
+    app.include_router(allowlist.router(db, require, config))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

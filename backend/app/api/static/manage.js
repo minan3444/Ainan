@@ -74,8 +74,75 @@ function appearancePanel() {
     h("div", { class: "actions" }, [["dark", "Karanlık tema"], ["light", "Aydınlık tema"]].map(choice)));
 }
 
-const SETTING_SECTIONS = [["environments", "Ortamlar"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
+const SETTING_SECTIONS = [["environments", "Ortamlar"], ["allowlist", "İzin verilen siteler"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
   ["machines", "Koşum makineleri"], ["appearance", "Görünüm"], ["password", "Parolam"]];
+
+const HOST_KINDS = { test: "Test edilen site", integration: "Entegrasyon sunucusu" };
+const HOSTS_PER_PAGE = 10;
+
+// Adres sayısı artsa da ekran uzamaz: arama, tür süzgeci ve 10'arlı sayfalar.
+async function allowlistPanel() {
+  let data = await api("/allowlist");
+  let page = 0;
+  const notice = h("p", { class: "notice", role: "status" });
+  const body = h("tbody");
+  const count = h("span", { class: "muted" });
+  const search = h("input", { "aria-label": "Adres ara", placeholder: "Adres veya açıklama ara" });
+  const kind = h("select", { "aria-label": "Tür süzgeci" }, h("option", { value: "" }, "Tüm türler"),
+    Object.entries(HOST_KINDS).map(([value, label]) => h("option", { value }, label)));
+  const previous = h("button", { type: "button", onclick: () => { page -= 1; draw(); } }, "‹ Önceki");
+  const next = h("button", { type: "button", onclick: () => { page += 1; draw(); } }, "Sonraki ›");
+  const reload = async () => { data = await api("/allowlist"); draw(); };
+  const remove = (item) => async () => {
+    if (!window.confirm(`${item.host} listeden silinsin mi?`)) return;
+    try {
+      await api(`/allowlist/${item.id}`, "DELETE");
+      notice.textContent = `${item.host} silindi`;
+      await reload();
+    } catch (error) { notice.textContent = error.message; }
+  };
+  const row = (item) => h("tr", {}, h("td", {}, item.host), h("td", {}, HOST_KINDS[item.kind]),
+    h("td", {}, item.note), h("td", { class: "muted" }, item.id
+      ? `${item.added_by} · ${new Date(item.created_at).toLocaleDateString("tr-TR")}` : "kurulum dosyası"),
+    h("td", {}, item.id && h("button", { type: "button", "aria-label": `${item.host} sil`, onclick: remove(item) }, "Sil")));
+  function draw() {
+    const wanted = search.value.trim().toLowerCase();
+    const found = data.items.filter((i) => (!kind.value || i.kind === kind.value)
+      && `${i.host} ${i.note}`.toLowerCase().includes(wanted));
+    const pages = Math.max(1, Math.ceil(found.length / HOSTS_PER_PAGE));
+    page = Math.min(Math.max(page, 0), pages - 1);
+    body.replaceChildren(...found.slice(page * HOSTS_PER_PAGE, (page + 1) * HOSTS_PER_PAGE).map(row));
+    count.textContent = `${found.length} adres · sayfa ${page + 1} / ${pages}`;
+    previous.disabled = page === 0;
+    next.disabled = page >= pages - 1;
+  }
+  search.addEventListener("input", () => { page = 0; draw(); });
+  kind.addEventListener("change", () => { page = 0; draw(); });
+  draw();
+
+  const addresses = h("textarea", { class: "data", "aria-label": "Eklenecek adresler",
+    placeholder: "Her satıra bir adres, isterseniz açıklama:\ntest.kurum.local Kredi test ortamı\nqa.kurum.local:8443" });
+  const target = h("select", { "aria-label": "Eklenecek tür" },
+    Object.entries(HOST_KINDS).map(([value, label]) => h("option", { value }, label)));
+  const add = async () => {
+    try {
+      const reply = await api("/allowlist", "POST", { kind: target.value, text: addresses.value });
+      notice.textContent = `${reply.added} adres eklendi`;
+      addresses.value = "";
+      await reload();
+    } catch (error) { notice.textContent = error.message; }
+  };
+  return [panel("İzin verilen siteler",
+    h("p", { class: "muted" }, "Testler yalnız bu sitelere gider; Jira, e-posta ve LDAP yalnız izinli sunuculara bağlanır."),
+    h("div", { class: "actions" }, search, kind),
+    h("table", { class: "compact" }, h("thead", {}, h("tr", {}, ["Adres", "Tür", "Açıklama", "Ekleyen", ""].map((t) => h("th", {}, t)))), body),
+    h("div", { class: "actions" }, previous, next, count), notice),
+  data.editable
+    ? panel("Adres ekle", h("div", { class: "form" }, addresses, field("Tür", target),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: add }, "Ekle"))))
+    : panel("Adres ekle", h("p", { class: "muted" }, "Bu kurulumda liste yalnız config/tap.yaml dosyasından değiştirilir. "
+      + "Arayüzden eklemek için dosyada allowlist_editable: true yapıp uygulamayı yeniden başlatın."))];
+}
 
 async function settingsPage(id) {
   const admin = can("admin");
@@ -95,6 +162,7 @@ async function settingsPage(id) {
     h("div", { class: "actions" }, oldPassword, newPassword, h("button", { onclick: changePassword }, "Parolayı değiştir")));
 
   if (admin) {
+    content.allowlist = allowlistPanel;
     const [environments, users, teams] = await Promise.all([api("/environments"), api("/users"), api("/teams")]);
     const teamName = h("input", { "aria-label": "Ekip adı", placeholder: "Ekip adı (ör. Kredi)" });
     const addTeam = action(notice, async () => {

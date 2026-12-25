@@ -59,11 +59,14 @@ def run_one(db: sessionmaker, config: Config, artifacts,
 
 def recheck_directory(db: sessionmaker, config: Config) -> None:
     """Dizinde kapatılan veya yetkisi değişen kullanıcıların oturumunu kapatır."""
+    ldap = config.current_ldap()
+    if not ldap:
+        return
     with db.begin() as session:
         usernames = security.directory_sessions(session)
     for username in usernames:
         try:
-            found = directory.lookup(config.ldap, username, security.ROLES)
+            found = directory.lookup(ldap, username, security.ROLES)
         except directory.DirectoryUnavailable:
             return  # dizine ulaşılamıyorsa oturumlar korunur, sonra yeniden denenir
         with db.begin() as session:
@@ -79,7 +82,8 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
             if housekeeping and cleaned_on != datetime.now().date():  # günde bir kez
                 cleaned_on = datetime.now().date()
                 retention.clean(db, artifacts, config.retention_days)
-            if housekeeping and config.ldap and time.monotonic() - checked_at >= config.ldap.recheck_minutes * 60:
+            ldap = config.current_ldap() if housekeeping else None
+            if ldap and time.monotonic() - checked_at >= ldap.recheck_minutes * 60:
                 checked_at = time.monotonic()
                 recheck_directory(db, config)
             if housekeeping:

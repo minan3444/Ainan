@@ -193,10 +193,24 @@ Not: gerçek bir MCP istemcisiyle henüz denenmedi.
 - İsteğe bağlı ayarlar (`config/tap.yaml`): `browser: chromium`, `visual_tolerance: 0.1` (farklı piksel yüzdesi), `baseline_dir: data/baselines`.
 - Erişilebilirlik denetimi axe-core 4.10.2 (MPL-2.0) ile yapılır; yalnız ana sayfayı denetler, iç çerçeveleri (iframe) değil.
 
-## Entegrasyonlar sayfasından Jira ve Teams
+## İzin verilen siteler (arayüzden)
+Testler ve entegrasyonlar yalnız izinli adreslere gider. Varsayılan olarak liste yalnız `config/tap.yaml` dosyasından
+değişir. Arayüzden de eklemek için dosyaya `allowlist_editable: true` yazıp uygulamayı yeniden başlatın;
+sonra yönetici **Ayarlar → İzin verilen siteler** ekranından ekler ve siler (yeniden başlatma gerekmez).
+`*`, `localhost`, döngü ve bağlantı-yerel IP adresleri arayüzden eklenemez; her değişiklik denetim kaydına yazılır.
+Uzak koşum makineleri kendi `tap.yaml` listesini kullanır. Banka kurulumunda bu ayarı kapalı tutmanız önerilir.
 
-1. `config/tap.yaml` → `integration_hosts` listesine sunucu adını yazın (ör. `jira.kurum.local`) ve uygulamayı yeniden başlatın.
-2. Arayüzde **Entegrasyonlar** → Proje yönetimi (Jira) veya Bildirim (Teams): adresi ve anahtarı yazıp **Kaydet**, sonra **Bağlantıyı dene**.
+## Entegrasyonlar sayfasından Jira, Teams, e-posta ve LDAP
+1. Sunucu adını izinli yapın: **İzin verilen siteler** (tür: Entegrasyon sunucusu) veya `config/tap.yaml` → `integration_hosts`.
+2. **Entegrasyonlar** sayfasında formu doldurup **Kaydet**, sonra **Bağlantıyı dene**.
 
-Anahtarlar veritabanında şifreli durur ve ekranda bir daha gösterilmez. Gerçek Jira ve Teams ile henüz denenmedi.
+| Entegrasyon | Bağlantı yolu (en çok iki) |
+|---|---|
+| Jira | Server / Data Center (erişim anahtarı) veya Cloud (e-posta + API anahtarı) |
+| E-posta | STARTTLS veya SSL/TLS |
+| LDAP | LDAPS veya STARTTLS |
+| Teams | Webhook adresi (https) |
+
+Anahtar ve parolalar veritabanında şifreli durur ve ekranda bir daha gösterilmez. `config/tap.yaml` içinde `ldap` veya
+`notify.smtp` bölümü varsa ekrandaki ayar yerine o kullanılır. Gerçek sunucularla henüz denenmedi.
 

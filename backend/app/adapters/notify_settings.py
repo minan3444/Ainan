@@ -11,6 +11,8 @@ class NotifySettings:
     to: tuple[str, ...] = ()
     user: str = ""
     starttls: bool = True
+    ssl: bool = False  # bağlantı baştan TLS (465)
+    password: str = ""  # arayüzden kaydedildiyse; yoksa TAP_SMTP_PASSWORD
 
 
 def parse(data: dict) -> NotifySettings | None:

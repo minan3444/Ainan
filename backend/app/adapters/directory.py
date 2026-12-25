@@ -36,6 +36,7 @@ class DirectorySettings:
     ca_file: str | None = None
     nested_groups: bool = False           # yalnız Active Directory
     recheck_minutes: int = 15             # açık oturumların dizinden yeniden denetlenmesi
+    start_tls: bool = False               # ldap:// üzerinden STARTTLS (parola ancak TLS kurulunca gider)
 
 
 @dataclass(frozen=True)
@@ -49,8 +50,9 @@ Opener = Callable[[str, str], "Connection | None"]
 
 def _connect(settings: DirectorySettings) -> Opener:
     urls = [settings.url] if isinstance(settings.url, str) else list(settings.url)
-    if not urls or any(not url.lower().startswith("ldaps://") for url in urls):
-        raise ValueError("ldap url 'ldaps://' ile başlamalı (parola açık gönderilmez)")
+    scheme = "ldap://" if settings.start_tls else "ldaps://"
+    if not urls or any(not url.lower().startswith(scheme) for url in urls):
+        raise ValueError(f"ldap url '{scheme}' ile başlamalı (parola açık gönderilmez)")
     tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=settings.ca_file)
     servers = [Server(url, connect_timeout=5, tls=tls) for url in urls]
     target = servers[0] if len(servers) == 1 else ServerPool(servers, FIRST, active=1, exhaust=60)
@@ -58,6 +60,10 @@ def _connect(settings: DirectorySettings) -> Opener:
     def open_as(dn: str, password: str) -> Connection | None:
         connection = Connection(target, user=dn, password=password, receive_timeout=10,
                                 read_only=True, auto_referrals=False)
+        if settings.start_tls:
+            connection.open()
+            if not connection.start_tls():  # TLS kurulamadıysa parola gönderilmez
+                raise LDAPException("start_tls")
         return connection if connection.bind() else None
 
     return open_as
