@@ -49,3 +49,18 @@ def test_drafts_are_checked_and_saved_only_on_request(db, tmp_path, monkeypatch)
         page.get_by_role("button", name="Kaydet", exact=True).last.click()
         expect(page.get_by_text("Kaydedildi")).to_be_visible()
     assert len(admin.get("/api/tests").json()) == 1
+
+
+def test_invented_secret_reference_is_asked_again():
+    replies = iter(['{"scenarios": ["{{secret:deneme-parolasi}} ile giriş yap"]}',
+                    '{"scenarios": ["deneme-parolasi ile giriş yap"]}'])
+    asked = []
+
+    def complete(system, user):
+        asked.append(user)
+        return next(replies)
+
+    assert split_requirements(complete, "Parola deneme-parolasi ile giriş yapılır.") == ["deneme-parolasi ile giriş yap"]
+    assert "Metinde olmayan" in asked[1]
+    kept = '{"scenarios": ["{{secret:parola}} ile giriş yap"]}'
+    assert split_requirements(lambda s, u: kept, "{{secret:parola}} ile giriş yapılır.") == ["{{secret:parola}} ile giriş yap"]

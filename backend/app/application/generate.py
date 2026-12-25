@@ -1,5 +1,6 @@
 """Cümleden test taslağı. Taslak kaydedilmez ve koşulmaz; insan inceleyip kaydeder."""
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,9 +13,11 @@ ATTEMPTS = 3
 PROMPT_VERSION = "draft_v2"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
-SPLIT_VERSION = "scenarios_v1"
+SPLIT_VERSION = "scenarios_v2"
 SPLIT = (Path(__file__).parent / "prompts" / f"{SPLIT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SCENARIOS = 8
+# Bilerek geniş: geçersiz adlı (ör. tireli) uydurma ifadeler de yakalanır.
+SECRET_REF = re.compile(r"\{\{\s*secret:[^}]*\}\}")
 CHANGES_PAGE = ("click", "press", "select", "back")  # bunlardan sonra sayfa bilinmez
 NEEDS_ELEMENT = ("click", "hover", "fill", "select", "press", "upload")
 
@@ -76,7 +79,7 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str) ->
 def split_requirements(complete: Callable[[str, str], str], text: str) -> list[str]:
     """Gereksinim metnini senaryo cümlelerine böler; her cümle ayrıca draft_test'ten geçer."""
     request = f"<metin>\n{text}\n</metin>"
-    prompt = request
+    prompt, error = request, ""
     for _ in range(ATTEMPTS):
         reply = complete(SPLIT, prompt)
         try:
@@ -84,8 +87,10 @@ def split_requirements(complete: Callable[[str, str], str], text: str) -> list[s
             found = json.loads(reply[start:end + 1]).get("scenarios") if start >= 0 else None
             if isinstance(found, list) and (clean := [s.strip()[:2000] for s in found
                                                       if isinstance(s, str) and s.strip()]):
-                return clean[:SCENARIOS]
+                if all(ref in text for sentence in clean for ref in SECRET_REF.findall(sentence)):
+                    return clean[:SCENARIOS]
+                error = " Metinde olmayan {{secret:...}} ifadesi kullanma; değerleri metindeki gibi aktar."
         except ValueError:
             pass
-        prompt = f"{request}\n\nÖnceki yanıtın geçersizdi. Yalnız istenen JSON'u ver."
+        prompt = f"{request}\n\nÖnceki yanıtın geçersizdi. Yalnız istenen JSON'u ver.{error}"
     raise ValueError("metinden senaryo çıkarılamadı")
