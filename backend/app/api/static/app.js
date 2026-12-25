@@ -39,11 +39,47 @@ const badge = (status) => h("span", { class: `badge ${status}` }, STATUS[status]
 const panel = (title, ...body) => h("section", { class: "panel" }, title && h("h2", {}, title), body);
 const head = (title, ...actions) => h("div", { class: "head" }, h("h1", {}, title), h("div", { class: "actions" }, actions));
 
+const sorting = new Map(); // tablo -> { column, direction }; yeniden çizimde korunur
+
+// Tarih (25.12.2026 14:00) ve sayı ("12 sn", "%80") metin gibi değil değerine göre sıralanır.
+function sortValue(text) {
+  const date = text.match(/^(\d{2})\.(\d{2})\.(\d{4})(.*)$/);
+  if (date) return `${date[3]}${date[2]}${date[1]}${date[4]}`;
+  const number = text.match(/^%?(-?\d+(\.\d+)?)( sn)?$/);
+  return number ? Number(number[1]) : text;
+}
+
+function compareCells(a, b) {
+  const x = sortValue(a), y = sortValue(b);
+  return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "tr", { numeric: true });
+}
+
+// Her tablo başlığından artan / azalan sıralanır (başlıksız ve seçim kutulu sütunlar hariç).
 function table(columns, rows, empty) {
   if (!rows.length) return h("p", { class: "muted" }, empty);
-  return h("table", {},
-    h("thead", {}, h("tr", {}, columns.map((c) => h("th", {}, c)))),
-    h("tbody", {}, rows.map((row) => h("tr", {}, row.map((cell) => h("td", {}, cell))))));
+  const key = columns.filter((c) => typeof c === "string").join("|");
+  const body = h("tbody");
+  const trs = rows.map((row) => h("tr", {}, row.map((cell) => h("td", {}, cell))));
+  const sortable = (c) => typeof c === "string" && c !== "";
+  const heads = columns.map((c, index) => h("th", {}, sortable(c)
+    ? h("button", { type: "button", class: "sort", title: `${c}: sırala`, onclick: () => sort(index) }, c) : c));
+  const show = () => {
+    const state = sorting.get(key);
+    const ordered = state ? [...trs].sort((a, b) => state.direction
+      * compareCells(a.children[state.column].textContent.trim(), b.children[state.column].textContent.trim())) : trs;
+    heads.forEach((th, i) => {
+      if (state?.column === i) th.setAttribute("aria-sort", state.direction > 0 ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
+    });
+    body.replaceChildren(...ordered);
+  };
+  const sort = (column) => {
+    const state = sorting.get(key);
+    sorting.set(key, { column, direction: state?.column === column ? -state.direction : 1 });
+    show();
+  };
+  show();
+  return h("table", {}, h("thead", {}, h("tr", {}, heads)), body);
 }
 
 const runTable = (runs) => table(
@@ -56,6 +92,7 @@ const runTable = (runs) => table(
 // Sade çizgi simgeleri (24x24); ek kütüphane yok.
 const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h14V10",
+  projects: "M3 6h6l2 2h10v11H3z",
   tests: "M9 6h11M9 12h11M9 18h11M4 6l.5.5L6 5M4 12l.5.5L6 11M4 18l.5.5L6 17",
   blocks: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   suites: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
@@ -86,6 +123,7 @@ function meter(percent) {
 }
 
 const filters = { days: "14", environment: "", screen: "" };
+const listFilters = { project: "", screen: "" }; // testler, setler ve planlar aynı seçimi kullanır
 
 // Uzun dönemlerde sütunlar okunabilsin diye günler haftalara toplanır.
 function buckets(trend) {
@@ -282,7 +320,7 @@ async function dashboardPage() {
 }
 
 async function testsPage() {
-  const [tests, environments] = await Promise.all([api("/tests"), api("/environments")]);
+  const [tests, environments, projects] = await Promise.all([api("/tests"), api("/environments"), api("/projects")]);
   const select = h("select", { "aria-label": "Ortam" }, environments.map((e) => h("option", { value: e.id }, e.name)));
   const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
@@ -292,8 +330,8 @@ async function testsPage() {
       location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
     } catch (error) { notice.textContent = error.message; }
   };
-  const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, ekran veya etiket" });
-  const screen = h("select", { "aria-label": "Ekran" }, options(unique(tests.map((t) => t.screen)).map((s) => [s, s]), "Tüm ekranlar"));
+  const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, proje, ekran veya etiket" });
+  const by = projectFilter(projects, tests.map((t) => ({ project_ids: t.project_id ? [t.project_id] : [], screens: [t.screen] })), () => filter());
   const count = h("span", { class: "muted" });
   const list = h("div");
   const designer = can("designer");
@@ -315,8 +353,8 @@ async function testsPage() {
   };
   const filter = () => {
     const words = search.value.toLocaleLowerCase("tr");
-    const shown = tests.filter((t) => (!screen.value || t.screen === screen.value)
-      && [t.name, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
+    const shown = tests.filter((t) => by.matches(t.project_id ? [t.project_id] : [], [t.screen])
+      && [t.name, t.project, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
     count.textContent = `${shown.length} / ${tests.length} test`;
     const every = h("input", { type: "checkbox", "aria-label": "Görünen testlerin hepsini seç" });
     every.checked = shown.length > 0 && shown.every((t) => chosen.has(t.id));
@@ -325,22 +363,21 @@ async function testsPage() {
       picked();
       filter();
     });
-    list.replaceChildren(table([...(designer ? [every] : []), "Test", ...teamHead(), "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
+    list.replaceChildren(table([...(designer ? [every] : []), "Test", ...teamHead(), "Proje", "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
       shown.map((t) => [...(designer ? [pick(t)] : []), h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
-        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"), t.quarantined && h("span", { class: "badge queued" }, "Karantinada")), ...teamCell(t.team_id), t.screen, t.tags.join(", "),
+        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"), t.quarantined && h("span", { class: "badge queued" }, "Karantinada")), ...teamCell(t.team_id), t.project, t.screen, t.tags.join(", "),
         `v${t.version}`, t.updated_by, when(t.updated_at),
         can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
       "Test bulunamadı."));
   };
   search.addEventListener("input", filter);
-  screen.addEventListener("change", filter);
   filter();
   return [
     head("Testler", h("span", { class: "muted" }, "Ortam"), select, h("span", { class: "muted" }, "Makine"), target,
       can("designer") && h("a", { href: "#/record" }, h("button", {}, "Kayıt ile oluştur")),
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
-    h("div", { class: "actions" }, search, screen, count),
+    h("div", { class: "actions" }, search, by.project, by.screen, count),
     selection,
     panel(null, list),
   ];
@@ -457,6 +494,7 @@ function teamSelect(label, className) {
   picker.addEventListener("change", () => {
     localStorage.setItem("team", picker.value);
     filters.screen = ""; // ekran adı öbür ekipte olmayabilir
+    Object.assign(listFilters, { project: "", screen: "" });
     // açık kayıt öbür ekibe ait olabilir: ayrıntıdan listeye dönülür
     const [, page = "", id] = location.hash.split("/");
     if (id) location.hash = `#/${page}`; else render();
@@ -481,7 +519,7 @@ function chooseTeam() {
 let moves = 0;
 window.addEventListener("hashchange", () => { moves += 1; });
 function backLink(page) {
-  const parents = { runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
+  const parents = { projects: "#/projects", runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
     suites: "#/suites", plans: "#/plans" };
   const detail = page === "record" || location.hash.split("/")[2];
   if (!detail || !parents[page]) return null;
@@ -498,7 +536,7 @@ function shell(page, content) {
       h("div", { class: "brand" }, h("img", { src: "mark.png", alt: "" }), "Ainan"),
       teamPicker(),
       link("#/", "home", "Genel bakış"),
-      group("Tasarım"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
+      group("Tasarım"), link("#/projects", "projects", "Projeler"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
       group("Koşum"), link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"), has("ai") && link("#/proposals", "check", "Öneriler"),
       group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
       can("admin") && link("#/settings", "settings", "Ayarlar"), link("#/manage", "manage", "Yönetim"),
@@ -538,6 +576,7 @@ async function render() {
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
+    else if (page === "projects") content = await projectsPage(id);
     else if (page === "record") content = await recordPage();
     else if (page === "devices") content = await devicesPage();
     else if (page === "blocks") content = await blocksPage(id);

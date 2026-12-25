@@ -57,6 +57,7 @@ class Step(Strict):
     body: str | None = Field(default=None, max_length=20_000)               # istek gövdesi
     status: int | None = Field(default=None, ge=100, le=599)                # beklenen kod, boşsa 200
     optional: bool = False  # öğe yoksa atla (ör. her zaman çıkmayan açılır pencere)
+    close_popups: bool = False  # goto: sayfada açılır pencere çıkarsa kapat
 
     @model_validator(mode="after")
     def fields_match_action(self):
@@ -74,6 +75,8 @@ class Step(Strict):
             raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
         if self.optional and self.action not in ("click", "hover"):
             raise ValueError("yalnız tıklama ve üzerine gelme isteğe bağlı olabilir")
+        if self.close_popups and self.action != "goto":
+            raise ValueError("açılır pencereyi kapatma yalnız sayfaya git adımında seçilebilir")
         if self.action == "assert_accessible" and self.value not in IMPACTS:
             raise ValueError(f"assert_accessible: düzey şunlardan biri olmalı: {', '.join(IMPACTS)}")
         if self.action == "swipe" and self.value not in SWIPES:
@@ -116,6 +119,8 @@ class TestCase(Strict):
     def steps_fit_platform(self):
         if self.platform != "web":
             for step in self.steps + self.teardown:
+                if step.close_popups:
+                    raise ValueError(f"{self.platform} senaryosunda kullanılamaz: açılır pencereyi kapatma")
                 if step.action in WEB_ONLY or (step.target and step.target.css):
                     raise ValueError(f"{self.platform} senaryosunda kullanılamaz: "
                                      f"{step.action if step.action in WEB_ONLY else 'css hedefi'}")

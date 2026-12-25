@@ -9,7 +9,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from app.adapters.files import ROOT, Config
 from app.adapters.logs import log, redact, register_secret
-from app.adapters.runners import checks, healing
+from app.adapters.runners import checks, healing, popups
 from app.domain.model import Step, StepResult, Target
 from app.domain.page import interactive_summary
 
@@ -265,6 +265,8 @@ class WebRunner:
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.page.goto(step.url)
+                if step.close_popups and (closed := popups.close(self.page)):
+                    note = f"{closed} açılır pencere kapatıldı"
             elif step.action == "assert_response":
                 self._check_response(step)
             elif step.action == "assert_screenshot":

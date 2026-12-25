@@ -95,6 +95,15 @@ class Environment(Base):
     variables: Mapped[dict] = mapped_column(JsonText, default=dict)
 
 
+class Product(Base):
+    """Arayüzdeki "Proje": testlerin ait olduğu ürün. (projects tablosu ekiplerdir.)"""
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_products_team_name"),)
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100))
+
+
 class Test(Base):
     __test__ = False
     __tablename__ = "tests"
@@ -108,6 +117,8 @@ class Test(Base):
     quarantine_until: Mapped[str | None] = mapped_column(Label(10), nullable=True)
     quarantine_reason: Mapped[str | None] = mapped_column(Label(200), nullable=True)
     requirements: Mapped[list | None] = mapped_column(JsonText, nullable=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", name="fk_tests_product"))
+    product: Mapped[Product | None] = relationship()
     versions: Mapped[list["TestVersion"]] = relationship(order_by="TestVersion.number",
                                                          back_populates="test")
 
@@ -330,7 +341,7 @@ class Membership(Base):
 
 
 # Ekibe ait kayıtlar. Yeni bir tür eklenirse buraya yazılmalı.
-SCOPED = (Test, Block, Suite, Plan, Batch, Run, HealingProposal)
+SCOPED = (Test, Block, Suite, Plan, Batch, Run, HealingProposal, Product)
 
 
 @event.listens_for(Session, "do_orm_execute")

@@ -44,6 +44,7 @@ class Credentials(BaseModel):
 
 class TestSource(BaseModel):
     source: str = Field(max_length=50_000)
+    project: str | None = Field(default=None, max_length=100)  # None: değiştirme, "": kaldır
 
 
 class RunRequest(BaseModel):
@@ -215,6 +216,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     def tests(user: User = require("viewer")):
         with db.begin() as session:
             return [{"id": t.id, "team_id": t.project_id, "quarantined": repository.quarantined(t), "name": t.name, "screen": t.screen, "tags": t.tags,
+                     "project_id": t.product_id, "project": t.product.name if t.product else "",
                      "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}
@@ -228,6 +230,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             if not test:
                 raise LookupError("test bulunamadı")
             return {"id": test.id, "name": test.name, "version": test.versions[-1].number,
+                    "project": test.product.name if test.product else "",
                     "quarantine": {"allowed_days": config.quarantine_days, "reason": test.quarantine_reason,
                                    "until": test.quarantine_until if repository.quarantined(test) else None},
                     "approval": approval(session, test),
@@ -257,7 +260,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     def save(body: TestSource, user: User, test_id: int | None):
         try:
             with db.begin() as session:
-                return {"id": repository.save_test(session, body.source, user.username, test_id).id}
+                return {"id": repository.save_test(session, body.source, user.username, test_id, body.project).id}
         except ValidationError as exc:
             raise HTTPException(422, "; ".join(
                 f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())) from None

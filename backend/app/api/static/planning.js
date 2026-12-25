@@ -37,6 +37,65 @@ function action(notice, task) {
   };
 }
 
+// Proje ve ekran süzgeci. rows: { project_ids, screens }; ekran listesi seçili projeye göre daralır.
+function projectFilter(projects, rows, changed) {
+  const project = h("select", { "aria-label": "Proje süzgeci" }, options(projects.map((p) => [p.id, p.name]), "Tüm projeler"));
+  const screen = h("select", { "aria-label": "Ekran" });
+  const fill = () => {
+    const inProject = rows.filter((r) => !project.value || r.project_ids.includes(Number(project.value)));
+    screen.replaceChildren(...options(unique(inProject.flatMap((r) => r.screens)).map((s) => [s, s]), "Tüm ekranlar").filter(Boolean));
+    screen.value = listFilters.screen;
+    if (screen.selectedIndex < 0) screen.value = "";
+  };
+  project.value = listFilters.project;
+  if (project.selectedIndex < 0) project.value = "";
+  fill();
+  project.addEventListener("change", () => { listFilters.project = project.value; fill(); listFilters.screen = screen.value; changed(); });
+  screen.addEventListener("change", () => { listFilters.screen = screen.value; changed(); });
+  const matches = (ids, screens) => (!project.value || ids.includes(Number(project.value)))
+    && (!screen.value || screens.includes(screen.value));
+  return { project, screen, matches };
+}
+
+// Liste solda, form sağda; sayfa kaymaz, uzun içerik kendi panelinde kayar.
+const split = (left, right) => h("div", { class: right ? "split" : "split single" }, left, right);
+const sidePanel = (title, body, ...foot) => h("section", { class: "panel" }, h("h2", {}, title),
+  h("div", { class: "scroll" }, body), foot.length > 0 && h("div", { class: "actions foot" }, foot));
+
+async function projectsPage(id) {
+  const projects = await api("/projects");
+  const current = projects.find((p) => String(p.id) === id);
+  const notice = h("p", { class: "notice", role: "alert" });
+  const name = h("input", { value: current?.name, placeholder: "ör. Mobil Bankacılık", maxlength: 100 });
+  const search = h("input", { class: "grow", "aria-label": "Proje ara", placeholder: "Proje adı ile ara" });
+  const list = h("div", { class: "scroll" });
+  const fill = () => {
+    const words = search.value.toLocaleLowerCase("tr");
+    list.replaceChildren(table(["Proje", ...teamHead(), "Test", "Ekranlar", ""],
+      projects.filter((p) => p.name.toLocaleLowerCase("tr").includes(words)).map((p) => [
+        h("a", { href: `#/projects/${p.id}` }, p.name), ...teamCell(p.team_id), p.tests, p.screens.join(", "),
+        h("div", { class: "actions" },
+          can("designer") && h("button", { onclick: () => { location.hash = `#/projects/${p.id}`; } }, "Düzenle"),
+          removeButton(notice, `/projects/${p.id}`, p.name))]),
+      "Proje bulunamadı."));
+  };
+  search.addEventListener("input", fill);
+  fill();
+  const save = action(notice, async () => {
+    await api(current ? `/projects/${current.id}` : "/projects", current ? "PUT" : "POST", { name: name.value });
+    if (location.hash === "#/projects") render(); else location.hash = "#/projects";
+  });
+  name.addEventListener("keydown", (event) => { if (event.key === "Enter") save(); });
+  return [
+    head("Projeler"),
+    notice,
+    split(h("section", { class: "panel" }, h("div", { class: "actions" }, search), list),
+      can("designer") && sidePanel(current ? `Projeyi düzenle: ${current.name}` : "Yeni proje",
+        h("div", { class: "form" }, field("Proje adı", name)),
+        h("button", { class: "primary", onclick: save }, "Projeyi kaydet"))),
+  ];
+}
+
 // Koşumun yapılacağı makine veya grup; boş = sunucu ya da boştaki herhangi bir makine
 async function targetSelect(current) {
   const targets = await api("/targets");
@@ -59,7 +118,8 @@ const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", 
 const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
 
 async function suitesPage(id) {
-  const [suites, tests, environments] = await Promise.all([api("/suites"), api("/tests"), api("/environments")]);
+  const [suites, tests, environments, projects] = await Promise.all(
+    [api("/suites"), api("/tests"), api("/environments"), api("/projects")]);
   const current = suites.find((s) => String(s.id) === id);
   const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
@@ -69,7 +129,7 @@ async function suitesPage(id) {
   const tag = h("select", {}, options(unique(tests.flatMap((t) => t.tags)).map((t) => [t, t]), "—"));
   screen.value = current?.screen || "";
   tag.value = current?.tag || "";
-  const picks = checklist(tests.map((t) => [t.id, `${t.screen ? t.screen + " / " : ""}${t.name}`]), current?.test_ids || []);
+  const picks = checklist(tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")]), current?.test_ids || []);
   const save = action(notice, async () => {
     await api(current ? `/suites/${current.id}` : "/suites", current ? "PUT" : "POST",
       { name: name.value, screen: screen.value, tag: tag.value, test_ids: picks.values() });
@@ -79,26 +139,31 @@ async function suitesPage(id) {
     const batch = await api(`/suites/${suite.id}/runs`, "POST", { environment_id: Number(environment.value), target: target.value });
     location.hash = `#/batches/${batch.id}`;
   });
+  const list = h("div", { class: "scroll" });
+  const by = projectFilter(projects, suites, () => fill());
+  const fill = () => list.replaceChildren(table(["Set", ...teamHead(), "Kural", "Test", ""],
+    suites.filter((s) => by.matches(s.project_ids, s.screens)).map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name), ...teamCell(s.team_id),
+      [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim",
+      s.count, h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(s) }, "Çalıştır"),
+        removeButton(notice, `/suites/${s.id}`, s.name))]),
+    suites.length ? "Süzgece uyan set yok." : "Henüz set yok."));
+  fill();
   return [
-    head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target),
+    head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target,
+      current && h("a", { href: "#/suites" }, h("button", {}, "Yeni set"))),
     notice,
-    panel(null, table(["Set", ...teamHead(), "Kural", "Test", ""],
-      suites.map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name), ...teamCell(s.team_id),
-        [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim",
-        s.count, h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(s) }, "Çalıştır"),
-          removeButton(notice, `/suites/${s.id}`, s.name))]),
-      "Henüz set yok.")),
-    can("designer") && panel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
-      h("div", { class: "form" }, field("Set adı", name),
-        field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
-        h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node,
-        h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Seti kaydet")))),
+    split(h("section", { class: "panel" }, h("div", { class: "actions" }, by.project, by.screen), list),
+      can("designer") && sidePanel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
+        h("div", { class: "form" }, field("Set adı", name),
+          field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
+          h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node),
+        h("button", { class: "primary", onclick: save }, "Seti kaydet"))),
   ];
 }
 
 async function plansPage(id) {
-  const [plans, suites, environments, batches] = await Promise.all(
-    [api("/plans"), api("/suites"), api("/environments"), api("/batches")]);
+  const [plans, suites, environments, batches, projects] = await Promise.all(
+    [api("/plans"), api("/suites"), api("/environments"), api("/batches"), api("/projects")]);
   const current = plans.find((p) => String(p.id) === id);
   const target = await targetSelect(current?.target);
   const notice = h("p", { class: "notice", role: "alert" });
@@ -119,23 +184,36 @@ async function plansPage(id) {
     location.hash = `#/batches/${batch.id}`;
   });
   const names = (ids) => suites.filter((s) => ids.includes(s.id)).map((s) => s.name).join(", ");
+  const list = h("div", { class: "scroll" });
+  const by = projectFilter(projects, plans, () => fill());
+  let shownBatches = false;
+  const tab = (label, value) => h("button", { type: "button", role: "tab", onclick: () => { shownBatches = value; fill(); } }, label);
+  const buttons = [tab("Planlar", false), tab("Son toplu koşumlar", true)];
+  const filtersRow = h("div", { class: "actions" }, by.project, by.screen);
+  const fill = () => {
+    buttons.forEach((b, i) => b.setAttribute("aria-selected", String((i === 1) === shownBatches)));
+    filtersRow.hidden = shownBatches;
+    list.replaceChildren(shownBatches
+      ? table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
+        batches.map((b) => [h("a", { href: `#/batches/${b.id}` }, b.title), batchLine(b), b.requested_by, when(b.created_at)]),
+        "Henüz toplu koşum yok.")
+      : table(["Plan", ...teamHead(), "Setler", "Ortam", "Zamanlama", ""],
+        plans.filter((p) => by.matches(p.project_ids, p.screens)).map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), ...teamCell(p.team_id), names(p.suite_ids),
+          environments.find((e) => e.id === p.environment_id)?.name, schedule(p),
+          h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır"),
+            removeButton(notice, `/plans/${p.id}`, p.name))]),
+        plans.length ? "Süzgece uyan plan yok." : "Henüz plan yok."));
+  };
+  fill();
   return [
-    head("Planlar"),
+    head("Planlar", current && h("a", { href: "#/plans" }, h("button", {}, "Yeni plan"))),
     notice,
-    panel(null, table(["Plan", ...teamHead(), "Setler", "Ortam", "Zamanlama", ""],
-      plans.map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), ...teamCell(p.team_id), names(p.suite_ids),
-        environments.find((e) => e.id === p.environment_id)?.name, schedule(p),
-        h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır"),
-          removeButton(notice, `/plans/${p.id}`, p.name))]),
-      "Henüz plan yok.")),
-    panel("Son toplu koşumlar", table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
-      batches.map((b) => [h("a", { href: `#/batches/${b.id}` }, b.title), batchLine(b), b.requested_by, when(b.created_at)]),
-      "Henüz toplu koşum yok.")),
-    can("designer") && panel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
-      h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
-        field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
-        h("div", { class: "days" }, runDays.node),
-        h("div", { class: "actions" }, h("button", { class: "primary", onclick: save }, "Planı kaydet")))),
+    split(h("section", { class: "panel" }, h("div", { class: "tabs", role: "tablist" }, buttons), filtersRow, list),
+      can("designer") && sidePanel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
+        h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
+          field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
+          h("div", { class: "days" }, runDays.node)),
+        h("button", { class: "primary", onclick: save }, "Planı kaydet"))),
   ];
 }
 

@@ -36,7 +36,14 @@ function stepsEditor(steps, blocks, readOnly) {
     const fields = [];
     const actions = Object.entries(ACTIONS).filter(([key]) => key !== "use" || blocks.length);
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
-    if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+    if (step.action === "goto") {
+      fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+      const box = h("input", { type: "checkbox", "aria-label": `Açılır pencereyi kapat ${n}` });
+      box.checked = Boolean(step.close_popups);
+      box.disabled = readOnly;
+      box.addEventListener("change", () => { if (box.checked) step.close_popups = true; else delete step.close_popups; });
+      fields.push(h("label", { class: "muted check", title: "Sayfada açılır pencere çıkarsa kapatılır" }, box, "pop-up kapat"));
+    }
     else if (step.action === "assert_screenshot") fields.push(input(`Referans adı ${n}`, step.value, (v) => (step.value = v), "Referans görüntü adı (ör. ana-sayfa)"));
     else if (step.action === "assert_accessible") fields.push(choose(`Düzey ${n}`, [["critical", "yalnız kritik"], ["serious", "ciddi ve üstü"], ["moderate", "orta ve üstü"], ["minor", "hepsi"]], step.value, (v) => (step.value = v)));
     else if (step.action === "assert_url") fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Adresin içereceği metin"));
@@ -153,8 +160,9 @@ function platformSelect(data, readOnly) {
 }
 
 async function editorPage(id) {
-  const [test, blocks] = await Promise.all([
-    id === "new" ? { name: "Yeni test", case: recorded || NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
+  const [test, blocks, projects] = await Promise.all([
+    id === "new" ? { name: "Yeni test", case: recorded || NEW_CASE() } : api(`/tests/${id}`), api("/blocks"), api("/projects")]);
+  let project = test.project || (id === "new" && projects.find((p) => String(p.id) === listFilters.project)?.name) || "";
   if (id === "new") recorded = null; // kayıttan gelen senaryo bir kez açılır
   const readOnly = !can("designer");
   const notice = h("p", { class: "notice", role: "alert" });
@@ -162,6 +170,13 @@ async function editorPage(id) {
   let data = test.case;
   let source = null; // YAML görünümündeyken metin alanı
 
+  const projectField = () => {
+    const node = h("input", { value: project, list: "projects", placeholder: "seçin veya yeni ad yazın", maxlength: 100, autocomplete: "off" });
+    node.addEventListener("input", () => (project = node.value));
+    node.disabled = readOnly;
+    return h("label", { class: "field" }, h("span", {}, "Proje"), node,
+      h("datalist", { id: "projects" }, projects.map((p) => h("option", { value: p.name }))));
+  };
   const showForm = () => {
     source = null;
     const text = (label, value, onInput, placeholder) => {
@@ -175,8 +190,9 @@ async function editorPage(id) {
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
         field("Platform", platformSelect(data, readOnly)),
-        text("Test hesabı havuzu", data.account, (v) => (data.account = v), "boş: kullanılmaz"),
+        projectField(),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
+        text("Test hesabı havuzu", data.account, (v) => (data.account = v), "boş: kullanılmaz"),
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"),
         text("Gereksinimler", (data.requirements || []).join(", "), (v) => (data.requirements = v.split(",").map((t) => t.trim()).filter(Boolean)), "ör. KRD-12, KRD-15"))),
       panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)),
@@ -199,12 +215,12 @@ async function editorPage(id) {
 
   const save = action(notice, async () => {
     const text = source ? source.value : (await api("/convert", "POST", { case: data })).source;
-    await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text });
+    await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text, project });
     location.hash = "#/tests";
   });
   const copy = action(notice, async () => {
     const text = (await api("/convert", "POST", { case: { ...data, name: `${data.name} (kopya)` } })).source;
-    const saved = await api("/tests", "POST", { source: text });
+    const saved = await api("/tests", "POST", { source: text, project });
     location.hash = `#/tests/${saved.id}`;
   });
   const draft = !readOnly && has("ai") && await draftPanel((result) => {

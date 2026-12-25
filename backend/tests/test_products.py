@@ -1,0 +1,109 @@
+"""Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
+import re
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+from playwright.sync_api import expect, sync_playwright
+
+from app.adapters import repository
+from app.adapters.files import ROOT, load_config
+from app.adapters.runners.web import WebRunner
+from app.domain.model import Step, TestCase
+from test_dashboard import server  # noqa: F401
+from test_platform import PASSWORD, SOURCE, app, db  # noqa: F401  (fixtures)
+
+HEADERS = {"X-Requested-With": "tap"}
+
+
+def _client(app, role):  # noqa: F811
+    client = TestClient(app, headers=HEADERS)
+    assert client.post("/api/login", json={"username": role, "password": PASSWORD}).status_code == 200
+    return client
+
+
+def test_project_lifecycle_and_filters(app):  # noqa: F811
+    designer, viewer = _client(app, "designer"), _client(app, "viewer")
+    assert viewer.post("/api/projects", json={"name": "Mobil"}).status_code == 403
+    project = designer.post("/api/projects", json={"name": "Mobil"}).json()["id"]
+    assert designer.post("/api/projects", json={"name": "Mobil"}).status_code == 422
+    source = SOURCE.replace("steps:", "screen: Giriş\nsteps:", 1)
+    test = designer.post("/api/tests", json={"source": source, "project": "Mobil"}).json()["id"]
+    assert designer.get(f"/api/tests/{test}").json()["project"] == "Mobil"
+    # proje alanı gönderilmeyen kayıt bağlantıyı korur
+    assert designer.put(f"/api/tests/{test}", json={"source": source}).status_code == 200
+    assert viewer.get("/api/tests").json()[0]["project"] == "Mobil"
+    designer.post("/api/suites", json={"name": "S", "test_ids": [test]})
+    suite = viewer.get("/api/suites").json()[0]
+    assert (suite["project_ids"], suite["screens"]) == ([project], ["Giriş"])
+    environment = viewer.get("/api/environments").json()[0]["id"]
+    designer.post("/api/plans", json={"name": "P", "environment_id": environment, "suite_ids": [suite["id"]]})
+    assert viewer.get("/api/plans").json()[0]["project_ids"] == [project]
+    assert designer.put(f"/api/projects/{project}", json={"name": "Mobil Şube"}).status_code == 200
+    assert viewer.get("/api/projects").json() == [
+        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "screens": ["Giriş"]}]
+    # silinen projenin testi kalır, bağlantısı kalkar
+    assert designer.delete(f"/api/projects/{project}").status_code == 200
+    assert viewer.get("/api/tests").json()[0]["project"] == ""
+
+
+def test_close_popups_only_on_goto_and_web():
+    with pytest.raises(ValueError, match="sayfaya git"):
+        Step(action="back", close_popups=True)
+    with pytest.raises(ValueError, match="açılır pencereyi kapatma"):
+        TestCase(name="m", platform="android", steps=[
+            {"action": "goto", "url": "app://x", "close_popups": True},
+            {"action": "assert_visible", "target": {"text": "a"}}])
+
+
+@pytest.mark.parametrize("close", [True, False])
+def test_late_popup_is_closed_only_when_asked(tmp_path, close):
+    page = (ROOT / "backend/tests/fixtures/popup.html").as_uri()
+    config = replace(load_config(), timeout_ms=4000 if close else 1500)
+    with WebRunner(config, tmp_path) as runner:
+        opened = runner.execute(1, Step(action="goto", url=page, close_popups=close))
+        if not close:
+            runner.page.wait_for_timeout(700)
+        clicked = runner.execute(2, Step(action="click", target={"role": "button", "name": "Devam et"}))
+        assert opened.passed and clicked.passed is close
+        assert runner.page.url == page  # "Hesap kapat" bağlantısına dokunulmadı
+
+
+def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
+    with db.begin() as session:
+        for name, project in (("Bravo", "Kart"), ("Alfa", "Kredi")):
+            repository.save_test(session, SOURCE.replace("Login başarılı", name), "admin", project=project)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 1440, "height": 860})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").click()
+        first = page.locator("tbody tr").first
+        page.get_by_role("button", name=re.compile("^test", re.I)).click()
+        expect(first).to_contain_text("Alfa")
+        page.get_by_role("button", name=re.compile("^test", re.I)).click()
+        expect(first).to_contain_text("Bravo")
+        page.get_by_label("Proje süzgeci").select_option(label="Kredi")
+        expect(page.get_by_text("1 / 2 test")).to_be_visible()
+        page.get_by_role("link", name="Projeler").click()
+        page.get_by_label("Proje adı", exact=True).fill("Döviz")
+        page.get_by_role("button", name="Projeyi kaydet").click()
+        expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi
+        page.get_by_label("Proje ara").fill("döv")
+        expect(page.locator("tbody tr")).to_have_count(1)
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Açılır pencereyi kapat 1").check()
+        page.get_by_role("button", name="YAML görünümü").click()
+        expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("close_popups: true"))
+        for link in ("Setler", "Planlar", "Projeler"):  # sayfa kaymaz, paneller kendi içinde kayar
+            page.get_by_role("link", name=link).click()
+            expect(page.locator(".split")).to_be_visible()
+            assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
+        assert not errors
+        browser.close()

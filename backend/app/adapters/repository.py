@@ -22,7 +22,8 @@ def seed(db: Session, demo_url: str) -> None:
         db.add(Environment(name="demo", variables={"base_url": demo_url}))
 
 
-def save_test(db: Session, source: str, actor: str, test_id: int | None = None) -> Test:
+def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
+              project: str | None = None) -> Test:
     """Yapıyı doğrular ve yeni sürüm ekler. Değişkenler koşum anında çözülür."""
     current = db.get(Test, test_id) if test_id is not None else None
     if test_id is not None and not current:
@@ -41,6 +42,8 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None) 
     test.screen = case.screen.strip()
     test.tags = sorted({tag.strip() for tag in case.tags if tag.strip()})
     test.requirements = sorted({r.strip().upper() for r in case.requirements if r.strip()})
+    if project is not None:  # None: dokunma
+        library.assign_product(db, actor, test, project)
     number = test.versions[-1].number + 1 if test.versions else 1
     test.versions.append(TestVersion(number=number, source=source, created_by=actor))
     db.flush()

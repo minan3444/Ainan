@@ -9,7 +9,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters import planning, report
-from app.adapters.db import Batch, Plan, Run, Suite, User
+from app.adapters import library
+from app.adapters.db import Batch, Plan, Product, Run, Suite, Test, User
+
+
+class ProjectBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+def scope_of(tests: list) -> dict:
+    """Listeleri süzmek için: testlerin ait olduğu projeler ve ekranlar."""
+    return {"project_ids": sorted({t.product_id for t in tests if t.product_id}),
+            "screens": sorted({t.screen for t in tests if t.screen})}
 
 
 class SuiteBody(BaseModel):
@@ -50,12 +61,38 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
                 **{status: statuses[status] for status in
                    ("queued", "running", "passed", "failed", "error")}}
 
+    @routes.get("/projects")
+    def projects(user: User = require("viewer")):
+        with db.begin() as session:
+            tests = session.scalars(select(Test)).all()
+            found = []
+            for product in session.scalars(select(Product).order_by(Product.name)):
+                own = [t for t in tests if t.product_id == product.id]
+                found.append({"id": product.id, "team_id": product.project_id, "name": product.name,
+                              "tests": len(own), "screens": scope_of(own)["screens"]})
+            return found
+
+    @routes.post("/projects", status_code=201)
+    def create_project(body: ProjectBody, user: User = require("designer")):
+        return write(library.save_product, user.username, None, body.name)
+
+    @routes.put("/projects/{project_id}")
+    def rename_project(project_id: int, body: ProjectBody, user: User = require("designer")):
+        return write(library.save_product, user.username, project_id, body.name)
+
+    @routes.delete("/projects/{project_id}")
+    def delete_project(project_id: int, user: User = require("designer")):
+        return write(library.delete_product, user.username, project_id)
+
     @routes.get("/suites")
     def suites(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen, "tag": s.tag,
-                     "test_ids": s.test_ids, "count": len(planning.suite_tests(session, s))}
-                    for s in session.scalars(select(Suite).order_by(Suite.name))]
+            found = []
+            for s in session.scalars(select(Suite).order_by(Suite.name)):
+                tests = planning.suite_tests(session, s)
+                found.append({"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen,
+                              "tag": s.tag, "test_ids": s.test_ids, "count": len(tests), **scope_of(tests)})
+            return found
 
     @routes.post("/suites", status_code=201)
     def create_suite(body: SuiteBody, user: User = require("designer")):
@@ -77,9 +114,11 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.get("/plans")
     def plans(user: User = require("viewer")):
         with db.begin() as session:
+            suites = {s.id: planning.suite_tests(session, s) for s in session.scalars(select(Suite))}
             return [{"id": p.id, "team_id": p.project_id, "name": p.name, "environment_id": p.environment_id,
                      "suite_ids": p.suite_ids, "run_time": p.run_time or "",
-                     "run_days": p.run_days, "target": p.target or ""}
+                     "run_days": p.run_days, "target": p.target or "",
+                     **scope_of([t for key in p.suite_ids for t in suites.get(key, [])])}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
 
     @routes.post("/plans", status_code=201)

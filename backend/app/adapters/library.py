@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, scope, security
-from app.adapters.db import Block, Environment, Project, User
+from app.adapters.db import Block, Environment, Product, Project, Test, User
 from app.domain.model import Step
 
 
@@ -71,6 +71,41 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
     db.flush()
     audit.record(db, actor, "block.saved", block_id=block.id, steps=len(parsed))
     return block
+
+
+def save_product(db: Session, actor: str, product_id: int | None, name: str) -> Product:
+    if not name.strip():
+        raise ValueError("proje adı boş olamaz")
+    product = _named(db, Product, product_id, name.strip())
+    db.add(product)
+    db.flush()
+    audit.record(db, actor, "project.saved", project_id=product.id, name=product.name)
+    return product
+
+
+def delete_product(db: Session, actor: str, product_id: int) -> Product:
+    """Testler silinmez; yalnız proje bağlantıları kalkar."""
+    product = db.get(Product, product_id)
+    if not product:
+        raise LookupError("proje bulunamadı")
+    for test in db.scalars(select(Test).where(Test.product_id == product_id)):
+        test.product = None
+    audit.record(db, actor, "project.deleted", project_id=product.id, name=product.name)
+    db.delete(product)
+    return product
+
+
+def assign_product(db: Session, actor: str, test: Test, name: str) -> None:
+    """Boş ad bağlantıyı kaldırır; ekipte olmayan ad yeni proje olarak eklenir."""
+    name = name.strip()
+    found = name and db.scalar(select(Product).where(Product.project_id == test.project_id,
+                                                     Product.name == name))
+    if name and not found:
+        found = Product(project_id=test.project_id, name=name[:100])
+        db.add(found)
+        db.flush()
+        audit.record(db, actor, "project.saved", project_id=found.id, name=found.name)
+    test.product = found or None
 
 
 def add_user(db: Session, actor: str, username: str, password: str, role: str,

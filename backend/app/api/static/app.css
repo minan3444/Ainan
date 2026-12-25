@@ -224,3 +224,27 @@ button.back { margin-bottom: 12px; }
 .selection { margin-bottom: 12px; }
 .selection[hidden] { display: none; }
 .check[hidden] { display: none; }
+
+/* Sıralanabilir sütun başlıkları */
+button.sort { background: none; border: 0; border-radius: 4px; padding: 0; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; box-shadow: none; }
+button.sort:hover { color: var(--text); }
+th[aria-sort="ascending"] button::after { content: " ▲"; }
+th[aria-sort="descending"] button::after { content: " ▼"; }
+
+/* Projeler, setler, planlar: liste ve form yan yana, tek ekrana sığar. */
+.split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 12px; }
+.split.single { grid-template-columns: minmax(0, 1fr); }
+.split > .panel { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+.split h2 { margin: 0; }
+.split .form { max-width: none; }
+.split .foot { padding-top: 4px; }
+.split .actions[hidden] { display: none; }
+.split .checklist { max-height: none; overflow: visible; }
+.row input[type="checkbox"] { flex: none; min-width: 0; }
+.notice:empty { min-height: 0; margin: 0; }
+@media (min-width: 1100px) and (min-height: 560px) {
+  main > .split { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .split > .panel { min-height: 0; overflow: hidden; }
+}
+@media (max-width: 1099px) { .split { grid-template-columns: minmax(0, 1fr); } .split .scroll { max-height: 420px; } }
+

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Açılır pencere</title>
+<style>.popup{position:fixed;inset:0;background:#0009;display:none;place-items:center}.popup div{background:#fff;padding:40px}</style></head>
+<body>
+<button type="button" onclick="this.textContent='Tıklandı'">Devam et</button>
+<a href="#x">Hesap kapat</a>
+<div class="popup" id="kampanya"><div>Kampanya <a href="#" onclick="document.getElementById('kampanya').remove();return false">×</a></div></div>
+<script>setTimeout(function(){document.getElementById('kampanya').style.display='grid'},400)</script>
+</body></html>
