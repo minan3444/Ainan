@@ -36,7 +36,7 @@ function targetKind(target = {}) {
 }
 
 // steps dizisini yerinde değiştirir.
-function stepsEditor(steps, blocks, readOnly) {
+function stepsEditor(steps, blocks, readOnly, shareable) {
   const list = h("div", { class: "rows" });
   const input = (label, value, onInput, placeholder) => {
     const node = h("input", { "aria-label": label, placeholder: placeholder || label, value: value ?? "" });
@@ -52,6 +52,24 @@ function stepsEditor(steps, blocks, readOnly) {
     return node;
   };
   const move = (from, to) => { steps.splice(to, 0, ...steps.splice(from, 1)); draw(); };
+  const chosen = new Set();
+  const notice = h("span", { class: "muted", role: "status" });
+  const name = h("input", { "aria-label": "Ortak adım adı", placeholder: "Ortak adım adı (ör. Giriş yap)", maxlength: 100 });
+  const share = h("div", { class: "actions selection" }, name, h("button", { type: "button", onclick: async () => {
+    try {
+      const picked = steps.filter((s) => chosen.has(s));
+      const saved = { name: name.value.trim(), steps: structuredClone(picked) };
+      await api("/blocks", "POST", saved);
+      blocks.push(saved);
+      // seçilenlerin yerine tek "ortak adım" satırı gelir
+      steps.splice(steps.indexOf(picked[0]), 0, { action: "use", value: saved.name });
+      picked.forEach((s) => steps.splice(steps.indexOf(s), 1));
+      chosen.clear();
+      name.value = "";
+      notice.textContent = `"${saved.name}" ortak adım olarak kaydedildi.`;
+      draw();
+    } catch (error) { notice.textContent = error.message; }
+  } }, "Seçilenleri ortak adım yap"));
 
   function row(step, i) {
     const n = i + 1;
@@ -114,7 +132,13 @@ function stepsEditor(steps, blocks, readOnly) {
         fields.push(h("label", { class: "muted", title: "Öğe görünmezse adım atlanır" }, box, " isteğe bağlı"));
       }
     }
-    return h("div", { class: "row" }, h("b", {}, String(n)), fields, !readOnly && h("span", { class: "row-tools" },
+    let pick = null;
+    if (shareable && !readOnly && step.action !== "use") {
+      pick = h("input", { type: "checkbox", "aria-label": `${n}. adımı seç` });
+      pick.checked = chosen.has(step);
+      pick.addEventListener("change", () => { chosen[pick.checked ? "add" : "delete"](step); share.hidden = !chosen.size; });
+    }
+    return h("div", { class: "row" }, pick, h("b", {}, String(n)), fields, !readOnly && h("span", { class: "row-tools" },
       h("button", { type: "button", "aria-label": `${n}. adımı yukarı al`, onclick: () => i && move(i, i - 1) }, "↑"),
       h("button", { type: "button", "aria-label": `${n}. adımı aşağı al`, onclick: () => i < steps.length - 1 && move(i, i + 1) }, "↓"),
       h("button", { type: "button", "aria-label": `${n}. adımı sil`, onclick: () => { steps.splice(i, 1); draw(); } }, "✕")));
@@ -122,10 +146,21 @@ function stepsEditor(steps, blocks, readOnly) {
 
   function draw() {
     list.replaceChildren(...steps.map(row));
+    share.hidden = !chosen.size;
   }
   draw();
-  return h("div", {}, list, !readOnly && h("button", { type: "button",
-    onclick: () => { steps.push(newStep("click", blocks)); draw(); } }, "+ Adım ekle"));
+  const add = (step) => { steps.push(step); draw(); };
+  return h("div", {}, list, !readOnly && h("div", { class: "actions" },
+    h("button", { type: "button", onclick: () => add(newStep("click", blocks)) }, "+ Adım ekle"),
+    shareable && h("button", { type: "button", onclick: () => {
+      if (blocks.length) add(newStep("use", blocks));
+      else notice.textContent = "Henüz ortak adım yok. Adımları işaretleyip \"ortak adım yap\" diyerek oluşturun.";
+    } }, "+ Ortak adım ekle"), notice), shareable && !readOnly && share);
+}
+
+// Senaryonun bir bölümü: ön koşul, test adımları veya bitince yapılacaklar.
+function section(kind, title, hint, editor) {
+  return h("section", { class: `panel zone ${kind}` }, h("h2", {}, title), h("p", { class: "muted" }, hint), editor);
 }
 
 function newStep(action, blocks) {
@@ -226,7 +261,9 @@ async function editorPage(id) {
       node.disabled = readOnly;
       return field(label, node);
     };
+    data.setup = data.setup || [];
     data.steps = data.steps || [];
+    data.teardown = data.teardown || [];
     body.replaceChildren(
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
@@ -237,7 +274,12 @@ async function editorPage(id) {
         text("Test hesabı havuzu", data.account, (v) => (data.account = v), "boş: kullanılmaz"),
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"),
         text("Gereksinimler", (data.requirements || []).join(", "), (v) => (data.requirements = v.split(",").map((t) => t.trim()).filter(Boolean)), "ör. KRD-12, KRD-15"))),
-      panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)),
+      section("pre", "Ön koşul", "Testten önce hazır olması gerekenler (ör. giriş). Burada kalınırsa sonuç \"ön koşul sağlanamadı\" olur.",
+        stepsEditor(data.setup, blocks, readOnly, true)),
+      section("main", "Test adımları", "Asıl doğrulanan akış. En az bir doğrulama adımı gerekir.",
+        stepsEditor(data.steps, blocks, readOnly, true)),
+      section("post", "Bitince", "Temizlik adımları (ör. çıkış). Test kalsa da çalışır, sonucu değiştirmez.",
+        stepsEditor(data.teardown, blocks, readOnly, true)),
       panel("Test verisi (isteğe bağlı)", dataEditor(data, readOnly)));
   };
   const showYaml = async () => {

@@ -299,9 +299,17 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
   .shell:not(.quiet) .side:hover, .side:has(:focus-visible, select:focus) { width: 236px; box-shadow: 8px 0 30px #0006; }
   .shell.pinned .side { width: 236px; box-shadow: none; }
   /* dar halde yazılar gizlenir ama ekran okuyucu için adları kalır; simgeler yerinden oynamaz */
-  .shell:not(.pinned) .side:not(:has(:focus-visible, select:focus)):is(.quiet .side, :not(:hover)) :is(a span, .brand span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .shell:not(.pinned) .side:not(:has(:focus-visible, select:focus)):is(.quiet .side, :not(:hover)) :is(.group, .user) { visibility: hidden; }
+  .shell:not(.pinned) .side:not(:has(:focus-visible, select:focus)):is(.quiet .side, :not(:hover)) :is(a span, .brand span, .user span) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shell:not(.pinned) .side:not(:has(:focus-visible, select:focus)):is(.quiet .side, :not(:hover)) :is(.group) { visibility: hidden; }
   .shell:not(.pinned) .side:not(:has(:focus-visible, select:focus)):is(.quiet .side, :not(:hover)) .pin { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 @media print { .menu-open { display: none; } }
+
+/* Senaryonun üç bölümü renk şeridiyle ayrılır. */
+.zone { border-left: 4px solid var(--accent); }
+.zone.pre { border-left-color: #f0b64c; }
+.zone.post { border-left-color: var(--muted); }
+.zone > p { margin: -4px 0 12px; font-size: 13px; }
+.zone .row input[type="checkbox"] + b { min-width: 18px; }
+.side .user button { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }

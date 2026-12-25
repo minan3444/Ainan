@@ -47,7 +47,7 @@ def _parse(reply: str, sentence: str, page: str = "") -> TestCase:
     if isinstance(data, dict) and data.get("missing"):
         raise MissingElement(f"istenen öğe sayfada yok: {str(data['missing'])[:80]}")
     case = TestCase.model_validate(data)
-    for step in case.steps + case.teardown:
+    for step in case.setup + case.steps + case.teardown:
         if step.action == "use":
             raise ValueError("use eylemi kullanılamaz")
         if step.target and step.target.role and not step.target.name:

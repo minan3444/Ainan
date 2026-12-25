@@ -26,6 +26,7 @@ from app.api.throttle import LoginThrottle
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
 from app.domain.model import test_code
+from app.application.run_test import PRECONDITION
 from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
@@ -88,7 +89,7 @@ class Conversion(BaseModel):
 
 def run_summary(run: Run) -> dict:
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
-            "test": run.version.test.name, "code": test_code(run.version.test_id), "priority": run.version.test.priority or "P2", "version": run.version.number,
+            "test": run.version.test.name, "code": test_code(run.version.test_id), "priority": run.version.test.priority or "P2", "precondition": (run.error or "").startswith(PRECONDITION), "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
             "healed": any(s.healed for s in run.steps), "tries": run.tries, "quarantined": run.quarantined, "platform": run.platform,
@@ -254,7 +255,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         """Form görünümü ↔ YAML. Doğrulama kayıt sırasında yapılır."""
         try:
             if body.case is not None:
-                return {"source": to_yaml(body.case)}
+                # boş ön koşul / temizlik bölümleri YAML'a yazılmaz
+                return {"source": to_yaml({k: v for k, v in body.case.items() if v != [] or k not in ("setup", "teardown")})}
             return {"case": load_yaml(body.source or "")}
         except (ValueError, YAMLError):
             raise HTTPException(422, "YAML okunamadı") from None

@@ -43,7 +43,7 @@ def add(db: Session, run_id: str, number: int, new: dict, confidence: int, reaso
 def _replace(source: str, action: str, old: dict, new: dict) -> str:
     data = load_yaml(source)
     changed = 0
-    for step in [*(data.get("steps") or []), *(data.get("teardown") or [])]:
+    for step in [*(data.get("setup") or []), *(data.get("steps") or []), *(data.get("teardown") or [])]:
         if step.get("action") == action and step.get("target") \
                 and Target.model_validate(step["target"]) == Target.model_validate(old):
             step["target"] = new

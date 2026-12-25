@@ -70,7 +70,7 @@ def load_yaml(text: str) -> dict:
 
 def expand(data: dict, blocks: dict[str, list]) -> dict:
     """"use" adımlarını bloğun adımlarıyla değiştirir."""
-    for section in ("steps", "teardown"):
+    for section in ("setup", "steps", "teardown"):
         if not isinstance(data.get(section), list):
             continue
         steps = []
@@ -101,7 +101,7 @@ def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
     data = render(data, variables)
     if rows is not None:
         data["data"] = rows
-    for section in ("steps", "teardown"):
+    for section in ("setup", "steps", "teardown"):
         steps = data.get(section)
         for step in steps if isinstance(steps, list) else []:
             url = step.get("url") if isinstance(step, dict) else None

@@ -11,6 +11,7 @@ from app.adapters import audit
 from app.adapters.db import Batch, Run, now
 from app.domain.failure import likely_cause
 from app.domain.model import test_code
+from app.application.run_test import PRECONDITION
 
 STATUS = {"queued": "Sırada", "running": "Koşuyor", "passed": "Geçti", "failed": "Kaldı", "error": "Hata"}
 STYLE = """body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#111}
@@ -59,7 +60,7 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
         facts.append(("Neden (kullanıcı belirledi)", run.cause))
     elif cause:
         facts.append(("Olası neden (öneri)", cause))
-    parts = [f'<section><h2 class="{run.status}">{test_code(version.test_id)} · {escape(version.test.name)} — {STATUS[run.status]}</h2>', _table(facts), "<ol>"]
+    parts = [f'<section><h2 class="{run.status}">{test_code(version.test_id)} · {escape(version.test.name)} — {PRECONDITION if (run.error or "").startswith(PRECONDITION) else STATUS[run.status]}</h2>', _table(facts), "<ol>"]
     for step in run.steps:
         parts.append(f'<li class="{"passed" if step.passed else "failed"}">{"✓" if step.passed else "✗"} {escape(step.description)}')
         if step.error:

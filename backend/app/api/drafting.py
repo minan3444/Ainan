@@ -8,7 +8,7 @@ from app.adapters import audit, library, proposals
 from app.adapters.db import Environment, User
 from app.adapters.files import Config, parse_test, to_yaml
 from app.adapters.runners.web import WebRunner
-from app.application.generate import PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
+from app.application.generate import MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
 
 
 class DraftRequest(BaseModel):
@@ -54,12 +54,22 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         data = draft_test(model.complete, sentence, page).model_dump(exclude_none=True, exclude_defaults=True)
         return {"source": to_yaml(data), "case": data}
 
+    def where(environment_id: int) -> str:
+        """Kullanıcı cümleye site adı yazsa da okunan sayfa, seçili ortamınkidir."""
+        with db.begin() as session:
+            environment = environment_of(session, environment_id)
+            url = {**config.variables, **environment.variables}.get("base_url", "")
+            return (f"Yalnız seçili ortamın sayfasına bakıldı ({environment.name}: {url}). Başka bir site için "
+                    "o adresle bir ortam seçin.")
+
     @routes.post("")
     def create_draft(body: DraftRequest, user: User = require("designer")):
         model, found = provider(), None
         page = read_page(body.environment_id)
         try:
             found = draft(model, body.sentence, page)
+        except MissingElement as exc:
+            raise HTTPException(422, f"{exc}. {where(body.environment_id)}") from None
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         finally:
@@ -100,7 +110,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             if case.platform != "web":
                 raise ValueError("kuru koşum yalnız web senaryolarında")
             with WebRunner(config, artifacts / "drafts") as runner:
-                return {"steps": runner.check(case.steps)}
+                return {"steps": runner.check(case.setup + case.steps)}
         except (ValueError, YAMLError) as exc:
             raise HTTPException(422, str(exc).splitlines()[0]) from None
         except BrowserError:

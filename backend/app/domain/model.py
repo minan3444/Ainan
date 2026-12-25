@@ -100,6 +100,7 @@ class TestCase(Strict):
     account: str = Field(default="", max_length=40)  # test kullanıcısı havuzu (config: accounts)
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     requirements: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)  # ör. KRD-12
+    setup: list[Step] = []  # ön koşul: burada kalınırsa test adımları koşmaz, sonuç "hata"dır
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
     # Her satır ayrı bir koşumdur; sütun adları adımlarda {{ad}} olarak kullanılır.
@@ -124,7 +125,7 @@ class TestCase(Strict):
     @model_validator(mode="after")
     def steps_fit_platform(self):
         if self.platform != "web":
-            for step in self.steps + self.teardown:
+            for step in self.setup + self.steps + self.teardown:
                 if step.close_popups:
                     raise ValueError(f"{self.platform} senaryosunda kullanılamaz: açılır pencereyi kapatma")
                 if step.action in WEB_ONLY or (step.target and step.target.css):

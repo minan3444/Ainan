@@ -9,7 +9,7 @@ from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact
 from app.adapters.runners.mobile import MobileRunner
 from app.adapters.runners.web import WebRunner
-from app.application.run_test import run_test
+from app.application.run_test import PreconditionFailed, run_test
 from app.domain.model import StepResult
 
 
@@ -49,6 +49,8 @@ def execute(job: dict, config: Config, folder: Path,
                 passed = run_test(test, runner, on_step)
             if passed:
                 break
+    except PreconditionFailed as exc:  # hata sayılır, tekrar denenmez
+        return "error", redact(str(exc).splitlines()[0]), {}, tries
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı
         log.exception("run_error")
         message = str(exc).splitlines()[0] if str(exc) else type(exc).__name__

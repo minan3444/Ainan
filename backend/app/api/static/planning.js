@@ -298,7 +298,7 @@ async function historyPage(planId) {
     search.hidden = !single;
     list.replaceChildren(single
       ? table(["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre", "Rapor"],
-        data.items.map((r) => [badge(r.status), h("a", { href: `#/runs/${r.id}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
+        data.items.map((r) => [h("span", {}, badge(r.status), r.precondition && h("span", { class: "badge queued" }, "ön koşul")), h("a", { href: `#/runs/${r.id}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
           r.priority, r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`, report("runs", r.id)]),
         "Bu süzgece uyan koşum yok.")
       : table(["Plan / set", "Sonuç", "Başlatan", "Zaman", "Rapor"],

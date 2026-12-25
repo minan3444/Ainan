@@ -85,3 +85,4 @@
 [25.12] 81 Kullanılabilirlik: koşum/kuru koşum/taslak adımları okunur Türkçe, hata mesajı görünür; CI bağımlılık taraması | 254 test geçti (bir önceki koşu bir testte takıldı, tekrarında geçti) | Claude
 [25.12] 82 Test kimliği (TC-00001), öncelik (P1-P3), tür; planda öncelik kutuları ve koşulacak testler listesi; koşum geçmişi sayfası (göç 0026) | yeni testler SQLite ve SQL Server'da geçti; yükseltme veritabanı kopyasında denendi | Claude
 [25.12] 83 Kenar menü: dar şerit, üzerine gelince açılır, sabitlenir, telefonda düğmeyle; yeni gruplar; ekip seçimi sağ üstte | tam koşu 257 geçti 1 kaldı (menü açık kalıyordu), düzeltme sonrası 24 arayüz testi geçti | Claude
+[25.12] 84 Ön koşul ve Bitince bölümleri, seçili adımları ortak adım yapma; taslakta hangi ortama bakıldığı yazılır | ilgili testler ve 32 arayüz testi geçti | Claude

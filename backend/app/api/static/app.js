@@ -86,7 +86,7 @@ function table(columns, rows, empty) {
 
 const runTable = (runs) => table(
   ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre"],
-  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"),
+  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"), r.precondition && h("span", { class: "badge queued" }, "ön koşul"),
     r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)), h("a", { href: `#/runs/${r.id}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
     r.priority, r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
   "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
@@ -95,6 +95,7 @@ const runTable = (runs) => table(
 const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h14V10",
   pin: "M9 3h6l-1 6 4 4H6l4-4zM12 13v8",
+  logout: "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
   projects: "M3 6h6l2 2h10v11H3z",
   tests: "M9 6h11M9 12h11M9 18h11M4 6l.5.5L6 5M4 12l.5.5L6 11M4 18l.5.5L6 17",
   blocks: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
@@ -201,7 +202,7 @@ function recentPanel(runs) {
   const fill = () => {
     const shown = onlyFailed ? runs.filter((r) => r.status === "failed" || r.status === "error") : runs;
     body.replaceChildren(table(["Durum", "Test", "Ortam", "Zaman", "Süre"],
-      shown.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"),
+      shown.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"), r.precondition && h("span", { class: "badge queued" }, "ön koşul"),
         r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)),
       h("a", { href: `#/runs/${r.id}`, title: `Başlatan: ${r.requested_by}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
       r.environment, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
@@ -541,7 +542,8 @@ function shell(page, content) {
       group("3 · Sonuçlar"), link("#/history", "history", "Koşum geçmişi"), has("ai") && link("#/proposals", "check", "Öneriler"),
       group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
       can("admin") && link("#/integrations", "integrations", "Entegrasyonlar"), link("#/settings", "settings", "Ayarlar"),
-      h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
+      h("div", { class: "user" }, h("span", {}, `${me.username} · ${me.role}`),
+        h("button", { type: "button", title: "Çıkış", onclick: logout }, icon("logout"), h("span", {}, "Çıkış")))),
     h("main", {}, topBar(page), content));
   return frame;
 }
