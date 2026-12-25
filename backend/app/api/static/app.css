@@ -145,3 +145,4 @@ details pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 img.phone { max-height: 70vh; max-width: 100%; border: 1px solid #3a4470; border-radius: 16px; cursor: crosshair; }
 img.phone.busy { opacity: .5; cursor: wait; }
 .recorder ol { flex: 1; min-width: 240px; }
+button.back { margin-bottom: 12px; }

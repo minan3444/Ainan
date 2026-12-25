@@ -34,6 +34,8 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 030 | Mobil: Appium (W3C WebDriver) httpx ile doğrudan; istemci kütüphanesi yok. Cihaz yalnız koşan makinenin ayarında tanımlı; cihaz başına tek koşum; platform test dosyasında | Yeni bağımlılık yok; test yazan sunucu adresi seçemez; Android ve iOS aynı senaryo biçimi | Kabul |
 | 031 | Uygulama içi kayıt: web kaydı sunucunun ekranında (yalnız yerel istek) veya `--record` ile izin veren ajanda; mobil kayıt cihaz ekran görüntüsüne tıklayarak, her adım koşum runner'ından geçer. Kayıtlar yalnız bellekte | Sunucu başka bilgisayarda pencere açamaz; yazılan değerler veritabanına girmez | Kabul |
 | 032 | Cihazlar uygulamadan da eklenir (yalnız yönetici, denetim kaydına yazılır), ayar dosyasındakilerle birleşir; aynı https kuralı. Uzak ajan yalnız kendi ayarını kullanır | Dosya düzenlemeden cihaz havuzu; test yazan adres seçemez | Kabul |
+| 033 | Yedek: SQLite'ın tutarlı kopyası + kanıtlar; ana anahtar varsayılan olarak hariç; sunucu veritabanları kendi araçlarıyla | Anahtar ile veri aynı dosyada durmasın | Kabul |
+| 034 | Hata nedeni yalnız kural tabanlı "öneri"; sonucu etkilemez, saklanmaz. AI taslağında adsız `role` hedefi reddedilir | Karar insanda; adsız rol kararsız test üretiyor | Kabul |
 | 027 | LDAP: ara-sonra-bağlan, yalnız ldaps, rol/ekip gruptan; yerel hesap öncelikli (acil erişim) | Kurum hesabı; dizin çökünce yönetici girebilsin | Kabul |
 
 ## Tehdit modeli (ilk sürüm)

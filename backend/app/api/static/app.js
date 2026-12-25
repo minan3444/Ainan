@@ -264,6 +264,7 @@ async function runPage(id) {
     head(`${run.test} (v${run.version})`, badge(run.status)),
     h("p", { class: "muted" }, `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`),
     run.error && h("p", { class: "notice" }, run.error),
+    run.cause && h("p", { class: "muted" }, `Olası neden (öneri): ${run.cause}`),
     run.status === "queued" && run.platform !== "web" && h("p", { class: "muted" },
       `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`),
     run.tries > 1 && h("p", { class: "muted" }, `Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`),
@@ -302,6 +303,18 @@ function teamPicker() {
   return picker;
 }
 
+// Ayrıntı ekranlarında "Geri": uygulama içinde gezildiyse önceki ekran, doğrudan açıldıysa üst liste.
+let moves = 0;
+window.addEventListener("hashchange", () => { moves += 1; });
+function backLink(page) {
+  const parents = { runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
+    suites: "#/suites", plans: "#/plans" };
+  const detail = page === "record" || location.hash.split("/")[2];
+  if (!detail || !parents[page]) return null;
+  return h("button", { type: "button", class: "back",
+    onclick: () => { if (moves) history.back(); else location.hash = parents[page]; } }, "← Geri");
+}
+
 function shell(page, content) {
   const link = (hash, name, label) => h("a", { href: hash, "aria-current": page === hash.slice(2) && "page" }, icon(name), label);
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
@@ -314,7 +327,7 @@ function shell(page, content) {
       can("admin") && link("#/audit", "audit", "Denetim kaydı"), can("admin") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/settings", "settings", "Ayarlar"),
       link("#/manage", "manage", "Yönetim"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
-    h("main", {}, content));
+    h("main", {}, backLink(page), content));
 }
 
 function showLogin() {

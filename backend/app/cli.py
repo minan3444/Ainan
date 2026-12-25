@@ -15,10 +15,12 @@
 import argparse
 import getpass
 import os
+import sqlite3
 import sys
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -31,7 +33,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters import agent as agent_client
-from app.adapters import audit, database, directory, planning, plugins, report, repository, retention, security
+from app.adapters import audit, backup, database, directory, planning, plugins, report, repository, retention, security
 from app.adapters.db import Plan, Run, connect, migrate
 from app.adapters.recorder import record
 from app.adapters.files import ROOT, load_config, load_test
@@ -252,6 +254,24 @@ def record_scenario(url: str, out: Path, name: str) -> int:
     return 0
 
 
+def backup_data(folder: Path, with_key: bool) -> int:
+    url = database_url()
+    out = backup.create(ROOT, url, folder, with_key)
+    print(f"Yedek alındı: {out}")
+    if not url.drivername.startswith("sqlite"):
+        print("UYARI: sunucu veritabanı yedeğe GİRMEDİ; veritabanının kendi yedekleme aracını kullanın.")
+    if not with_key:
+        print("Ana anahtar (data/master.key veya TAP_MASTER_KEY) yedekte yok; ayrıca saklayın.")
+    print("Yedek, ekran görüntüleri içerir: yetkisiz kişilerin erişemeyeceği bir yerde tutun.")
+    return 0
+
+
+def restore_data(source: Path, force: bool) -> int:
+    count = backup.restore(ROOT, database_url(), source, force)
+    print(f"{count} dosya geri yüklendi. Şimdi: tap init")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tap")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -268,6 +288,12 @@ def main(argv=None) -> int:
     commands.add_parser("db")
     commands.add_parser("cleanup")
     commands.add_parser("plugins")
+    backup_command = commands.add_parser("backup", help="veritabanı ve kanıtları yedekle")
+    backup_command.add_argument("folder", type=Path)
+    backup_command.add_argument("--with-key", action="store_true", help="ana anahtarı da koy (güvenli yere)")
+    restore_command = commands.add_parser("restore", help="yedekten geri yükle (uygulama kapalıyken)")
+    restore_command.add_argument("file", type=Path)
+    restore_command.add_argument("--force", action="store_true")
     commands.add_parser("ldap").add_argument("username", nargs="?")
     plan_command = commands.add_parser("plan")
     plan_command.add_argument("name")
@@ -287,12 +313,14 @@ def main(argv=None) -> int:
                                help="uygulamadan istenen kayıtlar bu bilgisayarda açılsın")
     args = parser.parse_args(argv)
     load_dotenv(ROOT / ".env")  # var olan ortam değişkenleri ezilmez
-    database_commands = {"init": init, "db": check_database, "cleanup": cleanup,
+    database_commands = {"init": init, "db": check_database,
+                         "backup": lambda: backup_data(args.folder, args.with_key),
+                         "restore": lambda: restore_data(args.file, args.force), "cleanup": cleanup,
                          "user": lambda: add_user(args.username, args.role)}
     if args.command in database_commands:
         try:
             return database_commands[args.command]()
-        except (ValueError, SQLAlchemyError) as exc:
+        except (ValueError, OSError, sqlite3.Error, zipfile.BadZipFile, SQLAlchemyError) as exc:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2
     if args.command == "agent":

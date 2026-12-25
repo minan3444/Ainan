@@ -57,6 +57,16 @@ Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekm
 İstek tarayıcının çerezleriyle gider (önceki adımlarda giriş yapılmışsa oturumlu olur). Adres `allowed_hosts`
 listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Yalnız web senaryolarında.
 
+## Yedek alma ve geri dönüş
+```
+tap backup D:\yedek            # veritabanı (SQLite) + koşum kanıtları + ayar kopyası; uygulama açıkken de alınabilir
+tap restore D:\yedek\tap-yedek-....zip [--force]   # uygulama KAPALIYKEN; ardından: tap init
+```
+- **Ana anahtar** (`data/master.key` veya `TAP_MASTER_KEY`) yedeğe girmez; ayrıca ve güvenli saklayın, yoksa kayıtlı
+  API anahtarı çözülemez. Tek dosyada istiyorsanız `--with-key` (dosyayı ona göre koruyun).
+- PostgreSQL / SQL Server / MySQL / Oracle veritabanı bu komutla yedeklenmez; veritabanının kendi aracını kullanın.
+- Geri yüklemede var olan veritabanı silinmez, `.eski` uzantısıyla saklanır. Ayar dosyası geri yazılmaz.
+
 ## Kayıt ederek senaryo oluşturma
 **Uygulama içinden:** Testler → **Kayıt ile oluştur**. Kayıt bitince senaryo düzenleyicide açılır; inceleyip
 **Kaydet**'e basın. Tasarımcı yetkisi gerekir.

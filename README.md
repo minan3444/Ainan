@@ -75,6 +75,7 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 | `tap record https://... --out t.yaml` | tarayıcıda yaparak senaryo oluştur |
 | `tap run tests\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
 | `tap plan "gece" --junit r.xml` | planı koş, rapor yaz |
+| `tap backup <klasör>` / `tap restore <dosya>` | yedek alma ve geri yükleme |
 | `tap agent --server https://... [--record]` | uzak koşum makinesi (`--record`: kayıt da bu bilgisayarda açılsın) |
 | `tap db` / `tap ldap` / `tap plugins` | bağlantı ve ayar denetimi |
 | `python -m pytest -q` | testler (`pip install pytest`) |

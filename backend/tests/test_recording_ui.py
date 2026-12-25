@@ -2,6 +2,7 @@
 import base64
 import contextlib
 import dataclasses
+import re
 import socket
 import threading
 import time
@@ -156,6 +157,7 @@ def signed_in_browser(built):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     built.user_middleware[-1].kwargs["allowed_hosts"].append("127.0.0.1")
+    built.middleware_stack = None  # daha önce istek aldıysa yeni adres listesiyle yeniden kurulsun
     server = uvicorn.Server(uvicorn.Config(built, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run)
     thread.start()
@@ -267,3 +269,16 @@ def test_devices_screen_in_the_browser(app):  # noqa: F811
         page.once("dialog", lambda dialog: dialog.accept())
         page.get_by_role("button", name="Kaldır").click()
         expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()
+
+
+def test_back_button_on_detail_screens(app):  # noqa: F811
+    admin = client(app, "admin")
+    test_id = admin.post("/api/tests", json={"source": fake_record(None, "", "Geri denemesi", None)}).json()["id"]
+    with signed_in_browser(app) as page:  # kayıt ekranında açılır
+        page.get_by_role("button", name="← Geri").click()
+        expect(page.get_by_role("link", name="Geri denemesi")).to_be_visible()
+        expect(page.get_by_role("button", name="← Geri")).to_have_count(0)  # liste ekranında yok
+        page.get_by_role("link", name="Geri denemesi").click()
+        page.get_by_role("button", name="← Geri").click()
+        expect(page).to_have_url(re.compile(r"#/tests$"))
+    assert test_id

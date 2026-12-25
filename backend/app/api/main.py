@@ -25,6 +25,7 @@ from app.adapters.vault import Vault
 from app.api import agents, devices, recording, manage, planning
 from app.api.throttle import LoginThrottle
 from app.application.generate import draft_test
+from app.domain.failure import likely_cause
 from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
@@ -269,7 +270,9 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             run = session.get(Run, job)
             if not run:
                 raise LookupError("koşum bulunamadı")
-            return {**run_summary(run), "error": run.error, "steps": [
+            cause = likely_cause(run.status, [run.error, *(s.error for s in run.steps if not s.passed)],
+                                 run.tries)
+            return {**run_summary(run), "error": run.error, "cause": cause, "steps": [
                 {"number": s.number, "description": s.description, "passed": s.passed,
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
                  "evidence": s.evidence}

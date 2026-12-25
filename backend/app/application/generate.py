@@ -12,7 +12,7 @@ Eylemler: goto(url), fill(target, value), click(target), hover(target), select(t
 press(target, value=Enter|Tab|Escape), assert_visible(target), assert_hidden(target),
 assert_text(target, value), assert_url(value=adres parçası), back(), swipe(value=up|down).
 API doğrulaması için: assert_response(url, method, body, status, value=yanıtta geçen metin).
-target alanlarından tam biri: role (+name), label, text, test_id, css (son çare).
+target alanlarından tam biri: role (+name, zorunlu), label, text, test_id, css (son çare).
 Kurallar:
 - goto url'i her zaman "{{base_url}}" olmalı.
 - Yalnızca sayfa özetinde gördüğün veya kullanıcının söylediği öğeleri kullan; uydurma.
@@ -28,6 +28,8 @@ def _parse(reply: str, sentence: str) -> TestCase:
     for step in case.steps + case.teardown:
         if step.action == "use":
             raise ValueError("use eylemi kullanılamaz")
+        if step.target and step.target.role and not step.target.name:
+            raise ValueError("role hedefinde name zorunlu (adsız rol birçok öğeyle eşleşir)")
         if step.action == "goto" and step.url != "{{base_url}}":
             raise ValueError('goto url "{{base_url}}" olmalı')
         match = SECRET.search(step.value or "")
