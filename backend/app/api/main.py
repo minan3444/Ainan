@@ -12,15 +12,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, proposals, report, repository, scope, security, stats
-from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
+from app.adapters import ai, audit, directory, planning as batches, report, repository, scope, security, stats
+from app.adapters.db import AuditEntry, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml, to_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
-from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
 from app.api import agents, devices, recording, manage, planning, drafting, healing
 from app.api.throttle import LoginThrottle
