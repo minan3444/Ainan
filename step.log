@@ -40,3 +40,4 @@
 [25.12] 37 Yapay zekâ zaman aşımı "bağlanılamadı" yerine "yanıt vermedi" diye bildiriliyor | test_ai | bu commit
 [25.12] 38 Geri butonu; hata nedeni önerisi (11.5); AI taslağında adsız rol reddi (5.4); tap backup / restore (13.3) | test_backup_failure, tarayıcı testi | bu commit
 [25.12] 39 Genel bakış yeniden tasarlandı: tek ekran, tam genişlik, duyarlı menü, halka + kalma nedenleri + sekmeler; liste sayfalarında tablo kayar | tarayıcıda 4 boyut, yerleşim testi | bu commit
+[25.12] 40 Ekip kullanımı: set/plan/blok adı ekip içinde tekil (0017), set ve plan silme, testlerden seçerek set, listede arama, "Ekip" sütunu, ilk ekip seçili | ekip + tarayıcı testleri, veritabanı kopyasında geçiş | bu commit

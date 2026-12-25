@@ -199,7 +199,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": t.id, "name": t.name, "screen": t.screen, "tags": t.tags,
+            return [{"id": t.id, "team_id": t.project_id, "name": t.name, "screen": t.screen, "tags": t.tags,
                      "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}

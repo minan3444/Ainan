@@ -11,13 +11,16 @@ def _named(db: Session, model, item_id: int | None, name: str):
     item = model() if item_id is None else db.get(model, item_id)
     if not item:
         raise LookupError("kayıt bulunamadı")
-    # Adlar tüm ekiplerde tekildir; başka ekibinkini göremese de çakışma söylenir.
-    other = db.scalar(select(model).where(model.name == name).execution_options(all_teams=True))
+    # Ekibe ait kayıtlarda ad ekip içinde, diğerlerinde (ortam) genelde tekildir.
+    query = select(model).where(model.name == name).execution_options(all_teams=True)
+    if hasattr(model, "project_id"):
+        if item_id is None:
+            item.project_id = new_item_team(db)
+        query = query.where(model.project_id == item.project_id)
+    other = db.scalar(query)
     if other and other.id != item_id:
-        raise ValueError("bu ad zaten kullanılıyor (başka bir ekipte olabilir)")
+        raise ValueError("bu ad zaten kullanılıyor")
     item.name = name
-    if item_id is None and hasattr(model, "project_id"):
-        item.project_id = new_item_team(db)
     return item
 
 

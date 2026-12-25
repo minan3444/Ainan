@@ -105,7 +105,12 @@ def run_plan(name: str, junit: Path | None) -> int:
     db, config = connect(database_url()), load_config()
     db.configure(info={"four_eyes": config.four_eyes})
     with db.begin() as session:
-        plan = session.scalar(select(Plan).where(Plan.name == name))
+        found = session.scalars(select(Plan).where(Plan.name == name)).all()
+        if len(found) > 1:
+            print(f"HATA: {name} adlı plan birden çok ekipte var; --server ve ekip anahtarıyla çalıştırın",
+                  file=sys.stderr)
+            return 2
+        plan = found[0] if found else None
         if not plan:
             print(f"HATA: plan bulunamadı: {name}", file=sys.stderr)
             return 2

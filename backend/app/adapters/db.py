@@ -213,9 +213,10 @@ class AuditLock(Base):
 class Block(Base):
     """Senaryolarda tekrar kullanılan adım grubu."""
     __tablename__ = "blocks"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_blocks_team_name"),)
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
-    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    name: Mapped[str] = mapped_column(Unicode(100))
     steps: Mapped[list] = mapped_column(JsonText, default=list)
 
 
@@ -239,9 +240,10 @@ class LlmSettings(Base):
 
 class Suite(Base):
     __tablename__ = "suites"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_suites_team_name"),)
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
-    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    name: Mapped[str] = mapped_column(Unicode(100))
     screen: Mapped[str] = mapped_column(Label(100), default="", nullable=True)
     tag: Mapped[str] = mapped_column(Label(50), default="", nullable=True)
     test_ids: Mapped[list] = mapped_column(JsonText, default=list)
@@ -249,9 +251,10 @@ class Suite(Base):
 
 class Plan(Base):
     __tablename__ = "plans"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_plans_team_name"),)
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
-    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    name: Mapped[str] = mapped_column(Unicode(100))
     environment_id: Mapped[int] = mapped_column(ForeignKey("environments.id"))
     suite_ids: Mapped[list] = mapped_column(JsonText, default=list)
     # Zamanlama: sunucu saatiyle "SS:DD" ve günler (0=Pazartesi)

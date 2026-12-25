@@ -275,14 +275,38 @@ async function testsPage() {
   const screen = h("select", { "aria-label": "Ekran" }, options(unique(tests.map((t) => t.screen)).map((s) => [s, s]), "Tüm ekranlar"));
   const count = h("span", { class: "muted" });
   const list = h("div");
+  const designer = can("designer");
+  const chosen = new Set(); // süzgeç değişse de seçim korunur
+  const chosenCount = h("b", {}, "0 seçili");
+  const setName = h("input", { "aria-label": "Yeni set adı", placeholder: "Set adı (ör. Regresyon)" });
+  const picked = () => { chosenCount.textContent = `${chosen.size} seçili`; selection.hidden = !chosen.size; };
+  const createSet = action(notice, async () => {
+    await api("/suites", "POST", { name: setName.value, test_ids: [...chosen] });
+    location.hash = "#/suites";
+  });
+  const selection = h("div", { class: "actions selection", hidden: "" }, chosenCount, setName,
+    h("button", { class: "primary", onclick: createSet }, "Seçilenlerden set oluştur"));
+  const pick = (test) => {
+    const box = h("input", { type: "checkbox", "aria-label": `${test.name} seç` });
+    box.checked = chosen.has(test.id);
+    box.addEventListener("change", () => { chosen[box.checked ? "add" : "delete"](test.id); picked(); });
+    return box;
+  };
   const filter = () => {
     const words = search.value.toLocaleLowerCase("tr");
     const shown = tests.filter((t) => (!screen.value || t.screen === screen.value)
       && [t.name, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
     count.textContent = `${shown.length} / ${tests.length} test`;
-    list.replaceChildren(table(["Test", "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
-      shown.map((t) => [h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
-        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor")), t.screen, t.tags.join(", "),
+    const every = h("input", { type: "checkbox", "aria-label": "Görünen testlerin hepsini seç" });
+    every.checked = shown.length > 0 && shown.every((t) => chosen.has(t.id));
+    every.addEventListener("change", () => {
+      shown.forEach((t) => chosen[every.checked ? "add" : "delete"](t.id));
+      picked();
+      filter();
+    });
+    list.replaceChildren(table([...(designer ? [every] : []), "Test", ...teamHead(), "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
+      shown.map((t) => [...(designer ? [pick(t)] : []), h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
+        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor")), ...teamCell(t.team_id), t.screen, t.tags.join(", "),
         `v${t.version}`, t.updated_by, when(t.updated_at),
         can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
       "Test bulunamadı."));
@@ -296,6 +320,7 @@ async function testsPage() {
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
     h("div", { class: "actions" }, search, screen, count),
+    selection,
     panel(null, list),
   ];
 }
@@ -382,9 +407,24 @@ function teamPicker() {
   picker.value = me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team") : "";
   picker.addEventListener("change", () => {
     localStorage.setItem("team", picker.value);
-    if (location.hash === "#/" || !location.hash) render(); else location.hash = "#/";
+    // açık kayıt öbür ekibe ait olabilir: ayrıntıdan listeye dönülür
+    const [, page = "", id] = location.hash.split("/");
+    if (id) location.hash = `#/${page}`; else render();
   });
   return picker;
+}
+
+// Birden çok ekibin kayıtları birlikte listelenirken "Ekip" sütunu eklenir.
+const allTeams = () => me.teams.length > 1 && !localStorage.getItem("team");
+const teamHead = () => (allTeams() ? ["Ekip"] : []);
+const teamCell = (id) => (allTeams() ? [me.teams.find((t) => t.id === id)?.name || "—"] : []);
+
+// İlk girişte (veya başka kullanıcıdan kalan seçimde) ilk ekip seçilir; "" = tüm ekipler.
+function chooseTeam() {
+  const stored = localStorage.getItem("team");
+  if (me.teams.length > 1 && stored !== "" && !me.teams.some((t) => String(t.id) === stored)) {
+    localStorage.setItem("team", me.teams[0].id);
+  }
 }
 
 // Ayrıntı ekranlarında "Geri": uygulama içinde gezildiyse önceki ekran, doğrudan açıldıysa üst liste.
@@ -441,7 +481,10 @@ async function render() {
   const current = ++generation;
   const [, page = "", id] = location.hash.split("/");
   try {
-    me = me || await api("/me");
+    if (!me) {
+      me = await api("/me");
+      chooseTeam();
+    }
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);

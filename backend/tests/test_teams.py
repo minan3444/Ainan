@@ -59,11 +59,16 @@ def test_cannot_touch_other_team(teams):
     assert api.put(f"/api/blocks/{other['block']}", json={"name": "x", "steps": [GOTO]}).status_code == 404
     stolen = {"name": "s2", "test_ids": [other["test"]]}
     assert api.post("/api/suites", json=stolen).status_code == 404
-    taken = {"name": "blok-kredi", "steps": [GOTO]}          # ad başka ekipte: açık hata, 500 değil
-    assert api.post("/api/blocks", json=taken).status_code == 422
     uses = ('{"name": "u", "steps": [{"action": "use", "value": "blok-kredi"},'
             ' {"action": "assert_visible", "target": {"label": "Şifre"}}]}')
     assert api.post("/api/tests", json={"source": uses}).status_code == 422
+    # adlar ekip içinde tekildir: başka ekibin adı kullanılabilir, kendi ekibinde yinelenemez
+    for path, body in (("blocks", {"name": "blok-kredi", "steps": [GOTO]}),
+                       ("suites", {"name": "set-kredi"}),
+                       ("plans", {"name": "plan-kredi", "environment_id": 1,
+                                  "suite_ids": [made["kart"]["suite"]]})):
+        assert api.post(f"/api/{path}", json=body).status_code == 201, path
+        assert api.post(f"/api/{path}", json=body).status_code == 422, path
     assert api.get("/api/tests", headers={"X-Project": str(other["team"])}).json()[0]["id"] == made["kart"]["test"]
 
 
@@ -89,3 +94,18 @@ def test_membership_controls_access(teams):
 
 def client_again(made, name):
     return made[name]["api"].get("/api/me")
+
+
+def test_suites_and_plans_can_be_deleted_within_the_team(teams):
+    _, made = teams
+    mine, other = made["kart"], made["kredi"]
+    api = mine["api"]
+    assert api.delete(f"/api/plans/{other['plan']}").status_code == 404
+    assert api.delete(f"/api/suites/{other['suite']}").status_code == 404
+    refused = api.delete(f"/api/suites/{mine['suite']}")
+    assert refused.status_code == 422 and "plan-kart" in refused.json()["detail"]
+    assert api.delete(f"/api/plans/{mine['plan']}").status_code == 200
+    assert api.delete(f"/api/suites/{mine['suite']}").status_code == 200
+    assert api.get("/api/suites").json() == [] and api.get("/api/plans").json() == []
+    assert [b["id"] for b in api.get("/api/batches").json()] == [mine["batch"]]  # geçmiş kalır
+    assert api.get("/api/tests").json()[0]["team_id"] == mine["team"]

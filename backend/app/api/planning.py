@@ -53,7 +53,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.get("/suites")
     def suites(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": s.id, "name": s.name, "screen": s.screen, "tag": s.tag,
+            return [{"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen, "tag": s.tag,
                      "test_ids": s.test_ids, "count": len(planning.suite_tests(session, s))}
                     for s in session.scalars(select(Suite).order_by(Suite.name))]
 
@@ -65,6 +65,10 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     def update_suite(suite_id: int, body: SuiteBody, user: User = require("designer")):
         return write(planning.save_suite, user.username, suite_id, *body.model_dump().values())
 
+    @routes.delete("/suites/{suite_id}")
+    def delete_suite(suite_id: int, user: User = require("designer")):
+        return write(planning.delete_suite, user.username, suite_id)
+
     @routes.post("/suites/{suite_id}/runs", status_code=202)
     def run_suite(suite_id: int, body: SuiteRun, user: User = require("runner")):
         return write(planning.run_suite, user.username, suite_id, body.environment_id,
@@ -73,7 +77,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.get("/plans")
     def plans(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": p.id, "name": p.name, "environment_id": p.environment_id,
+            return [{"id": p.id, "team_id": p.project_id, "name": p.name, "environment_id": p.environment_id,
                      "suite_ids": p.suite_ids, "run_time": p.run_time or "",
                      "run_days": p.run_days, "target": p.target or ""}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
@@ -85,6 +89,10 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.put("/plans/{plan_id}")
     def update_plan(plan_id: int, body: PlanBody, user: User = require("designer")):
         return write(planning.save_plan, user.username, plan_id, *body.model_dump().values())
+
+    @routes.delete("/plans/{plan_id}")
+    def delete_plan(plan_id: int, user: User = require("designer")):
+        return write(planning.delete_plan, user.username, plan_id)
 
     @routes.post("/plans/{plan_id}/runs", status_code=202)
     def run_plan(plan_id: int, user: User = require("runner")):

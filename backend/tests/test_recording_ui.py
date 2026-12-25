@@ -301,3 +301,28 @@ def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # no
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         expect(page.get_by_role("link", name="Testler")).to_be_visible()  # menü simgeye küçülür
+
+
+def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
+    admin = client(app, "admin")
+    for name in ("Kredi başvurusu", "Kredi hesaplama", "Kart limiti"):
+        admin.post("/api/tests", json={"source": fake_record(None, "", name, None)})
+    admin.post("/api/teams", json={"name": "Kredi"})
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Testler").click()
+        expect(page.get_by_label("Ekip", exact=True)).to_have_value("2")  # adı ilk gelen ekip seçili
+        expect(page.get_by_text("Test bulunamadı.")).to_be_visible()      # öbür ekibinkiler görünmez
+        page.get_by_label("Ekip", exact=True).select_option(label="Varsayılan")
+        expect(page.locator("th", has_text="Ekip")).to_have_count(0)
+        page.get_by_label("Test ara").fill("kredi")
+        page.get_by_label("Görünen testlerin hepsini seç").check()
+        expect(page.get_by_text("2 seçili")).to_be_visible()
+        page.get_by_label("Yeni set adı").fill("Regresyon")
+        page.get_by_role("button", name="Seçilenlerden set oluştur").click()
+        row = page.get_by_role("row", name="Regresyon")
+        expect(row).to_contain_text("2")
+        page.get_by_label("Ekip", exact=True).select_option(label="Tüm ekiplerim")
+        expect(page.locator("th", has_text="Ekip")).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.accept())
+        row.get_by_role("button", name="Sil").click()
+        expect(page.get_by_text("Henüz set yok.")).to_be_visible()

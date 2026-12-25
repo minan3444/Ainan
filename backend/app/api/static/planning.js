@@ -10,8 +10,21 @@ function checklist(items, selected) {
     box.checked = selected.includes(id);
     return { box, row: h("label", { class: "check" }, box, label) };
   });
+  const list = h("div", { class: "checklist" }, boxes.map((b) => b.row));
+  let node = list;
+  if (items.length > 8) { // uzun listelerde arama ve toplu seçim
+    const search = h("input", { "aria-label": "Listede ara", placeholder: "Listede ara" });
+    search.addEventListener("input", () => {
+      const words = search.value.toLocaleLowerCase("tr");
+      boxes.forEach((b) => { b.row.hidden = !b.row.textContent.toLocaleLowerCase("tr").includes(words); });
+    });
+    const mark = (value) => () => boxes.filter((b) => !b.row.hidden).forEach((b) => { b.box.checked = value; });
+    node = h("div", { class: "picker" }, h("div", { class: "actions" }, search,
+      h("button", { type: "button", onclick: mark(true) }, "Görünenleri seç"),
+      h("button", { type: "button", onclick: mark(false) }, "Görünenleri bırak")), list);
+  }
   return {
-    node: h("div", { class: "checklist" }, boxes.map((b) => b.row)),
+    node,
     values: () => boxes.filter((b) => b.box.checked).map((b) => Number(b.box.value)),
   };
 }
@@ -31,6 +44,15 @@ async function targetSelect(current) {
   node.value = current || "";
   return node;
 }
+
+// Silme geri alınamaz; geçmiş koşumlar silinmez.
+const removeButton = (notice, path, name) => can("designer") && h("button", {
+  onclick: action(notice, async () => {
+    if (!window.confirm(`"${name}" silinsin mi? Geçmiş koşumlar kalır.`)) return;
+    await api(path, "DELETE");
+    if (location.hash.split("/")[2]) location.hash = `#/${location.hash.split("/")[1]}`; else render();
+  }),
+}, "Sil");
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", ")} ${p.run_time}` : "elle");
@@ -60,10 +82,11 @@ async function suitesPage(id) {
   return [
     head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target),
     notice,
-    panel(null, table(["Set", "Kural", "Test", ""],
-      suites.map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name),
+    panel(null, table(["Set", ...teamHead(), "Kural", "Test", ""],
+      suites.map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name), ...teamCell(s.team_id),
         [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim",
-        s.count, can("runner") && h("button", { onclick: run(s) }, "Çalıştır")]),
+        s.count, h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(s) }, "Çalıştır"),
+          removeButton(notice, `/suites/${s.id}`, s.name))]),
       "Henüz set yok.")),
     can("designer") && panel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
       h("div", { class: "form" }, field("Set adı", name),
@@ -99,10 +122,11 @@ async function plansPage(id) {
   return [
     head("Planlar"),
     notice,
-    panel(null, table(["Plan", "Setler", "Ortam", "Zamanlama", ""],
-      plans.map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), names(p.suite_ids),
+    panel(null, table(["Plan", ...teamHead(), "Setler", "Ortam", "Zamanlama", ""],
+      plans.map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), ...teamCell(p.team_id), names(p.suite_ids),
         environments.find((e) => e.id === p.environment_id)?.name, schedule(p),
-        can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır")]),
+        h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır"),
+          removeButton(notice, `/plans/${p.id}`, p.name))]),
       "Henüz plan yok.")),
     panel("Son toplu koşumlar", table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
       batches.map((b) => [h("a", { href: `#/batches/${b.id}` }, b.title), batchLine(b), b.requested_by, when(b.created_at)]),

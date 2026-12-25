@@ -86,7 +86,7 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
     @routes.get("/blocks")
     def blocks(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": b.id, "name": b.name, "steps": b.steps}
+            return [{"id": b.id, "team_id": b.project_id, "name": b.name, "steps": b.steps}
                     for b in session.scalars(select(Block).order_by(Block.name))]
 
     @routes.post("/blocks", status_code=201)

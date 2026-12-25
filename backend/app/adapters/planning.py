@@ -71,6 +71,24 @@ def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environme
     return plan
 
 
+def delete_plan(db: Session, actor: str, plan_id: int) -> Plan:
+    """Geçmiş koşumlar kalır; yalnız plan tanımı silinir."""
+    plan = _existing(db, Plan, [plan_id], "plan")[0]
+    audit.record(db, actor, "plan.deleted", plan_id=plan.id, name=plan.name)
+    db.delete(plan)
+    return plan
+
+
+def delete_suite(db: Session, actor: str, suite_id: int) -> Suite:
+    suite = _existing(db, Suite, [suite_id], "set")[0]
+    users = [plan.name for plan in db.scalars(select(Plan)) if suite.id in plan.suite_ids]
+    if users:
+        raise ValueError(f"set şu planlarda kullanılıyor: {', '.join(sorted(users))}")
+    audit.record(db, actor, "suite.deleted", suite_id=suite.id, name=suite.name)
+    db.delete(suite)
+    return suite
+
+
 def _new_batch(db: Session, actor: str, title: str, environment_id: int, team: int) -> Batch:
     batch = Batch(id=uuid.uuid4().hex, title=title, environment_id=environment_id, project_id=team,
                   requested_by=actor)
