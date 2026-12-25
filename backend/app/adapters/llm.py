@@ -19,6 +19,8 @@ class LLMError(Exception):
 
 OFFICIAL_CLAUDE = "https://api.anthropic.com"
 UNREACHABLE = "sağlayıcıya bağlanılamadı (adres, ağ/proxy veya sertifika)"
+TIMED_OUT = (f"sağlayıcı {TIMEOUT_SECONDS} saniyede yanıt vermedi; yeniden deneyin "
+             "veya daha hızlı bir model seçin")
 
 
 def tls_context(ca_file: str | None = None) -> ssl.SSLContext:
@@ -69,6 +71,8 @@ class Claude:
                 response = client.messages.create(**request)
         except anthropic.APIStatusError as exc:
             raise _http_error(exc.status_code) from None
+        except anthropic.APITimeoutError:
+            raise LLMError(TIMED_OUT) from None
         except anthropic.APIConnectionError:
             raise LLMError(UNREACHABLE) from None
         if response.stop_reason != "end_turn":
@@ -90,6 +94,10 @@ class _Rest:
                                            verify=tls_context(self.ca_file))
         try:
             response = client.post(self.base_url.rstrip("/") + path, headers=headers, json=body)
+        except httpx.ConnectTimeout:
+            raise LLMError(UNREACHABLE) from None
+        except httpx.TimeoutException:
+            raise LLMError(TIMED_OUT) from None
         except httpx.HTTPError:
             raise LLMError(UNREACHABLE) from None
         if response.status_code != 200:

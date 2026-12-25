@@ -207,3 +207,17 @@ def test_remote_address_must_be_https(db, tmp_path):  # noqa: F811
     with db.begin() as session, pytest.raises(ValueError, match="https"):
         ai.save_settings(session, Vault(tmp_path / "k"), ["http://llm.kurum.test/v1"], "a",
                          "openai_compatible", "qwen", "http://llm.kurum.test/v1", KEY)
+
+
+@pytest.mark.parametrize("error, expected", [
+    (httpx.ReadTimeout("x"), "yanıt vermedi"),
+    (httpx.ConnectTimeout("x"), "bağlanılamadı"),
+    (httpx.ConnectError("x"), "bağlanılamadı"),
+])
+def test_slow_reply_is_not_reported_as_unreachable(error, expected):
+    def fail(request):
+        raise error
+
+    model = Gemini("m", "k", "https://x", http=httpx.Client(transport=httpx.MockTransport(fail)))
+    with pytest.raises(LLMError, match=expected):
+        model.complete("s", "u")
