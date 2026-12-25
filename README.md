@@ -23,6 +23,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Test kullanıcısı havuzu (`accounts`): paralel koşumlar farklı kullanıcı alır; parolalar ortam değişkeninde kalır
 - Onaylı iyileştirme: öğe bulunamayınca "Yeni hedef öner"; yapay zekâya yalnız maskeli öğe adları gider, öneri **Öneriler** sayfasında onaylanmadan hiçbir şey değişmez ve koşum sonucu etkilenmez
 - Özellik paketleri (core / pro / enterprise): `disabled_features` ile kapatma ve imzalı lisans dosyası (`tap license`); kapalı özellik API'de 403 döner, menüde görünmez
+- Sunucuda paralel koşum (`server_parallel`, varsayılan 1); uzak makinelerle daha da çoğaltılır
 - İzleme için `/health`; kalan testte Jira kaydı açan eklenti (`plugins/jira_kaydi`); sıkı kurum ayar örneği (`deploy/tap.regulated.yaml`); GitHub Actions ile otomatik test
 - Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, gereksinim kapsamı, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)

@@ -43,7 +43,7 @@ from app.adapters.execution import open_runner
 from app.adapters.files import ROOT, load_config, load_test
 from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
 from app.adapters.vault import Vault
-from app.adapters.worker import run_one, work
+from app.adapters.worker import run_one, start_workers
 from app.api.main import create_app
 from app.adapters import license
 from app.application import evaluate
@@ -281,8 +281,7 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     db.configure(info={"four_eyes": config.four_eyes})
     stop = threading.Event()
     registry = plugins.load(ROOT / "plugins", config.plugins)
-    worker = threading.Thread(target=work, args=(db, config, artifacts, stop, registry))
-    worker.start()
+    workers = start_workers(db, config, artifacts, stop, registry)
     names = ["127.0.0.1", "localhost", *config.server_names]
     scheme = "https" if cert else "http"
     print(f"Dashboard: {scheme}://{names[-1] if config.server_names else host}:{port}   (durdurmak için Ctrl+C)")
@@ -293,7 +292,8 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
                     ssl_certfile=cert, ssl_keyfile=key)
     finally:
         stop.set()
-        worker.join()
+        for worker in workers:
+            worker.join()
     return 0
 
 

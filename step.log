@@ -57,3 +57,4 @@
 [25.12] 54 9.5 Jira eklentisi; 12.2 /health; 11.6 sıkı kurum ayar örneği; 9.4 GitHub Actions | test_jira_plugin, test_license | bu commit
 [25.12] 55 9.4 CI lint+test+Docker build; DÜZELTME: tap run dosya.yaml bozuktu (eksik import), testi eklendi | test_run | bu commit
 [25.12] 56 Faz 16 listeye eklendi (rakip karşılaştırması); CI: zamanlamaya bağlı test ve lint düzeltmesi | test_recording_ui, test_stats | bu commit
+[25.12] 57 16.3 Sunucuda paralel koşum (server_parallel 1-8, varsayılan 1) | test_parallel | bu commit

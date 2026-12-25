@@ -36,6 +36,7 @@ class Config:
     features: frozenset[str] = frozenset(FEATURES)
     accounts: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)  # havuz -> (kullanıcı, sır adı)
     server_runs: bool = True
+    server_parallel: int = 1
     server_names: tuple[str, ...] = ()
     plugins: dict[str, str] = field(default_factory=dict)
     devices: tuple[Device, ...] = ()
@@ -140,6 +141,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
                   for name, entries in (data.get("accounts") or {}).items()},
         ldap=_directory(data.get("ldap") or {}),
         server_runs=bool(data.get("server_runs", True)),
+        server_parallel=min(8, max(1, int(data.get("server_parallel", 1)))),
         server_names=tuple(data.get("server_names") or ()),
         plugins=dict(data.get("plugins") or {}),
         retries=max(0, min(int(data.get("retries") or 0), 3)),

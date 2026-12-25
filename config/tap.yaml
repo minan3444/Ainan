@@ -42,6 +42,7 @@ ldap:
 # Ağdan erişim: kullanıcıların tarayıcıya yazacağı sunucu adları (tap serve --host ... --cert ... --key ...)
 server_names: []            # ör. [testotomasyon.kurum.local]
 server_runs: true           # false: testleri yalnız uzak makineler koşar
+server_parallel: 1         # sunucuda aynı anda koşum sayısı (1-8); her biri ayrı tarayıcı açar
 
 # Eklentiler (sunucuda kod çalıştırır): yalnız burada adı ve main.py özeti yazılı olan yüklenir.
 # Özetler: tap plugins

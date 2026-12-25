@@ -1,4 +1,4 @@
-"""Kuyruktaki koşumları sırayla çalıştırır."""
+"""Kuyruktaki koşumları çalıştırır; server_parallel kadar koşucu aynı anda çalışır."""
 import threading
 import time
 from datetime import datetime
@@ -70,21 +70,32 @@ def recheck_directory(db: sessionmaker, config: Config) -> None:
 
 
 def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
-         registry: Registry | None = None) -> None:
+         registry: Registry | None = None, housekeeping: bool = True) -> None:
     log.info("worker_started")
     cleaned_on, checked_at = None, 0.0
     while not stop.is_set():
         try:
-            if cleaned_on != datetime.now().date():  # günde bir kez
+            if housekeeping and cleaned_on != datetime.now().date():  # günde bir kez
                 cleaned_on = datetime.now().date()
                 retention.clean(db, artifacts, config.retention_days)
-            if config.ldap and time.monotonic() - checked_at >= config.ldap.recheck_minutes * 60:
+            if housekeeping and config.ldap and time.monotonic() - checked_at >= config.ldap.recheck_minutes * 60:
                 checked_at = time.monotonic()
                 recheck_directory(db, config)
-            planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
+            if housekeeping:
+                planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
             busy = config.server_runs and run_one(db, config, artifacts, registry)
         except Exception:
             log.exception("worker_error")
             busy = False
         if not busy:
             stop.wait(1)
+
+
+def start_workers(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
+                  registry: Registry | None = None) -> list[threading.Thread]:
+    """Koşucu iş parçacıklarını başlatır; bakım işleri (temizlik, zamanlama) yalnız ilkinde."""
+    threads = [threading.Thread(target=work, args=(db, config, artifacts, stop, registry, index == 0))
+               for index in range(config.server_parallel)]
+    for thread in threads:
+        thread.start()
+    return threads
