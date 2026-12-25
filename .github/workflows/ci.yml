@@ -13,6 +13,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -r requirements.lock pytest
       - run: playwright install --with-deps chromium
-      - run: sed -i 's/^browser_channel: msedge/browser_channel:/' config/tap.yaml
-      - run: python -m compileall -q backend/app && for f in backend/app/api/static/*.js; do node --check "$f"; done
+      - run: |
+          sed -i 's/^browser_channel: msedge/browser_channel:/' config/tap.yaml
+      - run: |
+          python -m compileall -q backend/app && for f in backend/app/api/static/*.js; do node --check "$f"; done
       - run: python -m pytest -q
