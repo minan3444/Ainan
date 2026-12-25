@@ -217,7 +217,8 @@ async function settingsPage(id) {
       }) }, "Güncelle")];
     };
     content.environments = () => panel("Ortamlar",
-        h("p", { class: "muted" }, "Adresin sunucusu config/tap.yaml içindeki allowed_hosts listesinde de olmalıdır."),
+        h("p", { class: "muted" }, "Testlerin bu adrese gidebilmesi için sunucusu ayrıca izinli olmalıdır: ",
+          h("a", { href: "#/settings/allowlist" }, "İzin verilen siteler"), "."),
         table(["Ortam", "Başlangıç adresi", "Tarayıcı", ""], environments.map(environmentRow), "Ortam yok."),
         h("div", { class: "actions" }, name, url, h("button", { onclick: addEnvironment }, "Ortam ekle")));
     content.teams = () => panel("Ekipler",
