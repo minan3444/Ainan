@@ -289,7 +289,7 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     workers = start_workers(db, config, artifacts, stop, registry)
     names = ["127.0.0.1", "localhost", *config.server_names]
     scheme = "https" if cert else "http"
-    print(f"Dashboard: {scheme}://{names[-1] if config.server_names else host}:{port}   (durdurmak için Ctrl+C)")
+    print(f"Dashboard: {scheme}://{config.server_names[-1] if config.server_names and host not in names[:2] else host}:{port}   (durdurmak için Ctrl+C)")
     try:
         app = create_app(db, artifacts, names, config,
                          vault, registry)

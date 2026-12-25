@@ -1,5 +1,5 @@
 # Ainan sunucu / ajan imajı. Sürüm, requirements.lock içindeki playwright ile aynı olmalı.
-# DENENMEDİ: bu bilgisayarda Docker ile henüz derlenmedi.
+# Derlendi ve PostgreSQL ile denendi (25.12.2026).
 FROM mcr.microsoft.com/playwright/python:v1.50.0-noble
 WORKDIR /opt/tap
 COPY requirements.lock .

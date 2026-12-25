@@ -1,7 +1,10 @@
 # Kurulum (Windows ve Linux)
 
-Denenme durumu: Windows'ta SQLite ve aynı bilgisayardaki SQL Server 2022 ile çalıştırıldı. Linux, Docker, ayrı veritabanı sunucusu,
-gerçek sertifika ve internetsiz kurulum **henüz denenmedi**.
+Denenme durumu (25.12.2026): Windows'ta SQLite ve aynı bilgisayardaki SQL Server 2022; Windows'ta indirilen paket
+klasöründen temiz kurulum; SQLite yedeği ve geri dönüşü; Linux kapsayıcısında (Docker) PostgreSQL ile kurulum, giriş ve koşum.
+**Henüz denenmedi:** gerçek Linux sunucusu (servis dosyası), ayrı veritabanı sunucusu, gerçek sertifika, internetsiz makine.
+
+İlk açılışta tarayıcı yavaşsa ilk test süre aşımıyla kalabilir; `config/tap.yaml` içinde `timeout_ms: 15000` yapın.
 
 ## 1. Internetsiz pakedi hazırlama (internetli, sunucuyla aynı işletim sistemi ve Python 3.12 olan makinede)
     pip download -r requirements.lock -d paket/            # veritabanı sürücüsü ekleyin: psycopg[binary] | pyodbc | pymysql | oracledb

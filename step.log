@@ -79,3 +79,4 @@
 [25.12] 75 Yapay zekâ ile taslak üretme kullanıcı rehberi (PDF, 14 sayfa, gerçek ekran görüntüleri) | gerçek model ile demo sayfasında üretildi, sayfa taşması yok | docs/Ainan-yapay-zeka-taslak.pdf
 [25.12] 76 SQL Server gerçek sunucuda denendi (yerel SQL Server 2022): IS 0 sorgusu ve eşzamanlı okuma hatası düzeltildi; kurulum belgesine SQL Server bölümü | 252 test SQL Server ve SQLite üzerinde geçti | Claude
 [25.12] 77 Çoklu taslakta uydurma {{secret:...}} ifadesi reddediliyor (scenarios_v2) | test_scenarios geçti | Claude
+[25.12] 78 Temiz kurulum (paket klasöründen), yedek/geri yükleme, Linux+PostgreSQL denemesi; tap serve adres yazdırma düzeltildi; örnek ayarlara integration_hosts | Linux koşumu geçti, geri yüklemede kayıtlar aynı | Claude
