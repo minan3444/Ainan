@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from app.adapters import repository, stats
-from app.adapters.db import Agent, Run, now
+from app.adapters.db import Agent, now
 from test_platform import SOURCE, client, db, app  # noqa: F401  (fixtures)
 
 

@@ -314,6 +314,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         expect(page.get_by_text("Test bulunamadı.")).to_be_visible()      # öbür ekibinkiler görünmez
         page.get_by_label("Ekip", exact=True).select_option(label="Varsayılan")
         expect(page.locator("th", has_text="Ekip")).to_have_count(0)
+        expect(page.get_by_role("cell", name="Kart limiti", exact=True)).to_be_visible()  # yeni liste geldi
         page.get_by_label("Test ara").fill("kredi")
         page.get_by_label("Görünen testlerin hepsini seç").check()
         expect(page.get_by_text("2 seçili")).to_be_visible()
