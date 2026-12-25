@@ -195,3 +195,18 @@ def test_run_from_the_test_page(server, db):  # noqa: F811
         browser.close()
     with db.begin() as session:
         assert session.scalars(select(TestVersion)).all().__len__() == 1  # değişiklik yoksa yeni sürüm yok
+
+
+def test_run_button_stays_visible_on_a_narrow_screen(server, db):  # noqa: F811
+    with db.begin() as session:
+        repository.save_test(session, SOURCE.replace("Login başarılı", "Uzun " * 12), "admin")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 800, "height": 700})
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.goto(f"{server}/#/tests")
+        expect(page.get_by_role("button", name="Çalıştır")).to_be_in_viewport(ratio=1)
+        browser.close()
