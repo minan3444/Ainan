@@ -80,3 +80,5 @@
 [25.12] 76 SQL Server gerçek sunucuda denendi (yerel SQL Server 2022): IS 0 sorgusu ve eşzamanlı okuma hatası düzeltildi; kurulum belgesine SQL Server bölümü | 252 test SQL Server ve SQLite üzerinde geçti | Claude
 [25.12] 77 Çoklu taslakta uydurma {{secret:...}} ifadesi reddediliyor (scenarios_v2) | test_scenarios geçti | Claude
 [25.12] 78 Temiz kurulum (paket klasöründen), yedek/geri yükleme, Linux+PostgreSQL denemesi; tap serve adres yazdırma düzeltildi; örnek ayarlara integration_hosts | Linux koşumu geçti, geri yüklemede kayıtlar aynı | Claude
+[25.12] 79 Güvenlik güncellemesi: anthropic 0.87.0, certifi 2026.10.18, cryptography 49.0.0 | 252 test geçti, görüntü testi bir kez kaldı, tekrarında geçti | Claude
+[25.12] 80 Fonksiyonel test senaryoları (docs/fonksiyonel-testler.xlsx, 65 senaryo) | otomatik test adları doğrulandı | Claude
