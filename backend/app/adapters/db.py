@@ -6,7 +6,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config as AlembicConfig
 from sqlalchemy import (DateTime, ForeignKey, Identity, Unicode, UnicodeText, UniqueConstraint,
-                        create_engine, event, true)
+                        create_engine, event, false, true)
 from sqlalchemy.dialects import mssql, mysql, oracle
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import (DeclarativeBase, Mapped, Session, mapped_column, relationship,
@@ -123,6 +123,18 @@ class TestVersion(Base):
     approved_by: Mapped[str | None] = mapped_column(Unicode(64))
     approved_source: Mapped[str | None] = mapped_column(UnicodeText)
     test: Mapped[Test] = relationship(back_populates="versions")
+
+
+class Device(Base):
+    """Uygulamadan eklenen mobil cihaz; tüm ekipler ortak kullanır."""
+    __tablename__ = "devices"
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100), unique=True)
+    platform: Mapped[str] = mapped_column(Unicode(10))
+    server: Mapped[str] = mapped_column(Unicode(300))
+    capabilities: Mapped[dict] = mapped_column(JsonText)
+    screenshots: Mapped[bool] = mapped_column(default=False, server_default=false())
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 class Agent(Base):

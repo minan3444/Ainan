@@ -99,7 +99,10 @@ bağlı olduğu makineye kurulur.
 | iOS | **macOS** ve Xcode, Appium, `appium driver install xcuitest` (gerçek cihaz için Apple geliştirici imzası) |
 
 1. Cihazı bağlayın veya emülatörü/simülatörü açın, `appium` sunucusunu başlatın.
-2. O makinedeki `config/tap.yaml` içine cihazı yazın:
+2. **Uygulamadan (önerilen):** yönetici **Cihazlar** ekranında ad, platform, Appium adresi ve uygulama kimliğini
+   girip **Bağlantıyı dene** der. Bu cihazları sunucu kullanır. Appium başka makinedeyse adres `https` olmalıdır.
+   Durum sütununda "Hazır" yalnız Appium'un yanıt verdiğini gösterir; cihazın bağlı olduğunu deneme doğrular.
+   **Ayar dosyasından:** uzak koşum makinesine bağlı cihazlar o makinedeki `config/tap.yaml` içine yazılır:
 ```yaml
 devices:
   pixel-emulator:

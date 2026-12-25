@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from yaml import YAMLError
 
-from app.adapters import audit, devices
+from app.adapters import audit, inventory
 from app.adapters.db import Agent, Environment, User
 from app.adapters.files import Config, load_yaml
 from app.adapters.logs import log, redact
@@ -169,12 +169,13 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
 
     @routes.get("/options")
     def options(request: Request, user: User = require("designer")):
-        free = devices.free_platforms(config.devices)
+        everything = inventory.effective(db, config).devices
+        state = inventory.states(everything)
         with db.begin() as session:
             names = recording_agents(session)
         return {"local": is_local(request), "agents": names, "secrets": sorted(config.secrets.bindings),
-                "devices": [{"name": d.name, "platform": d.platform, "free": d.platform in free}
-                            for d in config.devices]}
+                "devices": [{"name": d.name, "platform": d.platform, "state": state[d.name]}
+                            for d in everything]}
 
     # --- web ---
     @routes.post("/web", status_code=201)
@@ -248,7 +249,7 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
 
     @routes.post("/mobile", status_code=201)
     def start_mobile(body: MobileStart, user: User = require("designer")):
-        device = next((d for d in config.devices if d.name == body.device), None)
+        device = next((d for d in inventory.effective(db, config).devices if d.name == body.device), None)
         if not device:
             raise LookupError("cihaz bulunamadı")
         if any(owner == user.id for owner, _, _ in store.mobile.values()):

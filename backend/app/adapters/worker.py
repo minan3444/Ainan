@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import devices, directory, library, notify, planning, plugins, repository, retention, security
+from app.adapters import devices, directory, inventory, library, notify, planning, plugins, repository, retention, security
 from app.adapters.db import Locator, Run, now
 from app.adapters.execution import execute
 from app.adapters.files import Config
@@ -17,6 +17,7 @@ from tap_sdk import Registry, RunFinished
 def run_one(db: sessionmaker, config: Config, artifacts,
             registry: Registry | None = None) -> bool:
     """Bir iş çalıştırır. Kuyruk boşsa False döner."""
+    config = inventory.effective(db, config)  # uygulamadan eklenen cihazlar dahil
     with db.begin() as session:
         run = repository.claim_next(session, platforms=devices.free_platforms(config.devices))
         if not run:

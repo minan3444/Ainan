@@ -12,7 +12,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Tıklayarak senaryo: uygulamada **Kayıt ile oluştur** (web tarayıcısı veya Android / iOS cihaz ekranı); komut satırından `tap record`
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama, API yanıtı doğrulama
-- Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme)
+- Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme); **Cihazlar** ekranından ekleme, durum ve bağlantı denemesi
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi
 - Genel bakış: dönem / ortam / ekran süzgeci, önceki döneme göre değişim, en çok kalan, kararsız ve en yavaş testler, makine durumu

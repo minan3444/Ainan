@@ -36,3 +36,4 @@
 [25.12] 33 Pipeline komutu: sonuç beklerken kopan bağlantı yeniden denenir (yük altında test_https bununla kalmıştı) | 159 test | bu commit
 [25.12] 34 AÇIK: bir tam test koşumu test_data_reports veri satırı testinde takıldı; 6 tekrarda oluşmadı, neden bilinmiyor | - | bu commit
 [25.12] 35 Uygulama içinden kayıt: web (yerel / --record ajan) ve mobil (cihaz ekranına tıklayarak) | tarayıcı testleri, sahte Appium; gerçek cihaz DENENMEDİ | bu commit
+[25.12] 36 Cihazlar ekranı (ekle/düzenle/kaldır, durum, bağlantı denemesi), boş liste adımları, makine listesinde açık/kapalı, migration 0016 | tarayıcı testleri, sahte Appium | bu commit

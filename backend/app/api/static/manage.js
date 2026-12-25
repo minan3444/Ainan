@@ -3,6 +3,15 @@ const ROLE_NAMES = { viewer: "İzleyici", runner: "Koşucu", designer: "Tasarım
 
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
 
+// Ajan boştayken birkaç saniyede bir iş ister; koşum sırasında da kalp atışı yollar.
+function machineState(m) {
+  if (m.kind === "pipeline") return "—";
+  const online = m.active && m.last_seen && Date.now() - new Date(m.last_seen) < 60000;
+  return h("span", { class: `badge ${online ? "passed" : "failed"}` }, online ? "Açık" : "Kapalı");
+}
+
+const CAPABILITY_NAMES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt" };
+
 // Anahtar yalnız oluşturulduğu anda gösterilir.
 async function machinesPanel(teams, notice) {
   const machines = await api("/agents");
@@ -31,14 +40,15 @@ async function machinesPanel(teams, notice) {
     active.checked = m.active;
     const groupName = h("input", { "aria-label": `${m.name} grubu`, value: m.group || "" });
     groupName.hidden = m.kind === "pipeline";
-    return [m.name, KINDS[m.kind], groupName, m.last_seen ? when(m.last_seen) : "hiç", active,
+    const can_ = (m.platforms || "").split(",").map((p) => CAPABILITY_NAMES[p]).filter(Boolean).join(", ");
+    return [m.name, KINDS[m.kind], machineState(m), can_ || "—", groupName, m.last_seen ? when(m.last_seen) : "hiç", active,
       h("button", { onclick: action(notice, async () => {
         await api(`/agents/${m.id}`, "PUT", { group: groupName.value, active: active.checked });
         notice.textContent = "Makine güncellendi";
       }) }, "Kaydet")];
   };
   return panel("Koşum makineleri ve pipeline anahtarları",
-    table(["Ad", "Tür", "Grup", "Son görülme", "Etkin", ""], machines.map(row), "Henüz uzak makine yok; testler sunucuda koşar."),
+    table(["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin", ""], machines.map(row), "Henüz uzak makine yok; testler sunucuda koşar."),
     h("div", { class: "actions" }, kind, name, group, team, h("button", { onclick: add }, "Anahtar oluştur")),
     created);
 }

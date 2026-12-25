@@ -11,13 +11,14 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
-from app.adapters import agent as agent_client, devices, recorder
+from app.adapters import agent as agent_client, devices, inventory, recorder
+from app.adapters.worker import run_one
 from app.adapters.files import load_config, parse_test
 from app.adapters.mobile_recorder import elements, target_at
 from app.adapters.runners.mobile import ELEMENT, DriverError
 from app.api import recording
 from app.api.main import create_app
-from test_mobile import FakeAppium, appium, phone  # noqa: F401  (fixtures)
+from test_mobile import MOBILE, FakeAppium, appium, phone  # noqa: F401  (fixtures)
 from test_platform import PASSWORD, client, db, app  # noqa: F401  (fixtures)
 
 XML = """<?xml version="1.0" encoding="UTF-8"?><hierarchy>
@@ -73,7 +74,7 @@ def device_app(app, db, tmp_path, monkeypatch):  # noqa: F811
 def test_clicking_on_the_device_screen_builds_a_runnable_scenario(device_app):
     built, config = device_app
     designer = client(built, "admin")
-    assert designer.get("/api/record/options").json()["devices"][0]["free"]
+    assert designer.get("/api/record/options").json()["devices"][0]["state"] in ("ready", "offline")
     session = designer.post("/api/record/mobile", json={"device": "telefon", "environment_id": 1}).json()
     base = f"/api/record/mobile/{session['id']}"
     assert devices.free_platforms(config.devices) == ["web"]  # kayıt sürerken cihaz dolu
@@ -204,3 +205,65 @@ def test_mobile_recording_screen_in_the_browser(device_app):
         expect(page.get_by_text("Görünür olmalı Giriş")).to_be_visible()
         page.get_by_role("button", name="Bitir ve düzenleyicide aç").click()
         save_in_editor(page, "Kaydedilen mobil senaryo")
+
+
+def test_admin_adds_a_device_in_the_app_and_runs_use_it(device_app, db, tmp_path):  # noqa: F811
+    built, config = device_app
+    url = config.devices[0].server
+    admin, plain = client(built, "admin"), dataclasses.replace(config, devices=())
+    body = {"name": "emu", "platform": "android", "server": url, "app": "com.kurum.mobil", "udid": "emulator-5554"}
+    assert client(built, "designer").post("/api/devices", json=body).status_code == 403
+    assert admin.post("/api/devices", json={**body, "server": "http://10.0.0.9:4723"}).status_code == 422
+    assert admin.post("/api/devices", json={**body, "name": "telefon"}).status_code == 422  # ayar dosyasında var
+    device_id = admin.post("/api/devices", json=body).json()["id"]
+    listed = {d["name"]: d for d in admin.get("/api/devices").json()}
+    assert listed["emu"]["udid"] == "emulator-5554" and listed["telefon"]["id"] is None
+    assert [d.name for d in inventory.effective(db, plain).devices] == ["emu"]
+    assert admin.post("/api/devices/emu/test").status_code == 200
+    caps = [c for c in FakeAppium.calls if c[0] == "/session"][-1][1]["capabilities"]["alwaysMatch"]
+    assert caps["appium:udid"] == "emulator-5554" and caps["appium:appPackage"] == "com.kurum.mobil"
+
+    test_id = admin.post("/api/tests", json={"source": MOBILE}).json()["id"]
+    job = admin.post("/api/runs", json={"test_id": test_id, "environment_id": 1}).json()["id"]
+    assert run_one(db, plain, tmp_path)  # yalnız uygulamadan eklenen cihazla koşar
+    assert admin.get(f"/api/runs/{job}").json()["status"] == "passed"
+
+    assert admin.put(f"/api/devices/{device_id}", json={**body, "active": False}).status_code == 200
+    assert inventory.effective(db, plain).devices == ()
+    assert admin.delete(f"/api/devices/{device_id}").status_code == 200
+    assert [d["name"] for d in admin.get("/api/devices").json()] == ["telefon"]
+
+
+def test_unreachable_device_is_shown_as_offline(app):  # noqa: F811
+    admin = client(app, "admin")
+    admin.post("/api/devices", json={"name": "yok", "platform": "ios", "server": "http://127.0.0.1:9"})
+    assert admin.get("/api/devices").json()[0]["state"] == "offline"
+    refused = admin.post("/api/devices/yok/test")
+    assert refused.status_code == 422 and "ulaşılamadı" in refused.json()["detail"]
+
+
+def test_devices_screen_in_the_browser(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()  # kayıt ekranı
+        expect(page.get_by_text("[object")).to_have_count(0)
+        page.get_by_role("link", name="Cihazlar").click()
+        expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()
+        page.get_by_label("Cihaz adı").fill("Pixel emülatör")
+        page.get_by_label("Appium adresi").fill("http://127.0.0.1:9")
+        page.get_by_role("button", name="Cihazı kaydet").click()
+        expect(page.get_by_role("cell", name="Pixel emülatör")).to_be_visible()
+        page.get_by_role("link", name="Yönetim").click()
+        page.get_by_label("Makine adı").fill("vm01")
+        page.get_by_role("button", name="Anahtar oluştur").click()
+        page.get_by_role("link", name="Cihazlar").click()
+        page.get_by_role("link", name="Yönetim").click()
+        expect(page.get_by_role("row", name="vm01").get_by_text("Kapalı")).to_be_visible()
+        page.get_by_role("link", name="Cihazlar").click()
+        expect(page.get_by_text("Kapalı", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Düzenle").click()
+        page.get_by_label("Etkin").uncheck()
+        page.get_by_role("button", name="Cihazı kaydet").click()
+        expect(page.get_by_text("Devre dışı", exact=True)).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="Kaldır").click()
+        expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()

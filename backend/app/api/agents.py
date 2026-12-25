@@ -92,7 +92,7 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         with db.begin() as session:
             stamp = lambda at: at.isoformat() + "Z" if at else None
             return [{"id": a.id, "name": a.name, "kind": a.kind, "group": a.group,
-                     "active": a.active, "team_id": a.project_id,
+                     "active": a.active, "team_id": a.project_id, "platforms": a.platforms or "",
                      "last_seen": stamp(a.last_seen), "expires_at": stamp(a.expires_at)}
                     for a in session.scalars(select(Agent).order_by(Agent.name))]
 

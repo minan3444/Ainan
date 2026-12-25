@@ -38,7 +38,7 @@ async function recordPage() {
 
   // --- mobil ---
   const device = h("select", { "aria-label": "Cihaz" }, options_.devices.map((d) =>
-    h("option", { value: d.name }, `${d.name} (${d.platform === "ios" ? "iOS" : "Android"})${d.free ? "" : " · dolu"}`)));
+    h("option", { value: d.name }, `${d.name} (${PLATFORM_NAMES[d.platform]}) · ${DEVICE_STATES[d.state][1]}`)));
   const startMobile = h("button", { type: "button", class: "primary" }, "Cihazı bağla");
   startMobile.disabled = !options_.devices.length;
   startMobile.addEventListener("click", action(notice, async () => {
@@ -55,7 +55,8 @@ async function recordPage() {
     panel("Web", h("div", { class: "actions" }, url, machine, startWeb),
       machines.length ? null : h("p", { class: "muted" }, "Sunucudan başka bir bilgisayardasınız. Kendi bilgisayarınızda `tap agent --record` çalıştırın.")),
     panel("Android / iOS", h("div", { class: "actions" }, device, startMobile),
-      options_.devices.length ? null : h("p", { class: "muted" }, "Tanımlı cihaz yok (config/tap.yaml, devices). Kurulum: docs/KURULUM.md, Mobil.")),
+      options_.devices.length ? null : h("div", {}, h("p", {}, "Henüz cihaz yok. ",
+        can("admin") ? h("a", { href: "#/devices" }, "Cihaz ekle") : "Yöneticiden cihaz eklemesini isteyin."), deviceSteps())),
     stage,
   ];
 }

@@ -41,6 +41,11 @@ def parse(data: dict) -> tuple[Device, ...]:
     return tuple(found)
 
 
+def is_busy(name: str) -> bool:
+    with _changed:
+        return name in _busy
+
+
 def free_platforms(devices: tuple[Device, ...]) -> list[str]:
     """Şu an iş alınabilecek platformlar; web her zaman vardır."""
     with _changed:

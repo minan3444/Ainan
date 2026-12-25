@@ -62,6 +62,7 @@ const ICONS = {
   audit: "M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4",
   settings: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
   manage: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 5-6 8-6s7 1 8 6",
+  devices: "M7 3h10v18H7zM11 18h2",
   play: "M8 5l11 7-11 7z",
   check: "M5 13l4 4L19 7",
   alert: "M12 4l9 16H3zM12 10v4M12 17v.5",
@@ -310,7 +311,7 @@ function shell(page, content) {
       teamPicker(),
       link("#/", "home", "Genel bakış"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
       link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"),
-      can("admin") && link("#/audit", "audit", "Denetim kaydı"), can("admin") && link("#/settings", "settings", "Ayarlar"),
+      can("admin") && link("#/audit", "audit", "Denetim kaydı"), can("admin") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/settings", "settings", "Ayarlar"),
       link("#/manage", "manage", "Yönetim"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, content));
@@ -346,6 +347,7 @@ async function render() {
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
     else if (page === "record") content = await recordPage();
+    else if (page === "devices") content = await devicesPage();
     else if (page === "blocks") content = await blocksPage(id);
     else if (page === "manage") content = await managePage();
     else if (page === "suites") content = await suitesPage(id);
