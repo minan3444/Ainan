@@ -4,7 +4,7 @@ import re
 FEATURES = ("ai", "recording", "pipeline", "mobile")
 PACKAGES = {"core": (), "pro": ("ai", "recording", "pipeline"), "enterprise": FEATURES}
 PATHS = {
-    "ai": re.compile(r"^/api/(drafts$|settings/ai|proposals|runs/[^/]+/steps/\d+/proposal)"),
+    "ai": re.compile(r"^/api/(drafts$|settings/ai|proposals|runs/[^/]+/(explanation|steps/\d+/proposal))"),
     "recording": re.compile(r"^/api/(agent/)?recordings"),
     "pipeline": re.compile(r"^/api/pipeline"),
     "mobile": re.compile(r"^/api/devices"),

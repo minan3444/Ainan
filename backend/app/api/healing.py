@@ -1,10 +1,12 @@
-"""İyileştirme önerisi uç noktaları. Yapay zekâ yalnız kullanıcı isteyince çağrılır."""
+"""Kalan koşum için yapay zekâ yardımı (açıklama, yeni hedef önerisi). Yalnız kullanıcı isteyince."""
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from app.adapters import proposals
-from app.adapters.db import HealingProposal, Test, User
+from app.adapters.db import HealingProposal, Run, Test, User
+from app.application import explain
 from app.application.heal import ATTEMPTS, PROMPT_VERSION, propose
+from app.domain.failure import likely_cause
 from app.domain.model import Target
 
 
@@ -41,6 +43,30 @@ def router(db, require, provider) -> APIRouter:
             saved = proposals.add(session, job, number, found.target.model_dump(exclude_none=True),
                                   found.confidence, found.reason)
             return {"proposal": view(saved)}
+
+    @routes.post("/runs/{job}/explanation")
+    def explanation(job: str, user: User = require("designer")):
+        with db.begin() as session:
+            run = session.scalar(select(Run).where(Run.id == job))  # ekip süzgeci sorguda uygulanır
+            if not run:
+                raise LookupError("koşum bulunamadı")
+            if run.status not in ("failed", "error"):
+                raise HTTPException(422, "yalnız kalan koşum açıklanır")
+            steps = [(s.passed, s.description, s.error, s.evidence) for s in sorted(run.steps, key=lambda s: s.number)]
+            cause = run.cause or likely_cause(run.status, [s[2] for s in steps] + [run.error], run.tries)
+            request = explain.facts(cause, steps, run.error)
+        model = provider()
+        outcome, attempts = "invalid", explain.ATTEMPTS
+        try:
+            found, attempts = explain.explain(model.complete, request)
+            outcome = "explained"
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        finally:
+            with db.begin() as session:
+                proposals.decision(session, user.username, "explain", model.model, explain.PROMPT_VERSION,
+                                   outcome, attempts)
+        return found.model_dump()
 
     @routes.get("/proposals")
     def listing(user: User = require("viewer")):

@@ -413,6 +413,7 @@ async function runPage(id) {
     h("p", { class: "muted" }, `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`),
     run.error && h("p", { class: "notice" }, run.error),
     causeLine(id, run),
+    ["failed", "error"].includes(run.status) && has("ai") && can("designer") && explainButton(id),
     run.status === "queued" && run.platform !== "web" && h("p", { class: "muted" },
       `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`),
     run.tries > 1 && h("p", { class: "muted" }, `Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`),
