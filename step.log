@@ -46,3 +46,4 @@
 [25.12] 43 14.3 Kararsız test karantinası (varsayılan kapalı, yönetici, süreli, gerekçeli; pipeline / JUnit / tap plan kapısı; 0018) | test_quarantine | bu commit
 [25.12] 44 14.4 Ekran kapsam haritası: ekran başına test, hiç koşmayan, son koşum | istatistik testi | bu commit
 [25.12] 45 5.3 / 5.4 / 5.6 Sürümlü prompt dosyası, sayfada olmayan öğe reddi, 20 cümlelik altın set + tap eval | test_evaluate, test_ai | bu commit
+[25.12] 46 4.5 / 10.4 Katman ve LLM kütüphanesi sınırı testi; depoda sır kalıbı taraması | test_architecture | bu commit
