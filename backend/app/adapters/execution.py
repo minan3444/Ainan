@@ -27,14 +27,21 @@ def open_runner(config: Config, platform: str, folder: Path, known: dict | None 
 
 def execute(job: dict, config: Config, folder: Path,
             on_step: Callable[[StepResult], None]) -> tuple[str, str | None, dict, int]:
-    """job: source, variables, blocks, row, known. Döner: (durum, hata, öğrenilen bulucular, deneme sayısı). Kalan test retries kadar
+    """job: source, variables, blocks, row, known, account. Döner: (durum, hata, öğrenilen bulucular, deneme sayısı). Kalan test retries kadar
     baştan denenir; hata (error) tekrar denenmez.
 
     İzinli adresler ve gizli değerler koşan makinenin kendi ayarından gelir.
     """
     try:
-        test = parse_test(job["source"], job["variables"], blocks=job["blocks"], row=job["row"])
-        local = dataclasses.replace(config, variables=job["variables"])
+        account, variables = job.get("account"), job["variables"]
+        if account:
+            variables = {**variables, "account_user": account["user"]}
+        test = parse_test(job["source"], variables, blocks=job["blocks"], row=job["row"])
+        if test.account and not account:
+            raise ValueError(f"tanımsız test hesabı havuzu: {test.account} (config/tap.yaml: accounts)")
+        local = dataclasses.replace(config, variables=variables)
+        if account:
+            local = dataclasses.replace(local, secrets=config.secrets.alias("account", account["password"]))
         for tries in range(1, config.retries + 2):
             with open_runner(local, test.platform, folder, job["known"]) as runner:
                 passed = run_test(test, runner, on_step)

@@ -80,7 +80,7 @@ def take_job(db: Session, agent: Agent, config: Config,
              platforms: list[str], record: bool = False) -> dict | None:
     db.get(Agent, agent.id).platforms = ",".join(platforms + ["record"] * record)
     run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id,
-                                platforms=platforms)
+                                platforms=platforms, accounts=config.accounts)
     if not run:
         return None
     test_id = run.version.test_id
@@ -88,6 +88,7 @@ def take_job(db: Session, agent: Agent, config: Config,
             "source": repository.source_of(db, run.version),
             "variables": {**config.variables, **run.environment.variables},
             "blocks": library.block_steps(db, run.project_id),
+            "account": repository.account_of(run, config.accounts),
             "known": {item.step_key: item.saved for item in
                       db.scalars(select(Locator).where(Locator.test_id == test_id))}}
 

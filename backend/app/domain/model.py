@@ -84,6 +84,7 @@ class TestCase(Strict):
     name: str
     screen: str = Field(default="", max_length=100)  # ekran / modül
     platform: Literal["web", "android", "ios"] = "web"
+    account: str = Field(default="", max_length=40)  # test kullanıcısı havuzu (config: accounts)
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez

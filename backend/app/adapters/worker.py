@@ -19,7 +19,8 @@ def run_one(db: sessionmaker, config: Config, artifacts,
     """Bir iş çalıştırır. Kuyruk boşsa False döner."""
     config = inventory.effective(db, config)  # uygulamadan eklenen cihazlar dahil
     with db.begin() as session:
-        run = repository.claim_next(session, platforms=devices.free_platforms(config.devices))
+        run = repository.claim_next(session, platforms=devices.free_platforms(config.devices),
+                                    accounts=config.accounts)
         if not run:
             return False
         job, row = run.id, run.data_row or 0
@@ -29,6 +30,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
                  session.scalars(select(Locator).where(Locator.test_id == test_id))}
         variables = {**config.variables, **run.environment.variables}
         blocks = library.block_steps(session, run.project_id)
+        account = repository.account_of(run, config.accounts)
     run_id.set(job)
     log.info("run_started")
 
@@ -38,7 +40,8 @@ def run_one(db: sessionmaker, config: Config, artifacts,
             session.get(Run, job).lease_until = now() + repository.LEASE
 
     status, error, learned, tries = execute(
-        {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known},
+        {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known,
+         "account": account},
         config, artifacts / job, save_step)
     with db.begin() as session:
         run = session.get(Run, job)

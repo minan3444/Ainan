@@ -29,6 +29,12 @@ class Secrets:
     def __init__(self, bindings: Mapping[str, list[str]], environ: Mapping[str, str]):
         self.bindings, self.environ = bindings, environ
 
+    def alias(self, name: str, target: str) -> "Secrets":
+        """name, target sırrının yerine geçer; site izinleri target'ınkidir."""
+        value = self.environ.get(f"TAP_SECRET_{target.upper()}", "")
+        return Secrets({**self.bindings, name: self.bindings.get(target, [])},
+                       {**self.environ, f"TAP_SECRET_{name.upper()}": value})
+
     def resolve(self, value: str, site: str) -> tuple[str, bool]:
         """(gerçek değer, sır mı?) döner. site: "host", "host:port" veya "file"."""
         match = SECRET.fullmatch(value)

@@ -177,6 +177,9 @@ class Run(Base):
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
     quarantined: Mapped[bool] = mapped_column(default=False, server_default=false())  # kuyruğa girerken
+    # Test kullanıcısı havuzu; account koşum alınırken ayrılır
+    account_pool: Mapped[str | None] = mapped_column(Label(40), nullable=True)
+    account: Mapped[str | None] = mapped_column(Label(100), nullable=True)
     version: Mapped[TestVersion] = relationship()
     environment: Mapped[Environment] = relationship()
     steps: Mapped[list["RunStep"]] = relationship(order_by="RunStep.number",

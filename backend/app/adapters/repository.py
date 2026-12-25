@@ -7,7 +7,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, library
-from app.adapters.db import Environment, Project, Run, RunStep, Test, TestVersion, now
+from app.adapters.db import AuditLock, Environment, Project, Run, RunStep, Test, TestVersion, now
 from app.adapters.files import expand, load_yaml, parse_test
 from app.domain.values import VARIABLE
 
@@ -109,6 +109,7 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     rows = len(definition.get("data") or [])
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
                 project_id=test.project_id, quarantined=quarantined(test),
+                account_pool=definition.get("account") or None,
                 requested_by=actor, data_row=row, platform=definition.get("platform", "web")) for row in (range(rows) if rows else [None])]
     db.add_all(runs)
     for run in runs:
@@ -116,9 +117,16 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     return runs
 
 
+def account_of(run: Run, accounts: dict) -> dict | None:
+    """Koşuma ayrılan kullanıcı: ad ve parolanın SIR ADI (parola değil)."""
+    return next(({"user": user, "password": secret} for user, secret in accounts.get(run.account_pool, ())
+                 if user == run.account), None)
+
+
 def claim_next(db: Session, targets: tuple[str, ...] = ("",),
                agent_id: int | None = None,
-               platforms: list[str] | None = None) -> Run | None:
+               platforms: list[str] | None = None,
+               accounts: dict | None = None) -> Run | None:
     """Yarım kalan işleri geri alır, sıradakini işaretler."""
     stale = select(Run).where(Run.status == "running", Run.lease_until < now())
     for run in db.scalars(stale):
@@ -133,7 +141,17 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
     wanted = Run.target.in_([t for t in targets if t])
     if "" in targets:  # Oracle boş metni NULL saklar
         wanted = or_(wanted, Run.target.is_(None), Run.target == "")
-    queued = select(Run.id).where(Run.status == "queued", wanted, Run.platform.in_(platforms or ["web"])).order_by(
+    accounts, busy = accounts or {}, {}
+    if accounts:
+        # Satır kilidi: iki worker aynı test kullanıcısını ayıramaz (işlem bitene kadar sürer).
+        db.execute(update(AuditLock).where(AuditLock.id == 1).values(writes=AuditLock.writes + 1))
+        for pool, user in db.execute(select(Run.account_pool, Run.account).where(
+                Run.status == "running", Run.account.is_not(None))):
+            busy.setdefault(pool, set()).add(user)
+    full = [pool for pool, entries in accounts.items()
+            if entries and {user for user, _ in entries} <= busy.get(pool, set())]
+    queued = select(Run.id).where(or_(Run.account_pool.is_(None), Run.account_pool.not_in(full)),
+                                  Run.status == "queued", wanted, Run.platform.in_(platforms or ["web"])).order_by(
         Run.created_at).limit(5)
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
@@ -141,7 +159,10 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
             started_at=now(),
             agent_id=agent_id))
         if taken.rowcount == 1:
-            return db.get(Run, run_id, populate_existing=True)
+            run = db.get(Run, run_id, populate_existing=True)
+            run.account = next((user for user, _ in accounts.get(run.account_pool, ())
+                                if user not in busy.get(run.account_pool, set())), None)
+            return run
     return None
 
 

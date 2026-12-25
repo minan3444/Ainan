@@ -164,6 +164,7 @@ async function editorPage(id) {
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
         field("Platform", platformSelect(data, readOnly)),
+        text("Test hesabı havuzu", data.account, (v) => (data.account = v), "boş: kullanılmaz"),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"))),
       panel("Adımlar", stepsEditor(data.steps, blocks, readOnly)),
