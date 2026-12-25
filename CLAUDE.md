@@ -15,7 +15,7 @@ Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.
 6. Onaysız yeni bağımlılık, indirme veya mimari değişiklik yok.
 7. Gereksiz dosya ve boş klasör açma; klasör ihtiyaç olunca oluşur.
    Onaylanmış karar (25.12.2026, kullanıcı): arayüz ileride React + Material UI ile yeniden yazılacak (Faz 15).
-   Başlamadan paket listesi ve indirme onayı alınır; o zamana kadar mevcut arayüz sade tutulur.
+   Başlamadan 5–6 örnek dashboard gösterilir ve kullanıcı birini seçer; paket listesi ve indirme onayı alınır; o zamana kadar mevcut arayüz sade tutulur.
 8. Kapsam dışı: görsel test, agentic. Oracle Forms sonraki iş. Mobil: adapters/runners/mobile.py + adapters/devices.py (Appium).
 
 ## Kullanıcı
