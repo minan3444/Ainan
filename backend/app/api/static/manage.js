@@ -53,7 +53,11 @@ async function machinesPanel(teams, notice) {
     created);
 }
 
-async function managePage() {
+// Solda başlık listesi, sağda seçilen başlığın içeriği. Adres: #/manage/<bölüm>
+const MANAGE_SECTIONS = [["environments", "Ortamlar"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
+  ["machines", "Koşum makineleri"], ["password", "Parolam"]];
+
+async function managePage(id) {
   const admin = can("admin");
   const notice = h("p", { class: "notice", role: "status" });
   const passwordInput = (label) => h("input", { type: "password", "aria-label": label, placeholder: label, autocomplete: "new-password" });
@@ -64,7 +68,11 @@ async function managePage() {
     oldPassword.value = newPassword.value = "";
     notice.textContent = "Parola değiştirildi";
   });
-  const sections = [head("Yönetim"), notice];
+  const allowed = admin ? MANAGE_SECTIONS : MANAGE_SECTIONS.filter(([key]) => key === "password");
+  const current = (allowed.find(([key]) => key === id) || allowed[0])[0];
+  const content = {};
+  content.password = () => panel("Parolamı değiştir",
+    h("div", { class: "actions" }, oldPassword, newPassword, h("button", { onclick: changePassword }, "Parolayı değiştir")));
 
   if (admin) {
     const [environments, users, teams] = await Promise.all([api("/environments"), api("/users"), api("/teams")]);
@@ -120,21 +128,22 @@ async function managePage() {
         notice.textContent = "Kullanıcı güncellendi";
       }) }, "Güncelle")];
     };
-    sections.push(
-      panel("Ortamlar",
+    content.environments = () => panel("Ortamlar",
         h("p", { class: "muted" }, "Adresin sunucusu config/tap.yaml içindeki allowed_hosts listesinde de olmalıdır."),
-        table(["Ortam", "Başlangıç adresi", ""], environments.map(environmentRow), "Ortam yok."),
-        h("div", { class: "actions" }, name, url, h("button", { onclick: addEnvironment }, "Ortam ekle"))),
-      panel("Ekipler",
+        table(["Ortam", "Başlangıç adresi", "Tarayıcı", ""], environments.map(environmentRow), "Ortam yok."),
+        h("div", { class: "actions" }, name, url, h("button", { onclick: addEnvironment }, "Ortam ekle")));
+    content.teams = () => panel("Ekipler",
         h("p", { class: "muted" }, "Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür."),
         h("p", {}, teams.map((t) => t.name).join(", ")),
-        h("div", { class: "actions" }, teamName, h("button", { onclick: addTeam }, "Ekip ekle"))),
-      await machinesPanel(teams, notice),
-      panel("Kullanıcılar",
+        h("div", { class: "actions" }, teamName, h("button", { onclick: addTeam }, "Ekip ekle")));
+    content.machines = () => machinesPanel(teams, notice);
+    content.users = () => panel("Kullanıcılar",
         table(["Kullanıcı", "Rol", "Ekipler", "Etkin", "Parola sıfırla", ""], users.map(userRow), ""),
-        h("div", { class: "actions" }, username, userPassword, role, newTeams.node, h("button", { onclick: addUser }, "Kullanıcı ekle"))));
+        h("div", { class: "actions" }, username, userPassword, role, newTeams.node, h("button", { onclick: addUser }, "Kullanıcı ekle")));
   }
-  sections.push(panel("Parolamı değiştir",
-    h("div", { class: "actions" }, oldPassword, newPassword, h("button", { onclick: changePassword }, "Parolayı değiştir"))));
-  return sections;
+
+  const menu = h("nav", { class: "panel menu", "aria-label": "Yönetim bölümleri" }, allowed.map(([key, label]) =>
+    h("a", { href: `#/manage/${key}`, "aria-current": key === current && "page" }, label)));
+  return [head("Yönetim"), notice,
+    h("div", { class: "manage" }, menu, h("div", { class: "manage-content" }, await content[current]()))];
 }

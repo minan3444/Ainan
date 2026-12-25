@@ -248,3 +248,19 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 }
 @media (max-width: 1099px) { .split { grid-template-columns: minmax(0, 1fr); } .split .scroll { max-height: 420px; } }
 
+/* Yönetim: solda başlık listesi, sağda içerik. */
+.manage { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+.manage > .menu { display: flex; flex-direction: column; gap: 2px; padding: 8px; margin: 0; }
+.menu a { padding: 8px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+.menu a:hover { background: var(--soft); }
+.menu a[aria-current="page"] { background: var(--soft); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.manage-content { min-width: 0; animation: slide-in .18s ease-out; }
+.manage-content > .panel { margin: 0; max-width: 1100px; }
+.manage-content td input:not([type="checkbox"]) { width: 100%; }
+.manage-content td:last-child { width: 1%; white-space: nowrap; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-12px); } }
+@media (prefers-reduced-motion: reduce) { .manage-content { animation: none; } }
+@media (max-width: 900px) {
+  .manage { grid-template-columns: minmax(0, 1fr); }
+  .manage > .menu { flex-direction: row; flex-wrap: wrap; }
+}

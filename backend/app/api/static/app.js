@@ -584,7 +584,7 @@ async function render() {
     else if (page === "record") content = await recordPage();
     else if (page === "devices") content = await devicesPage();
     else if (page === "blocks") content = await blocksPage(id);
-    else if (page === "manage") content = await managePage();
+    else if (page === "manage") content = await managePage(id);
     else if (page === "suites") content = await suitesPage(id);
     else if (page === "plans") content = await plansPage(id);
     else if (page === "batches") content = await batchPage(id);

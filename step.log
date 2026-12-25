@@ -73,3 +73,4 @@
 [25.12] 69 Test ayrıntısındaki Proje alanı: tarayıcı öneri kutusu yerine açılır liste + Yeni proje | test_products, test_dashboard | bu commit
 [25.12] 70 Planı kaydet düğmesi yalnız değişiklik varken aktif | test_products, test_dashboard | bu commit
 [25.12] 71 Set ve proje kaydet düğmeleri de yalnız değişiklik varken aktif | test_products, test_dashboard | bu commit
+[25.12] 72 Yönetim sayfası: solda başlık listesi, sağda içerik | test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
