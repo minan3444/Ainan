@@ -6,7 +6,7 @@ PACKAGES = {"core": (), "pro": ("ai", "recording", "pipeline"), "enterprise": FE
 PATHS = {
     "ai": re.compile(r"^/api/(drafts(/scenarios)?$|settings/ai|proposals|runs/[^/]+/(explanation|steps/\d+/proposal))"),
     "recording": re.compile(r"^/api/(agent/)?recordings"),
-    "pipeline": re.compile(r"^/api/pipeline"),
+    "pipeline": re.compile(r"^/api/(pipeline|mcp$)"),
     "mobile": re.compile(r"^/api/devices"),
 }
 

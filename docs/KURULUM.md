@@ -145,3 +145,16 @@ Yedek alın, servisi durdurun, yeni dosyaları koyun, paketleri kurun, `tap init
 
 ## Bankaya sorulacaklar
 İşletim sistemi, veritabanı, sunucu adı ve sertifika, LDAP adresi ve grup adları, ekran adresleri, yedekleme yöntemi.
+
+## Yapay zekâ asistanını bağlama (MCP)
+
+1. Yönetim sayfasında bir **pipeline anahtarı** oluşturun (tek ekip, 1 yıl geçerli). Anahtar bir kez gösterilir.
+2. Asistanınızın MCP ayarına adresi ve başlığı yazın: `https://<sunucu>/api/mcp` ve `Authorization: Bearer <anahtar>`.
+3. Asistan yapabilir: testleri ve planları listelemek, plan başlatmak, sonucu okumak. Senaryo içeriği ve ekran görüntüsü verilmez.
+
+Not: gerçek bir MCP istemcisiyle henüz denenmedi.
+
+## Sunucuda paralel koşum
+
+`config/tap.yaml` içinde `server_parallel: 3` gibi bir sayı yazın (1–8) ve uygulamayı yeniden başlatın.
+

@@ -105,7 +105,9 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     async def guard(request: Request, call_next):
         started = time.perf_counter()
         # Başka siteden gönderilen istek bu başlığı ekleyemez (CSRF önlemi).
-        if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "tap":
+        # /api/mcp çerez kullanmaz (yalnız anahtar), bu yüzden bu başlık istenmez.
+        if request.method not in ("GET", "HEAD") and request.url.path != "/api/mcp" \
+                and request.headers.get("x-requested-with") != "tap":
             response = JSONResponse({"detail": "istek reddedildi"}, status_code=403)
         elif blocked(request.url.path, config.features):
             response = JSONResponse({"detail": "bu özellik lisansınızda veya ayarınızda kapalı"}, status_code=403)

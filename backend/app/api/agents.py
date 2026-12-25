@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from app.adapters import agents, notify, planning, plugins, report, scope
 from app.adapters.db import Agent, Batch, Plan, Run, User
 from app.adapters.files import Config
+from app.api import mcp
 from app.api.recording import AgentResult, Store
 from app.domain.model import StepResult
 from tap_sdk import Registry
@@ -165,20 +166,31 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
             return {"batch_id": batch.id}
         return act(run)
 
+    def batch_status(session, batch_id: str) -> dict:
+        batch = session.get(Batch, batch_id)
+        if not batch:
+            raise LookupError("koşum grubu bulunamadı")
+        runs = list(session.scalars(select(Run).where(Run.batch_id == batch_id)))
+        statuses = [r.status for r in runs]
+        skipped = list(batch.skipped or [])
+        done = not {"queued", "running"} & set(statuses)
+        return {"done": done, "total": len(statuses), "passed": statuses.count("passed"),
+                "skipped": skipped,
+                "ok": done and report.passes(runs, skipped),
+                "quarantined": sum(r.quarantined and r.status != "passed" for r in runs),
+                "junit": report.junit(session, batch_id) if done else None}
+
     @routes.get("/pipeline/runs/{batch_id}")
     def result(batch_id: str, key: Agent = bearer(agents.PIPELINE)):
         with db.begin() as session:
-            batch = session.get(Batch, batch_id)
-            if not batch:
-                raise LookupError("koşum grubu bulunamadı")
-            runs = list(session.scalars(select(Run).where(Run.batch_id == batch_id)))
-            statuses = [r.status for r in runs]
-            skipped = list(batch.skipped or [])
-            done = not {"queued", "running"} & set(statuses)
-            return {"done": done, "total": len(statuses), "passed": statuses.count("passed"),
-                    "skipped": skipped,
-                    "ok": done and report.passes(runs, skipped),
-                    "quarantined": sum(r.quarantined and r.status != "passed" for r in runs),
-                    "junit": report.junit(session, batch_id) if done else None}
+            return batch_status(session, batch_id)
+
+    # --- MCP (dış yapay zekâ asistanları), pipeline anahtarıyla ---
+    @routes.post("/mcp")
+    def mcp_message(message: dict, request: Request, key: Agent = bearer(agents.PIPELINE)):
+        if request.headers.get("origin"):  # tarayıcıdan çağrılmaz (DNS rebinding önlemi)
+            raise HTTPException(403, "istek reddedildi")
+        reply = mcp.respond(act, f"mcp:{key.name}", batch_status, message)
+        return Response(status_code=202) if reply is None else reply
 
     return routes

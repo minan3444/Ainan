@@ -60,3 +60,4 @@
 [25.12] 57 16.3 Sunucuda paralel koşum (server_parallel 1-8, varsayılan 1) | test_parallel | bu commit
 [25.12] 58 16.2 Kalan koşumda yapay zekâ açıklaması ve çözüm önerisi (öneri; kaydedilmez) | test_explain (model taklit) | bu commit
 [25.12] 59 16.6 Gereksinim metninden taslaklar; taslak uçları api/drafting.py'ye taşındı | test_scenarios (model taklit) | bu commit
+[25.12] 60 16.7 MCP sunucusu (/api/mcp, pipeline anahtarı; list_tests, list_plans, run_plan, get_results) | test_mcp | bu commit
