@@ -201,6 +201,22 @@ async function editorPage(id) {
   }, notice);
 
   showForm();
+  // Karantina: yalnız yönetici; ayardan açılmadıysa panel görünmez.
+  const q = test.quarantine;
+  const quarantinePanel = () => {
+    if (!q || !can("admin") || !(q.allowed_days || q.until)) return null;
+    const reason = h("input", { class: "grow", "aria-label": "Karantina gerekçesi", placeholder: "Gerekçe (ör. üçüncü taraf servis kararsız)" });
+    const days = h("input", { type: "number", class: "nth", "aria-label": "Karantina günü", min: 1, max: q.allowed_days, value: Math.min(7, q.allowed_days) });
+    const set = (value) => action(notice, async () => {
+      await api(`/tests/${id}/quarantine`, "PUT", { days: value(), reason: reason.value });
+      render();
+    });
+    return panel("Karantina", q.until
+      ? [h("p", {}, `${q.until} gününe kadar karantinada: ${q.reason}. Kalması pipeline'ı düşürmez.`),
+        h("button", { type: "button", onclick: set(() => 0) }, "Karantinadan çıkar")]
+      : [h("p", { class: "muted" }, "Kararsız bir testi süreli olarak kapının dışında tutar; koşmaya ve raporda görünmeye devam eder."),
+        h("div", { class: "actions" }, reason, days, h("button", { type: "button", onclick: set(() => Number(days.value)) }, "Karantinaya al"))]);
+  };
   return [
     head(test.name, test.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"),
       !readOnly && test.approval === "pending" && h("button", { type: "button", onclick: action(notice, async () => {
@@ -209,7 +225,7 @@ async function editorPage(id) {
       }) }, "Onayla"),
       toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
       !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet")),
-    notice, draft, body,
+    notice, draft, body, quarantinePanel(),
   ];
 }
 

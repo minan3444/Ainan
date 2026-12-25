@@ -1,6 +1,6 @@
 """Test kaydetme ve koşum kuyruğu."""
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 
 import yaml
 from sqlalchemy import delete, or_, select, update
@@ -75,6 +75,28 @@ def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
     return test
 
 
+def quarantined(test: Test) -> bool:
+    return bool(test.quarantine_until and test.quarantine_until >= date.today().isoformat())
+
+
+def quarantine(db: Session, actor: str, test_id: int, days: int, reason: str, limit: int) -> Test:
+    """days=0 karantinayı kaldırır. Süre dolunca kendiliğinden biter."""
+    test = db.get(Test, test_id)
+    if not test:
+        raise LookupError("test bulunamadı")
+    if days and not limit:
+        raise ValueError("karantina kapalı (config/tap.yaml: quarantine_days)")
+    if days > limit:
+        raise ValueError(f"en çok {limit} gün verilebilir")
+    if days and len(reason.strip()) < 5:
+        raise ValueError("gerekçe yazın (en az 5 karakter)")
+    test.quarantine_until = (date.today() + timedelta(days=days - 1)).isoformat() if days else None
+    test.quarantine_reason = reason.strip() if days else None
+    audit.record(db, actor, "test.quarantined" if days else "test.released", test_id=test_id,
+                 until=test.quarantine_until, reason=test.quarantine_reason)
+    return test
+
+
 def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[Run]:
     """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
     test = db.get(Test, test_id)
@@ -86,7 +108,7 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     definition = load_yaml(source_of(db, version))
     rows = len(definition.get("data") or [])
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
-                project_id=test.project_id,
+                project_id=test.project_id, quarantined=quarantined(test),
                 requested_by=actor, data_row=row, platform=definition.get("platform", "web")) for row in (range(rows) if rows else [None])]
     db.add_all(runs)
     for run in runs:

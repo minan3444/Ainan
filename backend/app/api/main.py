@@ -75,6 +75,11 @@ def approval(db_session, test: Test) -> str | None:
     return "approved" if test.versions[-1].approved_by else "pending"
 
 
+class Quarantine(BaseModel):
+    days: int = Field(ge=0, le=90)
+    reason: str = Field(default="", max_length=200)
+
+
 class Conversion(BaseModel):
     source: str | None = Field(default=None, max_length=50_000)
     case: dict | None = None
@@ -89,7 +94,7 @@ def run_summary(run: Run) -> dict:
             "test": run.version.test.name, "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
-            "healed": any(s.healed for s in run.steps), "tries": run.tries, "platform": run.platform,
+            "healed": any(s.healed for s in run.steps), "tries": run.tries, "quarantined": run.quarantined, "platform": run.platform,
             "created_at": run.created_at.isoformat() + "Z", "seconds": stats.seconds(run)}
 
 
@@ -199,7 +204,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": t.id, "team_id": t.project_id, "name": t.name, "screen": t.screen, "tags": t.tags,
+            return [{"id": t.id, "team_id": t.project_id, "quarantined": repository.quarantined(t), "name": t.name, "screen": t.screen, "tags": t.tags,
                      "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}
@@ -213,9 +218,21 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             if not test:
                 raise LookupError("test bulunamadı")
             return {"id": test.id, "name": test.name, "version": test.versions[-1].number,
+                    "quarantine": {"allowed_days": config.quarantine_days, "reason": test.quarantine_reason,
+                                   "until": test.quarantine_until if repository.quarantined(test) else None},
                     "approval": approval(session, test),
                     "source": test.versions[-1].source,
                     "case": load_yaml(test.versions[-1].source)}
+
+    @app.put("/api/tests/{test_id}/quarantine")
+    def quarantine(test_id: int, body: Quarantine, user: User = require("admin")):
+        try:
+            with db.begin() as session:
+                test = repository.quarantine(session, user.username, test_id, body.days, body.reason,
+                                             config.quarantine_days)
+                return {"until": test.quarantine_until}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @app.post("/api/convert")
     def convert(body: Conversion, user: User = require("viewer")):

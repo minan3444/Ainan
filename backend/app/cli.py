@@ -137,7 +137,11 @@ def run_plan(name: str, junit: Path | None) -> int:
     print(f"{statuses.count('passed')}/{len(statuses)} koşum geçti")
     if not_run:
         print(f"BAŞARISIZ: onaysız olduğu için koşulmadı: {', '.join(not_run)}")
-    return 0 if set(statuses) == {"passed"} and not not_run else 1
+    with db.begin() as session:
+        runs = list(session.scalars(select(Run).where(Run.batch_id == batch)))
+        if flaky := sum(r.quarantined and r.status != "passed" for r in runs):
+            print(f"UYARI: karantinadaki {flaky} koşum kaldı; kapıyı düşürmedi")
+        return 0 if report.passes(runs, not_run) else 1
 
 
 def cleanup() -> int:

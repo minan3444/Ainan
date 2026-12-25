@@ -50,6 +50,8 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
              ("Sürümü onaylayan", version.approved_by or "onay kaydı yok")]
     if run.data_row is not None:
         facts.insert(3, ("Veri satırı", run.data_row + 1))
+    if run.quarantined:
+        facts.append(("Karantina", "Bu koşum karantinadaydı; kalması kapıyı düşürmez"))
     if run.error:
         facts.append(("Hata", run.error))
     if cause:
@@ -97,23 +99,34 @@ def evidence(db: Session, actor: str, artifacts: Path, *, run_id: str | None = N
             f"{body}</body></html>")
 
 
+def passes(runs: list[Run], skipped: list) -> bool:
+    """Kapı: karantinadakiler dışında her koşum geçmeli, hiçbir senaryo atlanmamalı ve
+    en az bir gerçek geçiş olmalı."""
+    return (not skipped and any(r.status == "passed" for r in runs)
+            and all(r.status == "passed" or r.quarantined for r in runs)
+            and all(r.status in ("passed", "failed", "error") for r in runs))
+
+
 def junit(db: Session, batch_id: str) -> str:
     batch = db.get(Batch, batch_id)
     if not batch:
         raise LookupError("koşum grubu bulunamadı")
     runs = db.scalars(select(Run).where(Run.batch_id == batch_id).order_by(Run.created_at)).all()
-    count = lambda *statuses: str(sum(r.status in statuses for r in runs))
+    count = lambda *statuses: str(sum(r.status in statuses and not excused(r) for r in runs))
+    excused = lambda r: r.quarantined and r.status in ("failed", "error")
     not_run = batch.skipped or []  # koşulmayan senaryo başarı sayılmaz
     suite = xml.Element("testsuite", name=batch.title, tests=str(len(runs) + len(not_run)),
-                        failures=str(sum(r.status == "failed" for r in runs) + len(not_run)), errors=count("error"),
-                        skipped=count("queued", "running"))
+                        failures=str(sum(r.status == "failed" and not excused(r) for r in runs) + len(not_run)), errors=count("error"),
+                        skipped=str(sum(r.status in ("queued", "running") or excused(r) for r in runs)))
     for run in runs:
         test = run.version.test
         name = test.name if run.data_row is None else f"{test.name} [satır {run.data_row + 1}]"
         seconds = (run.finished_at - run.created_at).total_seconds() if run.finished_at else 0
         case = xml.SubElement(suite, "testcase", name=name, classname=test.screen or "genel",
                               time=f"{seconds:.1f}")
-        if run.status == "failed":
+        if excused(run):
+            xml.SubElement(case, "skipped", message="karantinada: kaldı, kapıyı düşürmez")
+        elif run.status == "failed":
             step = next((s for s in run.steps if not s.passed), None)
             message = f"{step.number}. {step.description}: {step.error}" if step else "test kaldı"
             xml.SubElement(case, "failure", message=message)

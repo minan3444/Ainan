@@ -104,6 +104,9 @@ class Test(Base):
     screen: Mapped[str] = mapped_column(Label(100), default="", server_default="", index=True,
                                         nullable=True)
     tags: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
+    # Kararsız test karantinası: bu güne kadar (dahil) kalması kapıyı düşürmez
+    quarantine_until: Mapped[str | None] = mapped_column(Label(10), nullable=True)
+    quarantine_reason: Mapped[str | None] = mapped_column(Label(200), nullable=True)
     versions: Mapped[list["TestVersion"]] = relationship(order_by="TestVersion.number",
                                                          back_populates="test")
 
@@ -173,6 +176,7 @@ class Run(Base):
     agent_id: Mapped[int | None] = mapped_column(ForeignKey("agents.id", name="fk_runs_agent"))
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
+    quarantined: Mapped[bool] = mapped_column(default=False, server_default=false())  # kuyruğa girerken
     version: Mapped[TestVersion] = relationship()
     environment: Mapped[Environment] = relationship()
     steps: Mapped[list["RunStep"]] = relationship(order_by="RunStep.number",

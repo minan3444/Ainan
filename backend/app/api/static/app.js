@@ -47,7 +47,7 @@ function table(columns, rows, empty) {
 
 const runTable = (runs) => table(
   ["Durum", "Test", "Ortam", "Başlatan", "Zaman", "Süre"],
-  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"),
+  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"),
     r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)), h("a", { href: `#/runs/${r.id}` }, `${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
     r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
   "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
@@ -158,7 +158,7 @@ function recentPanel(runs) {
   const fill = () => {
     const shown = onlyFailed ? runs.filter((r) => r.status === "failed" || r.status === "error") : runs;
     body.replaceChildren(table(["Durum", "Test", "Ortam", "Zaman", "Süre"],
-      shown.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"),
+      shown.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"),
         r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)),
       h("a", { href: `#/runs/${r.id}`, title: `Başlatan: ${r.requested_by}` }, `${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
       r.environment, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
@@ -314,7 +314,7 @@ async function testsPage() {
     });
     list.replaceChildren(table([...(designer ? [every] : []), "Test", ...teamHead(), "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
       shown.map((t) => [...(designer ? [pick(t)] : []), h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
-        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor")), ...teamCell(t.team_id), t.screen, t.tags.join(", "),
+        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"), t.quarantined && h("span", { class: "badge queued" }, "Karantinada")), ...teamCell(t.team_id), t.screen, t.tags.join(", "),
         `v${t.version}`, t.updated_by, when(t.updated_at),
         can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
       "Test bulunamadı."));

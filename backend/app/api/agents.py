@@ -171,12 +171,14 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
             batch = session.get(Batch, batch_id)
             if not batch:
                 raise LookupError("koşum grubu bulunamadı")
-            statuses = list(session.scalars(select(Run.status).where(Run.batch_id == batch_id)))
+            runs = list(session.scalars(select(Run).where(Run.batch_id == batch_id)))
+            statuses = [r.status for r in runs]
             skipped = list(batch.skipped or [])
             done = not {"queued", "running"} & set(statuses)
             return {"done": done, "total": len(statuses), "passed": statuses.count("passed"),
                     "skipped": skipped,
-                    "ok": done and bool(statuses) and not skipped and set(statuses) == {"passed"},
+                    "ok": done and report.passes(runs, skipped),
+                    "quarantined": sum(r.quarantined and r.status != "passed" for r in runs),
                     "junit": report.junit(session, batch_id) if done else None}
 
     return routes
