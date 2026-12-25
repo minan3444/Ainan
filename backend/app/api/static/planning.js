@@ -113,6 +113,16 @@ const removeButton = (notice, path, name) => can("designer") && h("button", {
   }),
 }, "Sil");
 
+// Kaydet düğmesi, formda bir şey değişene kadar pasif; eski haline dönülürse yine pasif.
+function saveButton(form, body, save, label) {
+  const button = h("button", { class: "primary", onclick: save }, label);
+  const initial = JSON.stringify(body());
+  const check = () => { button.disabled = JSON.stringify(body()) === initial; };
+  for (const event of ["input", "change", "click"]) form.addEventListener(event, check);
+  check();
+  return button;
+}
+
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", ")} ${p.run_time}` : "elle");
 const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
@@ -173,10 +183,10 @@ async function plansPage(id) {
   const picks = checklist(suites.map((s) => [s.id, `${s.name} (${s.count} test)`]), current?.suite_ids || []);
   const runTime = h("input", { type: "time", value: current?.run_time });
   const runDays = checklist(DAYS.map((d, i) => [i, d]), current?.run_days.length ? current.run_days : [0, 1, 2, 3, 4]);
+  const body = () => ({ name: name.value, environment_id: Number(environment.value), suite_ids: picks.values(),
+    run_time: runTime.value, run_days: runDays.values(), target: target.value });
   const save = action(notice, async () => {
-    await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST",
-      { name: name.value, environment_id: Number(environment.value), suite_ids: picks.values(),
-        run_time: runTime.value, run_days: runDays.values(), target: target.value });
+    await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST", body());
     if (location.hash === "#/plans") render(); else location.hash = "#/plans";
   });
   const run = (plan) => action(notice, async () => {
@@ -205,15 +215,15 @@ async function plansPage(id) {
         plans.length ? "Süzgece uyan plan yok." : "Henüz plan yok."));
   };
   fill();
+  const form = h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
+    field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
+    h("div", { class: "days" }, runDays.node));
   return [
     head("Planlar", current && h("a", { href: "#/plans" }, h("button", {}, "Yeni plan"))),
     notice,
     split(h("section", { class: "panel" }, h("div", { class: "tabs", role: "tablist" }, buttons), filtersRow, list),
       can("designer") && sidePanel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
-        h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
-          field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
-          h("div", { class: "days" }, runDays.node)),
-        h("button", { class: "primary", onclick: save }, "Planı kaydet"))),
+        form, saveButton(form, body, save, "Planı kaydet"))),
   ];
 }
 

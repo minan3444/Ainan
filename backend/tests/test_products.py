@@ -110,6 +110,15 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
             page.get_by_role("link", name=link).click()
             expect(page.locator(".split")).to_be_visible()
             assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
+        page.get_by_role("link", name="Planlar").click()
+        save = page.get_by_role("button", name="Planı kaydet")
+        expect(save).to_be_disabled()
+        page.get_by_label("Plan adı").fill("Gece")
+        expect(save).to_be_enabled()
+        page.get_by_label("Plan adı").fill("")
+        expect(save).to_be_disabled()  # eski haline dönünce yine pasif
+        page.get_by_label("Cmt").check()
+        expect(save).to_be_enabled()
         assert not errors
         browser.close()
 
