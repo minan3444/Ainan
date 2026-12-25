@@ -62,6 +62,19 @@ def test_changes_compare_each_result_with_the_previous_one(db):  # noqa: F811
             (ids["yeni"], "new"), (ids["hala"], "still"), (ids["duzelen"], "fixed")]
 
 
+def test_coverage_shows_screens_that_need_attention(db):  # noqa: F811
+    with db.begin() as session:
+        make = lambda name, screen: repository.save_test(
+            session, SOURCE.replace("name: ", f"name: {name} ", 1) + f"screen: {screen}\n", "t").id
+        add_run(session, make("a", "Kredi"), "passed")
+        add_run(session, make("b", "Kart"), "failed", age_days=40)  # dönem dışı da sayılır
+        make("c", "Kart")
+    with db.begin() as session:
+        assert stats.dashboard(session, 7, None, None, False)["coverage"] == [
+            {"screen": "Kart", "tests": 2, "never": 1, "days_ago": 40},
+            {"screen": "Kredi", "tests": 1, "never": 0, "days_ago": 0}]
+
+
 def test_duration_ignores_queue_time(db):  # noqa: F811
     with db.begin() as session:
         test_id = repository.save_test(session, SOURCE, "t").id

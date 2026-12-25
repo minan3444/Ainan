@@ -58,6 +58,27 @@ def changes(everything: list, start: datetime) -> list[dict]:
     return sorted(found, key=lambda c: (order.index(c["kind"]), c["test"]))
 
 
+def coverage(db: Session, environment: int | None, screen: str | None, moment: datetime) -> list[dict]:
+    """Ekran başına test sayısı, hiç koşmamış testler ve son koşum (dönem süzgecinden bağımsız)."""
+    last = (select(TestVersion.test_id, func.max(Run.created_at).label("at"))
+            .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
+            .group_by(TestVersion.test_id))
+    if environment:
+        last = last.where(Run.environment_id == environment)
+    ran = dict(db.execute(last).all())
+    query = select(Test.id, Test.screen)
+    if screen is not None:
+        query = query.where(Test.screen == screen)
+    found: dict[str, list] = {}
+    for test_id, name in db.execute(query):
+        found.setdefault(name or "(ekransız)", []).append(ran.get(test_id))
+    result = [{"screen": name, "tests": len(times), "never": sum(t is None for t in times),
+               "days_ago": (moment - max(filter(None, times))).days if any(times) else None}
+              for name, times in found.items()]
+    # en ihtiyaçlı üstte: hiç koşmayan testi olan, sonra en uzun süredir koşmayan
+    return sorted(result, key=lambda c: (-c["never"], -(c["days_ago"] if c["days_ago"] is not None else 10**6), c["screen"]))
+
+
 def dashboard(db: Session, days: int, environment: int | None, screen: str | None,
               machines: bool) -> dict:
     days = days if days in PERIODS else 14
@@ -127,6 +148,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "previous": _totals([row for row in everything if row.created_at < start]),
         "passed": sum(row.status == "passed" for row in rows),
         "changes": changes(everything, start),
+        "coverage": coverage(db, environment, screen, moment),
         "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
         "queued": active.get("queued", 0), "running": active.get("running", 0),
