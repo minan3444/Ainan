@@ -36,7 +36,7 @@ def test_elements_on_page_and_later_pages_are_accepted():
 
 
 def test_prompt_is_versioned():
-    assert PROMPT_VERSION == "draft_v1" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
+    assert PROMPT_VERSION == "draft_v2" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 
 
 def test_golden_set_is_valid_and_scored():
@@ -69,3 +69,15 @@ def test_golden_set_is_valid_and_scored():
     wrong = [c for c in report["cases"] if not c["passed"]]
     assert report["total"] == 20 and not wrong, wrong
     assert evaluate(lambda s, u: "yapamam")["passed"] == sum(e == "reject" for e in expected.values())
+
+
+def test_missing_element_is_final():
+    calls = []
+
+    def complete(system, user):
+        calls.append(user)
+        return '{"missing": "Telefon numarası"}'
+
+    with pytest.raises(ValueError, match="sayfada yok: Telefon"):
+        draft_test(complete, "Telefon numarası yaz", '- button "Giriş"')
+    assert len(calls) == 1

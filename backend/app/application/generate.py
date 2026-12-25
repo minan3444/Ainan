@@ -9,7 +9,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v1"
+PROMPT_VERSION = "draft_v2"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v1"
@@ -17,6 +17,10 @@ SPLIT = (Path(__file__).parent / "prompts" / f"{SPLIT_VERSION}.txt").read_text(e
 SCENARIOS = 8
 CHANGES_PAGE = ("click", "press", "select", "back")  # bunlardan sonra sayfa bilinmez
 NEEDS_ELEMENT = ("click", "hover", "fill", "select", "press", "upload")
+
+
+class MissingElement(ValueError):
+    """Model istenen öğenin sayfada olmadığını bildirdi; yeniden denenmez."""
 
 
 def _check_elements(case: TestCase, sentence: str, page: str) -> None:
@@ -36,7 +40,10 @@ def _parse(reply: str, sentence: str, page: str = "") -> TestCase:
     start, end = reply.find("{"), reply.rfind("}")
     if start < 0:
         raise ValueError("yanıtta JSON yok")
-    case = TestCase.model_validate(json.loads(reply[start:end + 1]))
+    data = json.loads(reply[start:end + 1])
+    if isinstance(data, dict) and data.get("missing"):
+        raise MissingElement(f"istenen öğe sayfada yok: {str(data['missing'])[:80]}")
+    case = TestCase.model_validate(data)
     for step in case.steps + case.teardown:
         if step.action == "use":
             raise ValueError("use eylemi kullanılamaz")
@@ -58,6 +65,8 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str) ->
     for _ in range(ATTEMPTS):
         try:
             return _parse(complete(SYSTEM, prompt), sentence, page)
+        except MissingElement:
+            raise
         except ValueError as exc:  # JSON ve şema hataları
             error = str(exc)[:500]
             prompt = f"{request}\n\nÖnceki yanıtın geçersizdi: {error}\nDüzeltip yalnız JSON ver."

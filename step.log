@@ -65,3 +65,5 @@
 [25.12] 61 16.1 / 16.4 / 16.5: Firefox ve WebKit, görüntü karşılaştırma (Pillow), erişilebilirlik (axe-core 4.10.2); indirmeler onaylandı | test_checks | bu commit
 [25.12] 62 Faz 15 hazırlığı: ürün tasarımı ve etkileşimli prototip (docs/design; üretim kodu değişmedi) | Edge ile ekran, genişlik, tema, düğme ve veri tutarlılığı denetimi | bu commit
 [25.12] 63 Gerçek modelle ölçüm (gemini-3.5-flash-lite): taslak 14/20, öneri 5/6; tap eval hız sınırında bekleyip yeniden dener | test_healing | bu commit
+[25.12] 64 Taslak yönergesi draft_v2: sayfada olmayan öğe uydurulmaz, yazı kontrolü doğru adımla; altın set 14/20 -> 20/20 | test_evaluate, tap eval | bu commit
+[25.12] 65 pip-audit taraması: pillow, pyasn1, python-dotenv açıkları bulundu; güncelleme onay bekliyor | pip-audit 2.10.1 | bu commit
