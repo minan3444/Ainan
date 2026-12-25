@@ -18,6 +18,7 @@ from app.adapters import ai, audit, directory, planning as batches, report, repo
 from app.adapters.db import AuditEntry, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml, to_yaml
 from app.adapters.llm import LLMError
+from app.adapters.runners import checks
 from app.adapters.logs import log
 from app.adapters.vault import Vault
 from app.api import agents, devices, recording, manage, planning, drafting, healing
@@ -328,6 +329,26 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 or not Path(saved).is_file():
             raise LookupError("görüntü bulunamadı")
         return FileResponse(saved, media_type="image/png")
+
+    @app.post("/api/runs/{job}/steps/{number}/baseline")
+    def approve_baseline(job: str, number: int, user: User = require("designer")):
+        with db.begin() as session:
+            run = session.get(Run, job)
+            if not run:
+                raise LookupError("koşum bulunamadı")
+            checks.approve(artifacts, config.baseline_dir, run.id, number)
+            audit.record(session, user.username, "baseline.approved", run_id=run.id, step=number)
+        return {"ok": True}
+
+    @app.post("/api/runs/{job}/steps/{number}/baseline")
+    def approve_baseline(job: str, number: int, user: User = require("designer")):
+        with db.begin() as session:
+            run = session.get(Run, job)
+            if not run:
+                raise LookupError("koşum bulunamadı")
+            checks.approve(artifacts, config.baseline_dir, run.id, number)
+            audit.record(session, user.username, "baseline.approved", run_id=run.id, step=number)
+        return {"ok": True}
 
     def report_file(user: User, **which):
         with db.begin() as session:

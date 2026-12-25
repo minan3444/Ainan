@@ -14,10 +14,10 @@ from app.domain.model import StepResult
 
 
 @contextmanager
-def open_runner(config: Config, platform: str, folder: Path, known: dict | None = None):
+def open_runner(config: Config, platform: str, folder: Path, known: dict | None = None, team: int = 0):
     """Senaryonun platformuna göre tarayıcı veya havuzdan ayrılan mobil cihaz."""
     if platform == "web":
-        with WebRunner(config, folder, known) as runner:
+        with WebRunner(config, folder, known, team=team) as runner:
             yield runner
     else:
         with devices.lease(config.devices, platform) as device:
@@ -43,7 +43,7 @@ def execute(job: dict, config: Config, folder: Path,
         if account:
             local = dataclasses.replace(local, secrets=config.secrets.alias("account", account["password"]))
         for tries in range(1, config.retries + 2):
-            with open_runner(local, test.platform, folder, job["known"]) as runner:
+            with open_runner(local, test.platform, folder, job["known"], job.get("team", 0)) as runner:
                 passed = run_test(test, runner, on_step)
             if passed:
                 break

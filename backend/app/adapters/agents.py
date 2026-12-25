@@ -84,7 +84,7 @@ def take_job(db: Session, agent: Agent, config: Config,
     if not run:
         return None
     test_id = run.version.test_id
-    return {"id": run.id, "row": run.data_row or 0,
+    return {"id": run.id, "row": run.data_row or 0, "team": run.project_id,
             "source": repository.source_of(db, run.version),
             "variables": {**config.variables, **run.environment.variables},
             "blocks": library.block_steps(db, run.project_id),

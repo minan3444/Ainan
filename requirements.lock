@@ -22,6 +22,7 @@ jiter==0.17.0
 ldap3==2.9.1
 mako==1.4.3
 markupsafe==3.0.2
+pillow==11.0.0
 playwright==1.50.0
 pyasn1==0.6.1
 pycparser==3.0

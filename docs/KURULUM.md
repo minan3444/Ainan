@@ -158,3 +158,10 @@ Not: gerçek bir MCP istemcisiyle henüz denenmedi.
 
 `config/tap.yaml` içinde `server_parallel: 3` gibi bir sayı yazın (1–8) ve uygulamayı yeniden başlatın.
 
+## Diğer tarayıcılar, görüntü karşılaştırma, erişilebilirlik
+
+- Firefox ve Safari motoru için: `python -m playwright install firefox webkit`. Ortam ayarından seçilir.
+- İnternetsiz sunucuda bu klasörler de (`ms-playwright`) kurulum paketine eklenmelidir. Docker imajında hazırdır.
+- Görüntü referansları `data/baselines` altındadır; yedeğe dahil edin. Referans, koşumun yapıldığı makinede tutulur.
+- İsteğe bağlı ayarlar (`config/tap.yaml`): `browser: chromium`, `visual_tolerance: 0.1` (farklı piksel yüzdesi), `baseline_dir: data/baselines`.
+- Erişilebilirlik denetimi axe-core 4.10.2 (MPL-2.0) ile yapılır; yalnız ana sayfayı denetler, iç çerçeveleri (iframe) değil.

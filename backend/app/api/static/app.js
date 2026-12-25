@@ -422,6 +422,7 @@ async function runPage(id) {
           h("li", { class: s.passed ? "passed" : "failed" },
             h("span", {}, `${s.passed ? "✓" : "✗"} ${s.number}. ${s.description}`),
             s.error && h("div", { class: "notice" }, s.error),
+            !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && can("designer") && baselineButton(id, s.number),
             s.healed && h("div", { class: "queued" }, `Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`),
             s.can_suggest && has("ai") && can("designer") && suggestButton(id, s.number),
             s.evidence && h("details", {}, h("summary", {}, "Konsol ve ağ hataları"), h("pre", {}, s.evidence)),
@@ -556,3 +557,15 @@ async function render() {
 
 window.addEventListener("hashchange", render);
 render();
+
+// Yeni görünüm bilerek değiştiyse referans yapılır; eski sonuç değişmez.
+function baselineButton(run, step) {
+  const notice = h("span", { class: "muted", role: "status" });
+  const button = h("button", { type: "button" }, "Yeni görünümü onayla");
+  button.addEventListener("click", action(notice, async () => {
+    await api(`/runs/${run}/steps/${step}/baseline`, "POST");
+    button.disabled = true;
+    notice.textContent = "Referans güncellendi. Testi yeniden koşun.";
+  }));
+  return h("div", { class: "actions" }, button, notice);
+}

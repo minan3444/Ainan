@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install -r requirements.lock pytest
-      - run: playwright install --with-deps chromium
+      - run: playwright install --with-deps chromium firefox webkit
       - run: |
           sed -i 's/^browser_channel: msedge/browser_channel:/' config/tap.yaml
       - run: |

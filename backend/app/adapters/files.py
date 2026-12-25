@@ -26,6 +26,9 @@ class Config:
     variables: dict[str, str]
     timeout_ms: int = 5000
     browser_channel: str | None = None
+    browser: str = "chromium"  # ortam değişkeni "browser" bunu geçersiz kılar
+    baseline_dir: Path = ROOT / "data" / "baselines"  # görüntü referansları
+    visual_tolerance: float = 0.1  # farklı piksel yüzdesi
     llm_allowed_urls: tuple[str, ...] = ()
     llm_ca_file: str | None = None
     healing: bool = True
@@ -131,6 +134,9 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         variables={k: str(v) for k, v in (data.get("variables") or {}).items()},
         timeout_ms=int(data.get("timeout_ms", 5000)),
         browser_channel=data.get("browser_channel") or None,
+        browser=str(data.get("browser") or "chromium"),
+        baseline_dir=ROOT / str(data.get("baseline_dir") or "data/baselines"),
+        visual_tolerance=float(data.get("visual_tolerance", 0.1)),
         llm_allowed_urls=tuple(data.get("llm_allowed_urls") or ()),
         llm_ca_file=data.get("llm_ca_file") or None,
         healing=bool(data.get("healing", True)),

@@ -31,6 +31,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
         variables = {**config.variables, **run.environment.variables}
         blocks = library.block_steps(session, run.project_id)
         account = repository.account_of(run, config.accounts)
+        team = run.project_id
     run_id.set(job)
     log.info("run_started")
 
@@ -41,7 +42,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
 
     status, error, learned, tries = execute(
         {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known,
-         "account": account},
+         "account": account, "team": team},
         config, artifacts / job, save_step)
     with db.begin() as session:
         run = session.get(Run, job)

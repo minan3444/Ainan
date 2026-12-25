@@ -35,14 +35,16 @@ class Target(Strict):
 FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"target", "value"},
           "select": {"target", "value"}, "press": {"target", "value"}, "upload": {"target", "value"},
           "assert_visible": {"target"}, "assert_hidden": {"target"}, "assert_text": {"target", "value"},
-          "assert_url": {"value"}, "assert_response": {"url"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
+          "assert_url": {"value"}, "assert_screenshot": {"value"}, "assert_accessible": {"value"},
+          "assert_response": {"url"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
 
 
 SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
-WEB_ONLY = {"hover", "select", "upload", "assert_url", "assert_response"}
+WEB_ONLY = {"hover", "select", "upload", "assert_url", "assert_response", "assert_screenshot", "assert_accessible"}
+IMPACTS = ("minor", "moderate", "serious", "critical")  # erişilebilirlik ihlal düzeyi
 HTTP_ONLY = ("method", "body", "status")  # yalnız assert_response
 
 
@@ -72,6 +74,8 @@ class Step(Strict):
             raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
         if self.optional and self.action not in ("click", "hover"):
             raise ValueError("yalnız tıklama ve üzerine gelme isteğe bağlı olabilir")
+        if self.action == "assert_accessible" and self.value not in IMPACTS:
+            raise ValueError(f"assert_accessible: düzey şunlardan biri olmalı: {', '.join(IMPACTS)}")
         if self.action == "swipe" and self.value not in SWIPES:
             raise ValueError(f"swipe: yön şunlardan biri olmalı: {', '.join(SWIPES)}")
         if self.action == "press" and self.value not in KEYS:

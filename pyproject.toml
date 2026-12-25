@@ -3,7 +3,7 @@ name = "tap"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "alembic", "anthropic", "argon2-cffi", "cryptography", "fastapi", "httpx", "playwright", "pydantic>=2", "python-dotenv", "ldap3", "pyyaml",
+    "alembic", "anthropic", "argon2-cffi", "cryptography", "fastapi", "httpx", "playwright", "pydantic>=2", "python-dotenv", "ldap3", "pillow", "pyyaml",
     "sqlalchemy>=2", "uvicorn",
 ]
 

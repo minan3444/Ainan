@@ -1,4 +1,4 @@
-"""Playwright (Chromium) runner."""
+"""Playwright runner: Chromium (Edge / Chrome), Firefox ve WebKit (Safari motoru)."""
 import re
 from collections import deque
 from pathlib import Path
@@ -9,7 +9,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from app.adapters.files import ROOT, Config
 from app.adapters.logs import log, redact, register_secret
-from app.adapters.runners import healing
+from app.adapters.runners import checks, healing
 from app.domain.model import Step, StepResult, Target
 from app.domain.page import interactive_summary
 
@@ -19,13 +19,21 @@ def _bare(url: str) -> str:
     return url.split("?")[0].split("#")[0][:200]
 
 
+BROWSERS = ("chromium", "firefox", "webkit")
+
+
 class WebRunner:
     def __init__(self, config: Config, artifacts: Path, known: dict | None = None,
-                 headless: bool = True):
-        """known: önceki başarılı koşumlardan adım bilgileri (yedek bulucu için)."""
+                 headless: bool = True, team: int = 0):
+        """known: önceki başarılı koşumlardan adım bilgileri (yedek bulucu için).
+        team: görüntü referansları ekibe göre ayrılır."""
         self.policy, self.secrets, self.artifacts = config.policy, config.secrets, artifacts
         self.timeout, self.channel = config.timeout_ms, config.browser_channel
-        self.headless = headless
+        self.headless, self.team = headless, team
+        self.config_url = config.variables.get("base_url", "")
+        self.engine = config.variables.get("browser") or config.browser
+        self.baselines, self.tolerance = config.baseline_dir, config.visual_tolerance
+        self._number, self._shot = 0, None
         self.blocked: list[str] = []
         self.known = known if config.healing else None
         self.learned: dict[str, dict] = {}
@@ -33,9 +41,12 @@ class WebRunner:
         self.entered: set[str] = set()                # alanlara yazılanlar kanıtta görünmez
 
     def __enter__(self):
+        if self.engine not in BROWSERS:
+            raise ValueError(f"tarayıcı şunlardan biri olmalı: {', '.join(BROWSERS)}")
         self._pw = sync_playwright().start()
         try:
-            self._browser = self._pw.chromium.launch(channel=self.channel, headless=self.headless)
+            self._browser = getattr(self._pw, self.engine).launch(
+                channel=self.channel if self.engine == "chromium" else None, headless=self.headless)
             context = self._browser.new_context(service_workers="block")
             context.set_default_timeout(self.timeout)
             context.route("**/*", self._filter)
@@ -223,8 +234,27 @@ class WebRunner:
             unknown = unknown or step.action in ("click", "press", "select", "back", "swipe") and not step.optional
         return results
 
+    def _masked(self) -> bytes:
+        return self.page.screenshot(mask=[self.page.locator("input, textarea")], mask_color="#8a94a6",
+                                    animations="disabled", caret="hide")
+
+    def _compare(self, step: Step) -> str | None:
+        name = checks.baseline_name(self.team, self.config_url, self.engine, step.value)
+        try:
+            note, _, _ = checks.compare_screenshot(self._masked, self.baselines / name, self.tolerance, self.timeout)
+        except checks.VisualDifference as exc:
+            self.artifacts.mkdir(parents=True, exist_ok=True)
+            stem = self.artifacts / f"step-{self._number}"
+            stem.with_suffix(".png").write_bytes(exc.marked)  # farklar kırmızı
+            stem.with_suffix(".actual.png").write_bytes(exc.actual)
+            stem.with_suffix(".baseline").write_text(name, encoding="utf-8")
+            self._shot = str(stem.with_suffix(".png"))
+            raise
+        return note
+
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
+        self._number, self._shot, note = number, None, None
         what = (f"{step.method or 'GET'} {step.url}" if step.action == "assert_response" else
                 step.url if step.action == "goto" else
                 step.target.describe() if step.target else step.value or "")
@@ -237,6 +267,10 @@ class WebRunner:
                 self.page.goto(step.url)
             elif step.action == "assert_response":
                 self._check_response(step)
+            elif step.action == "assert_screenshot":
+                note = self._compare(step)
+            elif step.action == "assert_accessible":
+                checks.accessibility(self.page, step.value)
             elif step.action == "back":
                 self.page.go_back()
             elif step.action == "swipe":
@@ -261,12 +295,12 @@ class WebRunner:
         except (Error, AssertionError, PermissionError) as exc:
             # Yalnızca ilk satır: ayrıntılı Playwright günlüğü girilen değeri içerebilir.
             error = redact((str(exc).strip() or type(exc).__name__).splitlines()[0])
-            if step.value:
+            if step.value and step.action not in ("assert_screenshot", "assert_accessible"):
                 error = error.replace(step.value, "***")
             return StepResult(number=number, description=description, passed=False,
-                              error=error, screenshot=self._screenshot(number),
+                              error=error, screenshot=self._shot or self._screenshot(number),
                               evidence=self._evidence(), **self._missing(step))
-        return StepResult(number=number, description=description, passed=True, healed=healed)
+        return StepResult(number=number, description=description, passed=True, healed=healed, error=note)
 
     def _missing(self, step: Step) -> dict:
         """Üzerinde işlem yapılacak öğe hiç yoksa öneri için hedef ve maskeli sayfa özeti."""

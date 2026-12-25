@@ -1,7 +1,7 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
 const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
   hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
-  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
+  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı", assert_accessible: "Erişilebilirlik uygun olmalı", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
@@ -37,6 +37,8 @@ function stepsEditor(steps, blocks, readOnly) {
     const actions = Object.entries(ACTIONS).filter(([key]) => key !== "use" || blocks.length);
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
     if (step.action === "goto") fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
+    else if (step.action === "assert_screenshot") fields.push(input(`Referans adı ${n}`, step.value, (v) => (step.value = v), "Referans görüntü adı (ör. ana-sayfa)"));
+    else if (step.action === "assert_accessible") fields.push(choose(`Düzey ${n}`, [["critical", "yalnız kritik"], ["serious", "ciddi ve üstü"], ["moderate", "orta ve üstü"], ["minor", "hepsi"]], step.value, (v) => (step.value = v)));
     else if (step.action === "assert_url") fields.push(input(`Değer ${n}`, step.value, (v) => (step.value = v), "Adresin içereceği metin"));
     else if (step.action === "assert_response") {
       const optional = (key, label, hint, convert = (v) => v) => input(`${label} ${n}`, step[key] ?? "", (v) => {
@@ -100,7 +102,8 @@ function stepsEditor(steps, blocks, readOnly) {
 function newStep(action, blocks) {
   if (action === "goto") return { action, url: "{{base_url}}" };
   if (action === "use") return { action, value: blocks[0].name };
-  if (action === "assert_url") return { action, value: "" };
+  if (action === "assert_url" || action === "assert_screenshot") return { action, value: "" };
+  if (action === "assert_accessible") return { action, value: "serious" };
   if (action === "back") return { action };
   if (action === "assert_response") return { action, url: "{{base_url}}" };
   if (action === "swipe") return { action, value: "up" };

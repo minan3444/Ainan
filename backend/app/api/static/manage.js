@@ -83,8 +83,14 @@ async function managePage() {
     });
     const environmentRow = (e) => {
       const address = h("input", { class: "grow", "aria-label": `${e.name} adresi`, value: e.variables.base_url });
-      return [e.name, address, h("button", { onclick: action(notice, async () => {
-        await api(`/environments/${e.id}`, "PUT", { name: e.name, variables: { ...e.variables, base_url: address.value } });
+      const browser = h("select", { "aria-label": `${e.name} tarayıcısı` },
+        [["", "Varsayılan"], ["chromium", "Chrome / Edge"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]]
+          .map(([v, t]) => h("option", { value: v }, t)));
+      browser.value = e.variables.browser || "";
+      return [e.name, address, browser, h("button", { onclick: action(notice, async () => {
+        const variables = { ...e.variables, base_url: address.value, browser: browser.value };
+        if (!browser.value) delete variables.browser;
+        await api(`/environments/${e.id}`, "PUT", { name: e.name, variables });
         notice.textContent = "Ortam kaydedildi";
       }) }, "Kaydet")];
     };
