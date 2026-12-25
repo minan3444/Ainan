@@ -324,9 +324,12 @@ async function testsPage() {
   const select = h("select", { "aria-label": "Ortam" }, environments.map((e) => h("option", { value: e.id }, e.name)));
   const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
+  const show = h("input", { type: "checkbox" });
+  show.checked = localStorage.getItem("showBrowser") === "1";
+  show.addEventListener("change", () => localStorage.setItem("showBrowser", show.checked ? "1" : "0"));
   const start = (test) => async () => {
     try {
-      const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value), target: target.value });
+      const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value), target: target.value, show_browser: show.checked });
       location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
     } catch (error) { notice.textContent = error.message; }
   };
@@ -374,6 +377,7 @@ async function testsPage() {
   filter();
   return [
     head("Testler", h("span", { class: "muted" }, "Ortam"), select, h("span", { class: "muted" }, "Makine"), target,
+      can("runner") && h("label", { class: "check", title: "Pencere, testi koşan bilgisayarın ekranında açılır" }, show, "Tarayıcıyı göster"),
       can("designer") && h("a", { href: "#/record" }, h("button", {}, "Kayıt ile oluştur")),
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,

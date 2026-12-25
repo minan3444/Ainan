@@ -98,12 +98,12 @@ def _new_batch(db: Session, actor: str, title: str, environment_id: int, team: i
 
 
 def start_test(db: Session, actor: str, test_id: int, environment_id: int,
-               target: str = "") -> tuple[list[Run], Batch | None]:
+               target: str = "", visible: bool = False) -> tuple[list[Run], Batch | None]:
     """Tek test; birden çok veri satırı varsa sonuçlar bir grupta toplanır."""
     agents.check_target(db, target)
     runs = repository.enqueue(db, test_id, environment_id, actor)
     for run in runs:
-        run.target = target
+        run.target, run.visible = target, visible
     if len(runs) == 1:
         return runs, None
     batch = _new_batch(db, actor, f"Veri: {db.get(Test, test_id).name}", environment_id,

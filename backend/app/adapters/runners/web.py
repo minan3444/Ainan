@@ -22,6 +22,9 @@ def _bare(url: str) -> str:
 BROWSERS = ("chromium", "firefox", "webkit")
 
 
+WATCH_DELAY_MS = 700  # pencere gösterilirken adımlar izlenebilsin
+
+
 class WebRunner:
     def __init__(self, config: Config, artifacts: Path, known: dict | None = None,
                  headless: bool = True, team: int = 0):
@@ -46,7 +49,8 @@ class WebRunner:
         self._pw = sync_playwright().start()
         try:
             self._browser = getattr(self._pw, self.engine).launch(
-                channel=self.channel if self.engine == "chromium" else None, headless=self.headless)
+                channel=self.channel if self.engine == "chromium" else None, headless=self.headless,
+                slow_mo=0 if self.headless else WATCH_DELAY_MS)
             context = self._browser.new_context(service_workers="block")
             context.set_default_timeout(self.timeout)
             context.route("**/*", self._filter)

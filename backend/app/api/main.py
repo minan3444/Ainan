@@ -51,6 +51,7 @@ class RunRequest(BaseModel):
     test_id: int
     environment_id: int
     target: str = Field(default="", max_length=100)
+    show_browser: bool = False
 
 
 class AiSettings(BaseModel):
@@ -289,7 +290,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         try:
             with db.begin() as session:
                 runs, batch = batches.start_test(session, user.username, body.test_id,
-                                                 body.environment_id, body.target)
+                                                 body.environment_id, body.target, body.show_browser)
                 return {"id": runs[0].id, "batch_id": batch.id if batch else None}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
@@ -332,16 +333,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 or not Path(saved).is_file():
             raise LookupError("görüntü bulunamadı")
         return FileResponse(saved, media_type="image/png")
-
-    @app.post("/api/runs/{job}/steps/{number}/baseline")
-    def approve_baseline(job: str, number: int, user: User = require("designer")):
-        with db.begin() as session:
-            run = session.get(Run, job)
-            if not run:
-                raise LookupError("koşum bulunamadı")
-            checks.approve(artifacts, config.baseline_dir, run.id, number)
-            audit.record(session, user.username, "baseline.approved", run_id=run.id, step=number)
-        return {"ok": True}
 
     @app.post("/api/runs/{job}/steps/{number}/baseline")
     def approve_baseline(job: str, number: int, user: User = require("designer")):

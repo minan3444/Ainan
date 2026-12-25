@@ -69,3 +69,4 @@
 [25.12] 65 pip-audit taraması: pillow, pyasn1, python-dotenv açıkları bulundu; güncelleme onay bekliyor | pip-audit 2.10.1 | bu commit
 [25.12] 66 pillow 13.0.0, pyasn1 0.6.5, python-dotenv 1.2.2; kalan açıklar: anthropic, certifi, cryptography, pillow CVE-2026-137940 | 239 test | bu commit
 [25.12] 67 Düzeltme listesi: Projeler, proje/ekran süzgeçleri, sığan set ve plan ekranları, sütun sıralama, pop-up kapatma (göç 0023) | test_products, ekran görüntüsü, TEB ana sayfa | bu commit
+[25.12] 68 Testler ekranına Tarayıcıyı göster tiki (göç 0024; uzak makinede de geçerli) | test_products, görünür pencereyle deneme | bu commit

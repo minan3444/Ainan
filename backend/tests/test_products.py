@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from playwright.sync_api import expect, sync_playwright
 
-from app.adapters import repository
+from app.adapters import execution, repository, worker
 from app.adapters.files import ROOT, load_config
 from app.adapters.runners.web import WebRunner
 from app.domain.model import Step, TestCase
@@ -107,3 +107,22 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
             assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
         assert not errors
         browser.close()
+
+
+@pytest.mark.parametrize("show", [True, False])
+def test_show_browser_choice_reaches_the_runner(app, db, tmp_path, monkeypatch, show):  # noqa: F811
+    seen = []
+
+    class Recorder:
+        def __init__(self, *args, headless=True, team=0):
+            seen.append(headless)
+            raise RuntimeError("tarayıcı açılmadı")
+
+    monkeypatch.setattr(execution, "WebRunner", Recorder)
+    client = _client(app, "designer")
+    test = client.post("/api/tests", json={"source": SOURCE}).json()["id"]
+    environment = client.get("/api/environments").json()[0]["id"]
+    body = {"test_id": test, "environment_id": environment, "show_browser": show}
+    assert client.post("/api/runs", json=body).status_code == 202
+    assert worker.run_one(db, load_config(), tmp_path / "art") is True
+    assert seen == [not show]

@@ -184,6 +184,7 @@ class Run(Base):
     error: Mapped[str | None] = mapped_column(UnicodeText)
     data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
     platform: Mapped[str] = mapped_column(Unicode(10), default="web", server_default="web")
+    visible: Mapped[bool] = mapped_column(default=False, server_default=false())  # tarayıcı penceresi açılsın
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup; "" = herhangi
     agent_id: Mapped[int | None] = mapped_column(ForeignKey("agents.id", name="fk_runs_agent"))
     batch_id: Mapped[str | None] = mapped_column(
