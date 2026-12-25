@@ -1,6 +1,6 @@
 # Kurulum (Windows ve Linux)
 
-Denenme durumu: Windows'ta SQLite ile geliştirme bilgisayarında çalıştırıldı. Linux, Docker, sunucu veritabanları,
+Denenme durumu: Windows'ta SQLite ve aynı bilgisayardaki SQL Server 2022 ile çalıştırıldı. Linux, Docker, ayrı veritabanı sunucusu,
 gerçek sertifika ve internetsiz kurulum **henüz denenmedi**.
 
 ## 1. Internetsiz pakedi hazırlama (internetli, sunucuyla aynı işletim sistemi ve Python 3.12 olan makinede)
@@ -30,6 +30,30 @@ Linux:
 - `.env`: veritabanı ve sırlar (her tür için alanlar dosyada açıklanmıştır). Kontrol: `tap db`
 - `config/tap.yaml`: izinli adresler, `server_names`, LDAP, yapay zekâ adresleri, saklama süresi, eklentiler
 - 40 kullanıcı için sunucu veritabanı (PostgreSQL, SQL Server, MySQL, Oracle) kullanın.
+
+## 3.b SQL Server (ayrı veritabanı sunucusunda)
+Veritabanı yöneticisi (DBA) boş bir veritabanı ve yalnız ona yetkili bir hesap açar:
+
+    CREATE DATABASE ainan;
+    ALTER DATABASE ainan SET READ_COMMITTED_SNAPSHOT ON;   -- okuyanlar yazanları beklemesin
+    CREATE LOGIN ainan_app WITH PASSWORD = '<güçlü parola>';
+    USE ainan; CREATE USER ainan_app FOR LOGIN ainan_app; ALTER ROLE db_owner ADD MEMBER ainan_app;
+
+Uygulama sunucusuna Microsoft "ODBC Driver 17 for SQL Server" (veya 18) ve `pyodbc` kurulur.
+Linux'ta sürücü Microsoft'un paket deposundaki `msodbcsql17` / `msodbcsql18` paketidir.
+
+`.env`:
+
+    DB_TYPE=mssql
+    DB_HOST=sqlsunucu.kurum.local
+    DB_PORT=1433
+    DB_NAME=ainan
+    DB_USER=ainan_app          # boş bırakılırsa Windows kimliği (yalnız Windows sunucuda)
+    DB_PASSWORD=<parola>
+    DB_ODBC_DRIVER=            # 18 kullanılıyorsa: ODBC Driver 18 for SQL Server
+
+Bağlantı şifrelidir ve sunucu sertifikası doğrulanır; kurum kök sertifikası uygulama sunucusunda güvenilir olmalıdır.
+Güvenlik duvarında uygulama sunucusundan veritabanı sunucusuna 1433 portu açılır. Sonra: `tap db` ve `tap init`.
 
 ## 4. Ağa açma (HTTPS zorunlu)
     tap serve --host 0.0.0.0 --port 8443 --cert sunucu.pem --key sunucu.key

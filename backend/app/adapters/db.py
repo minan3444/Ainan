@@ -366,6 +366,8 @@ def only_visible_teams(state):
 
 def connect(url: str | URL) -> sessionmaker:
     url = make_url(url)
+    if url.get_backend_name() == "mssql":  # sürücü, bağlantıda açık sonuç varken ikinci sorguya izin versin
+        url = url.update_query_dict({"MARS_Connection": "yes"})
     if url.get_backend_name() != "sqlite":
         return sessionmaker(create_engine(url, pool_pre_ping=True, isolation_level="READ COMMITTED"))
     engine = create_engine(url)

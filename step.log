@@ -77,3 +77,4 @@
 [25.12] 73 Aydınlık/karanlık tema; Yönetim -> Ayarlar, Ayarlar -> Entegrasyonlar (bölümlü düzen) | test_products, test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
 [25.12] 74 Entegrasyonlar: kategori + kartlar; Jira ve Teams uygulamadan bağlanır (göç 0025, integration_hosts), Jira eklentisi çekirdeğe taşındı | test_integrations, ekran görüntüsü | bu commit
 [25.12] 75 Yapay zekâ ile taslak üretme kullanıcı rehberi (PDF, 14 sayfa, gerçek ekran görüntüleri) | gerçek model ile demo sayfasında üretildi, sayfa taşması yok | docs/Ainan-yapay-zeka-taslak.pdf
+[25.12] 76 SQL Server gerçek sunucuda denendi (yerel SQL Server 2022): IS 0 sorgusu ve eşzamanlı okuma hatası düzeltildi; kurulum belgesine SQL Server bölümü | 252 test SQL Server ve SQLite üzerinde geçti | Claude

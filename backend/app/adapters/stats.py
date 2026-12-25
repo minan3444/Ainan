@@ -2,7 +2,7 @@
 from collections import Counter
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.orm import Session
 
 from app.adapters.db import Agent, Environment, Run, RunStep, Test, TestVersion, now
@@ -160,7 +160,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     errors: dict[str, list] = {}
     for run_id, error in db.execute(select(RunStep.run_id, RunStep.error).join(Run, RunStep.run_id == Run.id)
                                     .where(Run.created_at >= start, Run.status.in_(("failed", "error")),
-                                           RunStep.passed.is_(False))):
+                                           RunStep.passed == false())):
         errors.setdefault(run_id, []).append(error)
     causes = Counter(row.cause or likely_cause(row.status, [row.error, *errors.get(row.id, [])])
                      for row in rows if _bad(row))

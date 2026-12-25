@@ -1,4 +1,5 @@
 """Veritabanı ayarı ve taşınabilirlik. Sunucu gerektirmez."""
+import re
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from alembic import command
 from alembic.config import Config
 
 from app.adapters import database
+from app.adapters.db import connect
 from app.cli import main
 from test_run import ROOT
 
@@ -77,3 +79,17 @@ def test_db_command(tmp_path, monkeypatch, capsys):
     assert "Bağlantı başarılı" in capsys.readouterr().out
     monkeypatch.setenv("DATABASE_URL", "sqlite:////yok/boyle/dizin/x.db")
     assert main(["db"]) == 2
+
+
+def test_sql_server_allows_a_second_query_on_the_same_connection():
+    if not find_spec("pyodbc"):
+        pytest.skip("sürücü yok")
+    engine = connect("mssql+pyodbc://u:p@h/tap?driver=x").kw["bind"]
+    assert engine.url.query["MARS_Connection"] == "yes"
+
+
+def test_boolean_filters_are_valid_on_every_database():
+    """`col.is_(False)` SQL Server'da geçersiz SQL üretir (`IS 0`); `== false()` kullanılır."""
+    found = [path.name for path in (ROOT / "backend/app").rglob("*.py")
+             if re.search(r"\.is_(not)?\((True|False)\)", path.read_text(encoding="utf-8"))]
+    assert not found
