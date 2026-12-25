@@ -5,6 +5,28 @@ const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", selec
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
+// Koşum ve taslak ekranlarında adımı okunur gösterir. step: nesne veya "eylem hedef" metni.
+const TARGET_NOUN = { button: "düğmesi", link: "bağlantısı", label: "alanı", text: "yazısı" };
+function readableStep(step) {
+  if (typeof step === "string") {
+    const [, action, rest = ""] = step.match(/^(\w+)(?: ([\s\S]*))?$/) || [];
+    if (!ACTIONS[action]) return step;
+    const target = {};
+    for (const [, key, quoted, plain] of rest.matchAll(/(\w+)=(?:(['"])?((?:\\.|(?!\2).)*)\2)/g)) target[key] = plain;
+    const isTarget = /^(role|label|text|test_id|css)=/.test(rest);
+    step = isTarget ? { action, target } : { action, value: rest };
+  }
+  const { action, target, url, value } = step;
+  let what = "";
+  if (target) {
+    const kind = target.role || ["label", "text", "test_id", "css"].find((k) => target[k] != null);
+    const name = target.name ?? target[kind];
+    what = TARGET_NOUN[kind] ? `“${name}” ${TARGET_NOUN[kind]}` : `${kind}: ${name}`;
+    if (target.nth != null && target.nth !== "") what += ` (sıra ${target.nth})`;
+  }
+  const extra = url || value || "";
+  return [ACTIONS[action] || action, [what, extra].filter(Boolean).join(" → ")].filter(Boolean).join(": ");
+}
 const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)" };
 const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 
@@ -283,7 +305,7 @@ async function dryRunPanel(source, notice) {
     button.disabled = true;
     try {
       const reply = await api("/drafts/check", "POST", { source: await source(), environment_id: Number(select.value) });
-      results.replaceChildren(table(["#", "Adım", "Sonuç"], reply.steps.map((s) => [s.number, s.description,
+      results.replaceChildren(table(["#", "Adım", "Sonuç"], reply.steps.map((s) => [s.number, readableStep(s.description),
         h("span", { class: `badge ${CHECK_STATE[s.state][1]}` }, CHECK_STATE[s.state][0])]), "Adım yok."));
     } finally { button.disabled = false; }
   }));
@@ -308,7 +330,9 @@ function requirementDrafts(environment, notice) {
       save.disabled = true;
       state.textContent = "Kaydedildi";
     }));
-    return h("details", {}, h("summary", {}, draft.sentence), h("pre", {}, draft.source), h("div", { class: "actions" }, save, state));
+    return h("details", {}, h("summary", {}, draft.sentence),
+      h("ol", {}, draft.case.steps.map((s) => h("li", {}, readableStep(s)))),
+      h("details", {}, h("summary", {}, "YAML"), h("pre", {}, draft.source)), h("div", { class: "actions" }, save, state));
   };
   button.addEventListener("click", action(notice, async () => {
     button.disabled = true;

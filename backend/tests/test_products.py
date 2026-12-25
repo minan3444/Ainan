@@ -156,3 +156,18 @@ def test_show_browser_choice_reaches_the_runner(app, db, tmp_path, monkeypatch, 
     assert client.post("/api/runs", json=body).status_code == 202
     assert worker.run_one(db, load_config(), tmp_path / "art") is True
     assert seen == [not show]
+
+
+def test_steps_are_shown_in_plain_words(server):  # noqa: F811
+    cases = {"click role='button' name='Giriş'": "Tıkla: “Giriş” düğmesi",
+             "fill label='Kullanıcı adı'": "Alana yaz: “Kullanıcı adı” alanı",
+             "assert_visible text=\"Ali'nin hesabı\"": "Görünür olmalı: “Ali'nin hesabı” yazısı",
+             "goto http://x.test/a?b=1": "Sayfaya git: http://x.test/a?b=1",
+             "bilinmeyen şey": "bilinmeyen şey"}
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        page.goto(server)
+        shown = page.evaluate("items => items.map((s) => readableStep(s))", list(cases))
+        browser.close()
+    assert shown == list(cases.values())

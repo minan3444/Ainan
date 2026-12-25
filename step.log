@@ -82,3 +82,4 @@
 [25.12] 78 Temiz kurulum (paket klasöründen), yedek/geri yükleme, Linux+PostgreSQL denemesi; tap serve adres yazdırma düzeltildi; örnek ayarlara integration_hosts | Linux koşumu geçti, geri yüklemede kayıtlar aynı | Claude
 [25.12] 79 Güvenlik güncellemesi: anthropic 0.87.0, certifi 2026.10.18, cryptography 49.0.0 | 252 test geçti, görüntü testi bir kez kaldı, tekrarında geçti | Claude
 [25.12] 80 Fonksiyonel test senaryoları (docs/fonksiyonel-testler.xlsx, 65 senaryo) | otomatik test adları doğrulandı | Claude
+[25.12] 81 Kullanılabilirlik: koşum/kuru koşum/taslak adımları okunur Türkçe, hata mesajı görünür; CI bağımlılık taraması | 254 test geçti (bir önceki koşu bir testte takıldı, tekrarında geçti) | Claude

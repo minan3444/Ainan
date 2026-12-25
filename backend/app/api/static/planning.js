@@ -33,7 +33,10 @@ function checklist(items, selected) {
 function action(notice, task) {
   return async () => {
     notice.textContent = "";
-    try { await task(); } catch (error) { notice.textContent = error.message; }
+    try { await task(); } catch (error) {
+      notice.textContent = error.message;
+      notice.scrollIntoView({ block: "nearest" });  // sayfa kaydırılmışsa hata gözden kaçmasın
+    }
   };
 }
 

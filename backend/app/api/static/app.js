@@ -422,7 +422,7 @@ async function runPage(id) {
     panel("Adımlar", run.steps.length
       ? h("ol", { class: "steps" }, run.steps.map((s) =>
           h("li", { class: s.passed ? "passed" : "failed" },
-            h("span", {}, `${s.passed ? "✓" : "✗"} ${s.number}. ${s.description}`),
+            h("span", { title: s.description }, `${s.passed ? "✓" : "✗"} ${s.number}. ${readableStep(s.description)}`),
             s.error && h("div", { class: "notice" }, s.error),
             !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && can("designer") && baselineButton(id, s.number),
             s.healed && h("div", { class: "queued" }, `Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`),
