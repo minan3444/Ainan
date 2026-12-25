@@ -1,4 +1,4 @@
-# Denenen sürümler (Windows, Python 3.12). Internetsiz kurulum paketi bu listeden hazırlanır.
+# Denenen sÃ¼rÃ¼mler (Windows, Python 3.12). Internetsiz kurulum paketi bu listeden hazÄ±rlanÄ±r.
 alembic==1.18.4
 annotated-doc==0.0.5
 annotated-types==0.7.0

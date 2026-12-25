@@ -50,3 +50,19 @@ def test_tracked_files_hold_no_secrets():
     leaks = [name for name in listed.stdout.decode().split("\0")
              if name and (ROOT / name).is_file() and SECRET_SHAPES.search((ROOT / name).read_bytes())]
     assert not leaks  # içerik yazdırılmaz
+
+
+def test_tracked_text_files_are_utf8():
+    """pip ve Linux araçları başka kodlamayı okuyamaz."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True)
+    if listed.returncode:
+        pytest.skip("git deposu değil")
+    broken = []
+    for name in listed.stdout.decode().split("\0"):
+        path = ROOT / name
+        if name and path.is_file() and path.suffix not in (".png", ".jpg", ".pdf", ".xlsx"):
+            try:
+                path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                broken.append(name)
+    assert not broken
