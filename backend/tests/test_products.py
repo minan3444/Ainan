@@ -125,6 +125,16 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         expect(save).to_be_disabled()  # eski haline dönünce yine pasif
         page.get_by_label("Cmt").check()
         expect(save).to_be_enabled()
+        page.get_by_role("link", name="Ayarlar").click()
+        page.get_by_role("link", name="Görünüm").click()
+        page.get_by_label("Aydınlık tema").check()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")  # seçim saklanır
+        page.get_by_role("link", name="Entegrasyonlar").click()
+        expect(page.get_by_role("navigation", name="Entegrasyonlar bölümleri")).to_be_visible()
+        page.get_by_role("button", name="Çıkış").click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         assert not errors
         browser.close()
 

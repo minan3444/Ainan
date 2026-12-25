@@ -38,11 +38,11 @@ def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str],
                   ca_file: str | None = None) -> LLMProvider:
     settings = db.get(LlmSettings, 1)
     if not settings:
-        raise LLMError("yapay zekâ ayarlanmamış (Ayarlar sayfası)")
+        raise LLMError("yapay zekâ ayarlanmamış (Entegrasyonlar sayfası)")
     if settings.base_url not in [url.rstrip("/") for url in allowed_urls]:
         raise LLMError("kayıtlı sağlayıcı adresi artık izinli değil")
     key = vault.decrypt(settings.api_key) if settings.api_key else ""
     if not key and settings.provider != "openai_compatible":
-        raise LLMError("API anahtarı girilmemiş (Ayarlar sayfası)")
+        raise LLMError("API anahtarı girilmemiş (Entegrasyonlar sayfası)")
     register_secret(key)
     return PROVIDERS[settings.provider](settings.model, key, settings.base_url, ca_file)

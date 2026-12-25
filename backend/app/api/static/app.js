@@ -7,6 +7,8 @@ const PROVIDERS = {
   gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
   openai_compatible: { label: "Qwen / yerel model (OpenAI uyumlu: vLLM, Ollama)", url: "http://localhost:11434/v1", model: "" },
 };
+const savedTheme = () => (localStorage.getItem("theme") === "light" ? "light" : "dark");
+const applyTheme = (theme = savedTheme()) => { document.documentElement.dataset.theme = theme; };
 let me = null;
 let timer = null;
 
@@ -99,7 +101,7 @@ const ICONS = {
   plans: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   audit: "M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4",
   settings: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
-  manage: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 5-6 8-6s7 1 8 6",
+  integrations: "M9 3v5M15 3v5M7 8h10v3a5 5 0 01-10 0zM12 16v5",
   devices: "M7 3h10v18H7zM11 18h2",
   play: "M8 5l11 7-11 7z",
   check: "M5 13l4 4L19 7",
@@ -387,7 +389,7 @@ async function testsPage() {
   ];
 }
 
-async function settingsPage() {
+async function integrationsPage(id) {
   const { current, allowed_urls: urls } = await api("/settings/ai");
   const provider = h("select", {}, Object.entries(PROVIDERS).map(([id, p]) => h("option", { value: id }, p.label)));
   const model = h("input", { autocomplete: "off" });
@@ -416,16 +418,14 @@ async function settingsPage() {
     key.value = "";
     key.placeholder = "Kaydedildi (değiştirmek için yenisini yazın)";
   }, "Kaydedildi");
-  return [
-    head("Ayarlar"),
-    panel("Yapay zekâ sağlayıcısı",
+  const ai = () => panel("Yapay zekâ sağlayıcısı",
       h("div", { class: "form" },
         field("Sağlayıcı", provider), field("Model", model), field("Adres", url), field("API anahtarı", key),
         h("div", { class: "actions" },
           h("button", { class: "primary", onclick: save }, "Kaydet"),
           h("button", { onclick: run(() => api("/settings/ai/test", "POST"), "Bağlantı başarılı") }, "Bağlantıyı dene")),
-        notice)),
-  ];
+        notice));
+  return sectionPage("integrations", "Entegrasyonlar", [["ai", "Yapay zekâ"]], id, { ai }, null);
 }
 
 // Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.
@@ -532,6 +532,7 @@ function backLink(page) {
 }
 
 function shell(page, content) {
+  applyTheme();
   const link = (hash, name, label) => h("a", { href: hash, title: label, "aria-current": page === hash.slice(2) && "page" }, icon(name), h("span", {}, label));
   const group = (label) => h("p", { class: "group" }, label);
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
@@ -543,7 +544,7 @@ function shell(page, content) {
       group("Tasarım"), link("#/projects", "projects", "Projeler"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
       group("Koşum"), link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"), has("ai") && link("#/proposals", "check", "Öneriler"),
       group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
-      can("admin") && link("#/settings", "settings", "Ayarlar"), link("#/manage", "manage", "Yönetim"),
+      can("admin") && link("#/integrations", "integrations", "Entegrasyonlar"), link("#/settings", "settings", "Ayarlar"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, backLink(page), content));
 }
@@ -561,6 +562,7 @@ function showLogin() {
       render();
     } catch (error) { notice.textContent = error.message; }
   };
+  applyTheme("dark"); // logo ve uzay sahnesi koyu zemin için çizildi
   const scenery = ["sky", "orbit", "planet"].map((part) => h("div", { class: part, "aria-hidden": "true" }));
   root.replaceChildren(h("div", { class: "login-page" }, scenery, h("form", { class: "login panel", onsubmit: submit },
     h("h1", {}, h("img", { src: "logo.jpg", alt: "Ainan: Automation in Adaptive Navigation" })), h("p", { class: "muted" }, "Test otomasyon platformu"),
@@ -584,13 +586,13 @@ async function render() {
     else if (page === "record") content = await recordPage();
     else if (page === "devices") content = await devicesPage();
     else if (page === "blocks") content = await blocksPage(id);
-    else if (page === "manage") content = await managePage(id);
+    else if (page === "settings") content = await settingsPage(id);
     else if (page === "suites") content = await suitesPage(id);
     else if (page === "plans") content = await plansPage(id);
     else if (page === "batches") content = await batchPage(id);
     else if (page === "proposals") content = await proposalsPage();
     else if (page === "audit") content = await auditPage();
-    else if (page === "settings") content = await settingsPage();
+    else if (page === "integrations") content = await integrationsPage(id);
     else content = await dashboardPage();
     if (current === generation) root.replaceChildren(shell(page, content));
   } catch (error) {

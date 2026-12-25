@@ -43,7 +43,7 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 - Docker: `deploy/compose.yaml`
 
 ## 6. Uzak koşum makineleri
-Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
+Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
 ## API yanıtı doğrulama
@@ -148,7 +148,7 @@ Yedek alın, servisi durdurun, yeni dosyaları koyun, paketleri kurun, `tap init
 
 ## Yapay zekâ asistanını bağlama (MCP)
 
-1. Yönetim sayfasında bir **pipeline anahtarı** oluşturun (tek ekip, 1 yıl geçerli). Anahtar bir kez gösterilir.
+1. Ayarlar sayfasında bir **pipeline anahtarı** oluşturun (tek ekip, 1 yıl geçerli). Anahtar bir kez gösterilir.
 2. Asistanınızın MCP ayarına adresi ve başlığı yazın: `https://<sunucu>/api/mcp` ve `Authorization: Bearer <anahtar>`.
 3. Asistan yapabilir: testleri ve planları listelemek, plan başlatmak, sonucu okumak. Senaryo içeriği ve ekran görüntüsü verilmez.
 

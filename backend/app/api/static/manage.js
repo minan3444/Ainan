@@ -1,4 +1,4 @@
-// Ortam ve kullanıcı yönetimi, parola değiştirme.
+// Ayarlar sayfası: ortam, ekip, kullanıcı, makine, görünüm ve parola.
 const ROLE_NAMES = { viewer: "İzleyici", runner: "Koşucu", designer: "Tasarımcı", admin: "Yönetici" };
 
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
@@ -53,11 +53,31 @@ async function machinesPanel(teams, notice) {
     created);
 }
 
-// Solda başlık listesi, sağda seçilen başlığın içeriği. Adres: #/manage/<bölüm>
-const MANAGE_SECTIONS = [["environments", "Ortamlar"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
-  ["machines", "Koşum makineleri"], ["password", "Parolam"]];
+// Solda başlık listesi, sağda seçilen başlığın içeriği. Adres: #/<sayfa>/<bölüm>
+async function sectionPage(page, title, allowed, id, content, notice) {
+  const current = (allowed.find(([key]) => key === id) || allowed[0])[0];
+  const menu = h("nav", { class: "panel menu", "aria-label": `${title} bölümleri` }, allowed.map(([key, label]) =>
+    h("a", { href: `#/${page}/${key}`, "aria-current": key === current && "page" }, label)));
+  return [head(title), notice,
+    h("div", { class: "sections" }, menu, h("div", { class: "sections-content" }, await content[current]()))];
+}
 
-async function managePage(id) {
+function appearancePanel() {
+  const choice = ([value, label]) => {
+    const radio = h("input", { type: "radio", name: "theme", value });
+    radio.checked = savedTheme() === value;
+    radio.addEventListener("change", () => { localStorage.setItem("theme", value); applyTheme(); });
+    return h("label", { class: "check" }, radio, label);
+  };
+  return panel("Görünüm",
+    h("p", { class: "muted" }, "Seçim bu tarayıcıda saklanır. Giriş sayfası her zaman koyudur."),
+    h("div", { class: "actions" }, [["dark", "Karanlık tema"], ["light", "Aydınlık tema"]].map(choice)));
+}
+
+const SETTING_SECTIONS = [["environments", "Ortamlar"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
+  ["machines", "Koşum makineleri"], ["appearance", "Görünüm"], ["password", "Parolam"]];
+
+async function settingsPage(id) {
   const admin = can("admin");
   const notice = h("p", { class: "notice", role: "status" });
   const passwordInput = (label) => h("input", { type: "password", "aria-label": label, placeholder: label, autocomplete: "new-password" });
@@ -68,9 +88,9 @@ async function managePage(id) {
     oldPassword.value = newPassword.value = "";
     notice.textContent = "Parola değiştirildi";
   });
-  const allowed = admin ? MANAGE_SECTIONS : MANAGE_SECTIONS.filter(([key]) => key === "password");
-  const current = (allowed.find(([key]) => key === id) || allowed[0])[0];
-  const content = {};
+  const allowed = admin ? SETTING_SECTIONS
+    : SETTING_SECTIONS.filter(([key]) => key === "appearance" || key === "password");
+  const content = { appearance: appearancePanel };
   content.password = () => panel("Parolamı değiştir",
     h("div", { class: "actions" }, oldPassword, newPassword, h("button", { onclick: changePassword }, "Parolayı değiştir")));
 
@@ -142,8 +162,5 @@ async function managePage(id) {
         h("div", { class: "actions" }, username, userPassword, role, newTeams.node, h("button", { onclick: addUser }, "Kullanıcı ekle")));
   }
 
-  const menu = h("nav", { class: "panel menu", "aria-label": "Yönetim bölümleri" }, allowed.map(([key, label]) =>
-    h("a", { href: `#/manage/${key}`, "aria-current": key === current && "page" }, label)));
-  return [head("Yönetim"), notice,
-    h("div", { class: "manage" }, menu, h("div", { class: "manage-content" }, await content[current]()))];
+  return sectionPage("settings", "Ayarlar", allowed, id, content, notice);
 }
