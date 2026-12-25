@@ -86,11 +86,17 @@ class Step(Strict):
         return self
 
 
+def test_code(number: int) -> str:
+    """Ekranda ve raporlarda görünen değişmez test kimliği."""
+    return f"TC-{number:05d}"
+
+
 class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
     screen: str = Field(default="", max_length=100)  # ekran / modül
     platform: Literal["web", "android", "ios"] = "web"
+    priority: Literal["P1", "P2", "P3"] = "P2"  # P1 kritik, P2 normal, P3 düşük
     account: str = Field(default="", max_length=40)  # test kullanıcısı havuzu (config: accounts)
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
     requirements: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)  # ör. KRD-12

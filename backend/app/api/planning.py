@@ -1,16 +1,40 @@
 """Set, plan ve toplu koşum uç noktaları."""
 from collections import Counter
 from collections.abc import Callable
-from typing import Annotated
+from datetime import timedelta
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import exists, false, func, not_, select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters import planning, report
 from app.adapters import library
-from app.adapters.db import Batch, Plan, Product, Run, Suite, Test, User
+from app.adapters.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
+from app.domain.model import test_code
+
+PAGE_SIZE = 25
+Result = Literal["", "passed", "failed", "running"]
+
+
+def paged(session, model, conditions: list, page: int, summary) -> dict:
+    total = session.scalar(select(func.count(model.id)).where(*conditions))
+    pages = max(1, -(-total // PAGE_SIZE))
+    page = min(page, pages)
+    query = (select(model).where(*conditions).order_by(model.created_at.desc(), model.id)
+             .offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE))
+    return {"total": total, "page": page, "pages": pages,
+            "items": [summary(row) for row in session.scalars(query)]}
+
+
+def matching_tests(session, text: str) -> list[int]:
+    """Ad veya TC kimliğiyle arama. Büyük/küçük harf ve ı/i farkı aramayı kaçırmaz."""
+    lower = lambda value: value.replace("İ", "i").replace("I", "i").replace("ı", "i").lower()
+    wanted = lower(text.strip())
+    code = text.strip().upper()
+    return [key for key, name in session.execute(select(Test.id, Test.name))
+            if wanted in lower(name) or code in test_code(key)][:1000]
 
 
 class ProjectBody(BaseModel):
@@ -37,6 +61,7 @@ class PlanBody(BaseModel):
     run_time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$")
     run_days: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[], max_length=7)
     target: str = Field(default="", max_length=100)
+    priorities: str = Field(default="", pattern=r"^$|^P[123](,P[123]){0,2}$")
 
 
 class SuiteRun(BaseModel):
@@ -91,7 +116,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             for s in session.scalars(select(Suite).order_by(Suite.name)):
                 tests = planning.suite_tests(session, s)
                 found.append({"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen,
-                              "tag": s.tag, "test_ids": s.test_ids, "count": len(tests), **scope_of(tests)})
+                              "tag": s.tag, "test_ids": s.test_ids, "count": len(tests), "member_ids": [t.id for t in tests], **scope_of(tests)})
             return found
 
     @routes.post("/suites", status_code=201)
@@ -117,7 +142,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             suites = {s.id: planning.suite_tests(session, s) for s in session.scalars(select(Suite))}
             return [{"id": p.id, "team_id": p.project_id, "name": p.name, "environment_id": p.environment_id,
                      "suite_ids": p.suite_ids, "run_time": p.run_time or "",
-                     "run_days": p.run_days, "target": p.target or "",
+                     "run_days": p.run_days, "target": p.target or "", "priorities": p.priorities or "",
                      **scope_of([t for key in p.suite_ids for t in suites.get(key, [])])}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
 
@@ -142,6 +167,36 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
         with db.begin() as session:
             query = select(Batch).order_by(Batch.created_at.desc()).limit(20)
             return [batch_summary(session, b) for b in session.scalars(query)]
+
+    @routes.get("/history/batches")
+    def batch_history(plan: int = 0, result: Result = "", days: int = Query(0, ge=0, le=3650),
+                      page: int = Query(1, ge=1), user: User = require("viewer")):
+        has = lambda *statuses: exists().where(Run.batch_id == Batch.id, Run.status.in_(statuses),
+                                               Run.quarantined == false())
+        running = exists().where(Run.batch_id == Batch.id, Run.status.in_(("queued", "running")))
+        failed = has("failed", "error")
+        wanted = {"passed": [not_(failed), not_(running)], "failed": [failed], "running": [running]}
+        conditions = list(wanted.get(result, []))
+        if plan:
+            conditions.append(Batch.plan_id == plan)
+        if days:
+            conditions.append(Batch.created_at >= now() - timedelta(days=days))
+        with db.begin() as session:
+            return paged(session, Batch, conditions, page, lambda b: batch_summary(session, b))
+
+    @routes.get("/history/runs")
+    def run_history(q: str = Query("", max_length=200), result: Result = "",
+                    days: int = Query(0, ge=0, le=3650), page: int = Query(1, ge=1),
+                    user: User = require("viewer")):
+        statuses = {"passed": ("passed",), "failed": ("failed", "error"), "running": ("queued", "running")}
+        conditions = [Run.status.in_(statuses[result])] if result else []
+        if days:
+            conditions.append(Run.created_at >= now() - timedelta(days=days))
+        with db.begin() as session:
+            if q.strip():
+                versions = select(TestVersion.id).where(TestVersion.test_id.in_(matching_tests(session, q)))
+                conditions.append(Run.version_id.in_(versions))
+            return paged(session, Run, conditions, page, run_summary)
 
     @routes.get("/batches/{batch_id}")
     def batch_detail(batch_id: str, user: User = require("viewer")):

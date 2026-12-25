@@ -83,7 +83,7 @@ def test_user_journey(server, monkeypatch):
         page.get_by_role("button", name="Planı çalıştır").click()
         expect(page.get_by_text("1 geçti")).to_be_visible(timeout=20000)
         # YAML bilmeden: blok yaz, form ile senaryo kur, çalıştır
-        page.get_by_role("link", name="Adım blokları").click()
+        page.get_by_role("link", name="Ortak adımlar").click()
         page.get_by_label("Blok adı").fill("Sayfayı aç")
         page.get_by_role("button", name="+ Adım ekle").click()
         page.get_by_label("Eylem 1").select_option("goto")

@@ -25,6 +25,7 @@ from app.api import integrations, agents, devices, recording, manage, planning, 
 from app.api.throttle import LoginThrottle
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
+from app.domain.model import test_code
 from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
@@ -87,7 +88,7 @@ class Conversion(BaseModel):
 
 def run_summary(run: Run) -> dict:
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
-            "test": run.version.test.name, "version": run.version.number,
+            "test": run.version.test.name, "code": test_code(run.version.test_id), "priority": run.version.test.priority or "P2", "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
             "healed": any(s.healed for s in run.steps), "tries": run.tries, "quarantined": run.quarantined, "platform": run.platform,
@@ -216,7 +217,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     @app.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": t.id, "team_id": t.project_id, "quarantined": repository.quarantined(t), "name": t.name, "screen": t.screen, "tags": t.tags,
+            return [{"id": t.id, "code": test_code(t.id), "priority": t.priority or "P2", "platform": t.platform or "web", "team_id": t.project_id, "quarantined": repository.quarantined(t), "name": t.name, "screen": t.screen, "tags": t.tags,
                      "project_id": t.product_id, "project": t.product.name if t.product else "",
                      "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,
@@ -230,7 +231,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             test = session.get(Test, test_id)
             if not test:
                 raise LookupError("test bulunamadı")
-            return {"id": test.id, "name": test.name, "version": test.versions[-1].number,
+            return {"id": test.id, "code": test_code(test.id), "name": test.name, "version": test.versions[-1].number,
                     "project": test.product.name if test.product else "",
                     "quarantine": {"allowed_days": config.quarantine_days, "reason": test.quarantine_reason,
                                    "until": test.quarantine_until if repository.quarantined(test) else None},

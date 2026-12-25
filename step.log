@@ -83,3 +83,5 @@
 [25.12] 79 Güvenlik güncellemesi: anthropic 0.87.0, certifi 2026.10.18, cryptography 49.0.0 | 252 test geçti, görüntü testi bir kez kaldı, tekrarında geçti | Claude
 [25.12] 80 Fonksiyonel test senaryoları (docs/fonksiyonel-testler.xlsx, 65 senaryo) | otomatik test adları doğrulandı | Claude
 [25.12] 81 Kullanılabilirlik: koşum/kuru koşum/taslak adımları okunur Türkçe, hata mesajı görünür; CI bağımlılık taraması | 254 test geçti (bir önceki koşu bir testte takıldı, tekrarında geçti) | Claude
+[25.12] 82 Test kimliği (TC-00001), öncelik (P1-P3), tür; planda öncelik kutuları ve koşulacak testler listesi; koşum geçmişi sayfası (göç 0026) | yeni testler SQLite ve SQL Server'da geçti; yükseltme veritabanı kopyasında denendi | Claude
+[25.12] 83 Kenar menü: dar şerit, üzerine gelince açılır, sabitlenir, telefonda düğmeyle; yeni gruplar; ekip seçimi sağ üstte | tam koşu 257 geçti 1 kaldı (menü açık kalıyordu), düzeltme sonrası 24 arayüz testi geçti | Claude

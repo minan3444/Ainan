@@ -113,6 +113,8 @@ class Test(Base):
     screen: Mapped[str] = mapped_column(Label(100), default="", server_default="", index=True,
                                         nullable=True)
     tags: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
+    priority: Mapped[str] = mapped_column(Label(2), default="P2", server_default="P2", nullable=True)
+    platform: Mapped[str] = mapped_column(Label(10), default="web", server_default="web", nullable=True)
     # Kararsız test karantinası: bu güne kadar (dahil) kalması kapıyı düşürmez
     quarantine_until: Mapped[str | None] = mapped_column(Label(10), nullable=True)
     quarantine_reason: Mapped[str | None] = mapped_column(Label(200), nullable=True)
@@ -326,6 +328,7 @@ class Plan(Base):
     run_days: Mapped[list] = mapped_column(ShortJson, default=list, server_default="[]")
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup
     last_scheduled: Mapped[str] = mapped_column(Label(10), nullable=True)
+    priorities: Mapped[str] = mapped_column(Label(10), default="", nullable=True)  # "": hepsi, "P1", "P1,P2"
 
 
 class Batch(Base):
@@ -333,6 +336,7 @@ class Batch(Base):
     __tablename__ = "batches"
     skipped: Mapped[list | None] = mapped_column(JsonText, nullable=True)  # koşulmayan testler
     notified_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    plan_id: Mapped[int | None] = mapped_column(index=True)  # plan silinse de geçmiş kalır
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
     title: Mapped[str] = mapped_column(Unicode(200))

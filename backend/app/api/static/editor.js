@@ -1,7 +1,7 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
 const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
   hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
-  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı", assert_accessible: "Erişilebilirlik uygun olmalı", back: "Geri git", swipe: "Kaydır", use: "Adım bloğu kullan" };
+  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı", assert_accessible: "Erişilebilirlik uygun olmalı", back: "Geri git", swipe: "Kaydır", use: "Ortak adım kullan" };
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
@@ -181,6 +181,14 @@ function platformSelect(data, readOnly) {
   return node;
 }
 
+function prioritySelect(data, readOnly) {
+  const node = h("select", {}, [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]]
+    .map(([value, text]) => h("option", { value, selected: value === (data.priority || "P2") }, text)));
+  node.disabled = readOnly;
+  node.addEventListener("change", () => (data.priority = node.value));
+  return node;
+}
+
 async function editorPage(id) {
   const [test, blocks, projects] = await Promise.all([
     id === "new" ? { name: "Yeni test", case: recorded || NEW_CASE() } : api(`/tests/${id}`), api("/blocks"), api("/projects")]);
@@ -222,7 +230,8 @@ async function editorPage(id) {
     body.replaceChildren(
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
-        field("Platform", platformSelect(data, readOnly)),
+        field("Tür", platformSelect(data, readOnly)),
+        field("Öncelik", prioritySelect(data, readOnly)),
         projectField(),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
         text("Test hesabı havuzu", data.account, (v) => (data.account = v), "boş: kullanılmaz"),
@@ -282,7 +291,7 @@ async function editorPage(id) {
         h("div", { class: "actions" }, reason, days, h("button", { type: "button", onclick: set(() => Number(days.value)) }, "Karantinaya al"))]);
   };
   return [
-    head(test.name, test.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"),
+    head(test.code ? `${test.code} · ${test.name}` : test.name, test.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"),
       !readOnly && test.approval === "pending" && h("button", { type: "button", onclick: action(notice, async () => {
         await api(`/tests/${id}/approve`, "POST", { version: test.version });
         render();
@@ -382,8 +391,8 @@ async function blocksPage(id) {
     if (location.hash === "#/blocks") render(); else location.hash = "#/blocks";
   });
   return [
-    head("Adım blokları"),
-    h("p", { class: "muted" }, "Sık tekrarlanan adımları bir kez yazın; senaryolarda \"Adım bloğu kullan\" ile çağırın. Bloğu değiştirince kullanan tüm senaryolar güncellenir."),
+    head("Ortak adımlar"),
+    h("p", { class: "muted" }, "Sık tekrarlanan adımları bir kez yazın; senaryolarda \"Ortak adım kullan\" ile çağırın. Bloğu değiştirince kullanan tüm senaryolar güncellenir."),
     notice,
     panel(null, table(["Blok", ...teamHead(), "Adım sayısı"],
       blocks.map((b) => [h("a", { href: `#/blocks/${b.id}` }, b.name), ...teamCell(b.team_id), b.steps.length]), "Henüz blok yok.")),

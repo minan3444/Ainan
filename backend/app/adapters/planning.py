@@ -50,7 +50,7 @@ def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen:
 
 
 def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environment_id: int,
-              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None, target: str = "") -> Plan:
+              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None, target: str = "", priorities: str = "") -> Plan:
     if run_time and not run_days:
         raise ValueError("zamanlama için en az bir gün seçin")
     suites = _existing(db, Suite, suite_ids, "set")
@@ -59,6 +59,7 @@ def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environme
     _same_team(plan, suites)
     agents.check_target(db, target)
     plan.environment_id, plan.suite_ids, plan.target = environment_id, suite_ids, target
+    plan.priorities = priorities
     plan.run_time, plan.run_days = run_time or None, sorted(set(run_days or []))
     # Bugünün saati geçmişse kaydeder kaydetmez koşmasın; yarından başlar.
     moment = datetime.now()
@@ -114,9 +115,14 @@ def start_test(db: Session, actor: str, test_id: int, environment_id: int,
 
 
 def start_batch(db: Session, actor: str, title: str, environment_id: int,
-                suites: list[Suite], target: str = "") -> Batch:
+                suites: list[Suite], target: str = "", priorities: str = "",
+                plan_id: int | None = None) -> Batch:
     """Setlerdeki testleri (yinelenen bir kez) kuyruğa alır."""
-    tests = {test.id: test for suite in suites for test in suite_tests(db, suite)}
+    wanted = priorities.split(",") if priorities else []
+    tests = {test.id: test for suite in suites for test in suite_tests(db, suite)
+             if not wanted or test.priority in wanted}
+    if wanted:
+        title = f"{title} (yalnız {', '.join(wanted)})"
     if not tests:
         raise ValueError("çalıştırılacak test yok")
     _existing(db, Environment, [environment_id], "ortam")
@@ -128,7 +134,7 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
     if skipped:
         title = f"{title} ({len(skipped)} onaysız test atlandı)"
     batch = _new_batch(db, actor, title, environment_id, suites[0].project_id)
-    batch.skipped = skipped
+    batch.skipped, batch.plan_id = skipped, plan_id
     agents.check_target(db, target)
     for test_id in ready:
         for run in repository.enqueue(db, test_id, environment_id, actor):
@@ -147,7 +153,7 @@ def run_plan(db: Session, actor: str, plan_id: int) -> Batch:
     plan = _existing(db, Plan, [plan_id], "plan")[0]
     suites = _existing(db, Suite, plan.suite_ids, "set")
     return start_batch(db, actor, f"Plan: {plan.name}", plan.environment_id, suites,
-                       plan.target or "")
+                       plan.target or "", plan.priorities or "", plan.id)
 
 
 def run_due(db: sessionmaker, moment: datetime) -> int:

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.adapters import audit
 from app.adapters.db import Batch, Run, now
 from app.domain.failure import likely_cause
+from app.domain.model import test_code
 
 STATUS = {"queued": "Sırada", "running": "Koşuyor", "passed": "Geçti", "failed": "Kaldı", "error": "Hata"}
 STYLE = """body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#111}
@@ -58,7 +59,7 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
         facts.append(("Neden (kullanıcı belirledi)", run.cause))
     elif cause:
         facts.append(("Olası neden (öneri)", cause))
-    parts = [f'<section><h2 class="{run.status}">{escape(version.test.name)} — {STATUS[run.status]}</h2>', _table(facts), "<ol>"]
+    parts = [f'<section><h2 class="{run.status}">{test_code(version.test_id)} · {escape(version.test.name)} — {STATUS[run.status]}</h2>', _table(facts), "<ol>"]
     for step in run.steps:
         parts.append(f'<li class="{"passed" if step.passed else "failed"}">{"✓" if step.passed else "✗"} {escape(step.description)}')
         if step.error:
@@ -122,7 +123,9 @@ def junit(db: Session, batch_id: str) -> str:
                         skipped=str(sum(r.status in ("queued", "running") or excused(r) for r in runs)))
     for run in runs:
         test = run.version.test
-        name = test.name if run.data_row is None else f"{test.name} [satır {run.data_row + 1}]"
+        name = f"{test_code(test.id)} {test.name}"
+        if run.data_row is not None:
+            name = f"{name} [satır {run.data_row + 1}]"
         seconds = (run.finished_at - run.created_at).total_seconds() if run.finished_at else 0
         case = xml.SubElement(suite, "testcase", name=name, classname=test.screen or "genel",
                               time=f"{seconds:.1f}")

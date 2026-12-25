@@ -40,6 +40,7 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
         test = current
         test.name = case.name
     test.screen = case.screen.strip()
+    test.priority, test.platform = case.priority, case.platform
     test.tags = sorted({tag.strip() for tag in case.tags if tag.strip()})
     test.requirements = sorted({r.strip().upper() for r in case.requirements if r.strip()})
     if project is not None:  # None: dokunma
