@@ -326,3 +326,11 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         page.once("dialog", lambda dialog: dialog.accept())
         row.get_by_role("button", name="Sil").click()
         expect(page.get_by_text("Henüz set yok.")).to_be_visible()
+        # genel bakışta sağ üstten ekip seçimi: kenar menüyle aynı seçim
+        page.get_by_role("link", name="Genel bakış").click()
+        tests_card = page.locator(".card", has_text="Test sayısı").locator("b")
+        page.get_by_label("Ekip süzgeci").select_option(label="Kredi")
+        expect(tests_card).to_have_text("0")
+        page.get_by_label("Ekip süzgeci").select_option(label="Varsayılan")
+        expect(tests_card).to_have_text("3")
+        expect(page.get_by_label("Ekip", exact=True)).to_have_value("1")

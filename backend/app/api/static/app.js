@@ -234,6 +234,7 @@ async function dashboardPage() {
   }
   return [h("div", { class: "dash" },
     head("Genel bakış",
+      teamSelect("Ekip süzgeci"),
       pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
       pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar"),
       pick("screen", "Ekran süzgeci", d.screen_names.map((s) => [s, s]), "Tüm ekranlar"),
@@ -416,11 +417,19 @@ async function auditPage() {
 // Seçili ekip yalnız bir süzgeçtir; yetkiyi sunucu denetler.
 function teamPicker() {
   if (me.teams.length < 2) return me.teams.length ? h("div", { class: "team" }, me.teams[0].name) : null;
-  const picker = h("select", { class: "team", "aria-label": "Ekip" },
-    options(me.teams.map((t) => [t.id, t.name]), "Tüm ekiplerim"));
-  picker.value = me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team") : "";
+  return teamSelect("Ekip", "team");
+}
+
+// Kenar menüde ve genel bakışın süzgeçlerinde aynı seçim.
+function teamSelect(label, className) {
+  if (!me.teams.length) return null;
+  const picker = h("select", { class: className, "aria-label": label },
+    options(me.teams.map((t) => [t.id, t.name]), me.teams.length > 1 ? "Tüm ekiplerim" : null));
+  picker.value = me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team")
+    : me.teams.length > 1 ? "" : String(me.teams[0].id);
   picker.addEventListener("change", () => {
     localStorage.setItem("team", picker.value);
+    filters.screen = ""; // ekran adı öbür ekipte olmayabilir
     // açık kayıt öbür ekibe ait olabilir: ayrıntıdan listeye dönülür
     const [, page = "", id] = location.hash.split("/");
     if (id) location.hash = `#/${page}`; else render();
