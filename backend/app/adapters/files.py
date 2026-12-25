@@ -79,6 +79,10 @@ def expand(data: dict, blocks: dict[str, list]) -> dict:
     return data
 
 
+def to_yaml(data: dict) -> str:
+    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+
+
 def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
                blocks: dict[str, list] | None = None, row: int = 0) -> TestCase:
     """Göreli url'ler yalnızca dosyadan okunan testlerde (base verilince) çözülür."""

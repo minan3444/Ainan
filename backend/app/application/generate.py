@@ -12,6 +12,9 @@ ATTEMPTS = 3
 PROMPT_VERSION = "draft_v1"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
+SPLIT_VERSION = "scenarios_v1"
+SPLIT = (Path(__file__).parent / "prompts" / f"{SPLIT_VERSION}.txt").read_text(encoding="utf-8").strip()
+SCENARIOS = 8
 CHANGES_PAGE = ("click", "press", "select", "back")  # bunlardan sonra sayfa bilinmez
 NEEDS_ELEMENT = ("click", "hover", "fill", "select", "press", "upload")
 
@@ -59,3 +62,21 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str) ->
             error = str(exc)[:500]
             prompt = f"{request}\n\nÖnceki yanıtın geçersizdi: {error}\nDüzeltip yalnız JSON ver."
     raise ValueError(f"model geçerli bir test üretemedi; isteği daha açık yazın ({error[:200]})")
+
+
+def split_requirements(complete: Callable[[str, str], str], text: str) -> list[str]:
+    """Gereksinim metnini senaryo cümlelerine böler; her cümle ayrıca draft_test'ten geçer."""
+    request = f"<metin>\n{text}\n</metin>"
+    prompt = request
+    for _ in range(ATTEMPTS):
+        reply = complete(SPLIT, prompt)
+        try:
+            start, end = reply.find("{"), reply.rfind("}")
+            found = json.loads(reply[start:end + 1]).get("scenarios") if start >= 0 else None
+            if isinstance(found, list) and (clean := [s.strip()[:2000] for s in found
+                                                      if isinstance(s, str) and s.strip()]):
+                return clean[:SCENARIOS]
+        except ValueError:
+            pass
+        prompt = f"{request}\n\nÖnceki yanıtın geçersizdi. Yalnız istenen JSON'u ver."
+    raise ValueError("metinden senaryo çıkarılamadı")

@@ -261,6 +261,40 @@ async function dryRunPanel(source, notice) {
     h("p", { class: "muted" }, "Sayfa açılır ve öğeler aranır; yazılmaz, tıklanmaz. İlk tıklamadan sonraki adımlar denenemez."), results);
 }
 
+// Gereksinim metninden birden fazla taslak; her biri kullanıcı "Kaydet" derse kaydedilir.
+function requirementDrafts(environment, notice) {
+  const text = h("textarea", { class: "data", "aria-label": "Gereksinim metni",
+    placeholder: "Gereksinimi veya kontrol listesini yapıştırın" });
+  const file = h("input", { type: "file", accept: ".txt,.md,.csv", "aria-label": "Gereksinim dosyası" });
+  file.addEventListener("change", async () => { if (file.files[0]) text.value = (await file.files[0].text()).slice(0, 8000); });
+  const output = h("div");
+  const button = h("button", { type: "button" }, "Metinden taslaklar üret");
+  const card = (draft) => {
+    if (draft.error) return h("p", { class: "notice" }, `${draft.sentence} — üretilemedi: ${draft.error}`);
+    const state = h("span", { class: "muted", role: "status" });
+    const save = h("button", { type: "button" }, "Kaydet");
+    save.addEventListener("click", action(state, async () => {
+      await api("/tests", "POST", { source: draft.source });
+      save.disabled = true;
+      state.textContent = "Kaydedildi";
+    }));
+    return h("details", {}, h("summary", {}, draft.sentence), h("pre", {}, draft.source), h("div", { class: "actions" }, save, state));
+  };
+  button.addEventListener("click", action(notice, async () => {
+    button.disabled = true;
+    button.textContent = "Üretiliyor…";
+    try {
+      const reply = await api("/drafts/scenarios", "POST", { text: text.value, environment_id: Number(environment.value) });
+      output.replaceChildren(...reply.drafts.map(card));
+    } finally {
+      button.disabled = false;
+      button.textContent = "Metinden taslaklar üret";
+    }
+  }));
+  return h("details", {}, h("summary", {}, "Gereksinim metninden birden fazla taslak"), text,
+    h("div", { class: "actions" }, file, button), output);
+}
+
 async function draftPanel(apply, notice) {
   const environments = await api("/environments");
   const select = h("select", { "aria-label": "Taslak ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
@@ -279,7 +313,8 @@ async function draftPanel(apply, notice) {
   });
   return panel("Yapay zekâ ile taslak",
     h("div", { class: "actions" }, sentence, select, button),
-    h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."));
+    h("p", { class: "muted" }, "Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz."),
+    requirementDrafts(select, notice));
 }
 
 async function blocksPage(id) {

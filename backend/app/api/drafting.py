@@ -1,0 +1,109 @@
+"""Taslak uç noktaları: cümleden / gereksinim metninden taslak ve kuru koşum. Hiçbiri kaydetmez."""
+from fastapi import APIRouter, HTTPException
+from playwright.sync_api import Error as BrowserError
+from pydantic import BaseModel, Field
+from yaml import YAMLError
+
+from app.adapters import audit, library, proposals
+from app.adapters.db import Environment, User
+from app.adapters.files import Config, parse_test, to_yaml
+from app.adapters.runners.web import WebRunner
+from app.application.generate import PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
+
+
+class DraftRequest(BaseModel):
+    sentence: str = Field(min_length=5, max_length=2000)
+    environment_id: int
+
+
+class RequirementText(BaseModel):
+    text: str = Field(min_length=20, max_length=8000)
+    environment_id: int
+
+
+class DryRun(BaseModel):
+    source: str = Field(max_length=50_000)
+    environment_id: int
+
+
+def router(db, require, provider, config: Config, artifacts) -> APIRouter:
+    routes = APIRouter(prefix="/api/drafts")
+
+    def environment_of(session, environment_id: int) -> Environment:
+        environment = session.get(Environment, environment_id)
+        if not environment:
+            raise LookupError("ortam bulunamadı")
+        return environment
+
+    def read_page(environment_id: int) -> str:
+        with db.begin() as session:
+            url = {**config.variables, **environment_of(session, environment_id).variables}.get("base_url", "")
+        try:
+            with WebRunner(config, artifacts / "drafts") as runner:
+                return runner.describe_page(url)
+        except PermissionError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except BrowserError:
+            raise HTTPException(422, "ortamın sayfası açılamadı") from None
+
+    def record(user: User, model: str, prompt: str, ok: bool):
+        with db.begin() as session:
+            proposals.decision(session, user.username, "draft", model, prompt, "proposed" if ok else "invalid")
+
+    def draft(model, sentence: str, page: str) -> dict:
+        data = draft_test(model.complete, sentence, page).model_dump(exclude_none=True, exclude_defaults=True)
+        return {"source": to_yaml(data), "case": data}
+
+    @routes.post("")
+    def create_draft(body: DraftRequest, user: User = require("designer")):
+        model, found = provider(), None
+        page = read_page(body.environment_id)
+        try:
+            found = draft(model, body.sentence, page)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        finally:
+            record(user, model.model, PROMPT_VERSION, bool(found))
+        return found
+
+    @routes.post("/scenarios")
+    def create_drafts(body: RequirementText, user: User = require("designer")):
+        model, sentences = provider(), []
+        page = read_page(body.environment_id)
+        try:
+            sentences = split_requirements(model.complete, body.text)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        finally:
+            record(user, model.model, SPLIT_VERSION, bool(sentences))
+        results = []
+        for sentence in sentences:  # biri üretilemezse ötekiler yine gelir
+            found = None
+            try:
+                found = draft(model, sentence, page)
+                results.append({"sentence": sentence, **found})
+            except ValueError as exc:
+                results.append({"sentence": sentence, "error": str(exc)})
+            finally:
+                record(user, model.model, PROMPT_VERSION, bool(found))
+        return {"drafts": results}
+
+    @routes.post("/check")
+    def check_draft(body: DryRun, user: User = require("designer")):
+        with db.begin() as session:
+            environment = environment_of(session, body.environment_id)
+            variables = {**config.variables, **environment.variables}
+            blocks = library.block_steps(session, library.new_item_team(session))
+            audit.record(session, user.username, "test.dry_run", environment_id=environment.id)
+        try:
+            case = parse_test(body.source, variables, blocks=blocks)
+            if case.platform != "web":
+                raise ValueError("kuru koşum yalnız web senaryolarında")
+            with WebRunner(config, artifacts / "drafts") as runner:
+                return {"steps": runner.check(case.steps)}
+        except (ValueError, YAMLError) as exc:
+            raise HTTPException(422, str(exc).splitlines()[0]) from None
+        except BrowserError:
+            raise HTTPException(422, "tarayıcı başlatılamadı") from None
+
+    return routes

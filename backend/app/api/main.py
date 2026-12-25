@@ -12,20 +12,18 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, library, planning as batches, proposals, report, repository, scope, security, stats
+from app.adapters import ai, audit, directory, planning as batches, proposals, report, repository, scope, security, stats
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
-from app.adapters.files import Config, load_yaml, parse_test
+from app.adapters.files import Config, load_yaml, to_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
-from app.api import agents, devices, recording, manage, planning, healing
+from app.api import agents, devices, recording, manage, planning, drafting, healing
 from app.api.throttle import LoginThrottle
-from app.application.generate import PROMPT_VERSION, draft_test
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
 from tap_sdk import Registry
@@ -62,11 +60,6 @@ class AiSettings(BaseModel):
     api_key: str = Field(default="", max_length=500)
 
 
-class DraftRequest(BaseModel):
-    sentence: str = Field(min_length=5, max_length=2000)
-    environment_id: int
-
-
 class Approval(BaseModel):
     version: int
 
@@ -86,18 +79,9 @@ class Cause(BaseModel):
     cause: str = Field(default="", max_length=100)  # boş: kural önerisine dön
 
 
-class DryRun(BaseModel):
-    source: str = Field(max_length=50_000)
-    environment_id: int
-
-
 class Conversion(BaseModel):
     source: str | None = Field(default=None, max_length=50_000)
     case: dict | None = None
-
-
-def to_yaml(data: dict) -> str:
-    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
 
 def run_summary(run: Run) -> dict:
@@ -259,26 +243,6 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
-    @app.post("/api/drafts/check")
-    def check_draft(body: DryRun, user: User = require("designer")):
-        with db.begin() as session:
-            environment = session.get(Environment, body.environment_id)
-            if not environment:
-                raise LookupError("ortam bulunamadı")
-            variables = {**config.variables, **environment.variables}
-            blocks = library.block_steps(session, library.new_item_team(session))
-            audit.record(session, user.username, "test.dry_run", environment_id=environment.id)
-        try:
-            case = parse_test(body.source, variables, blocks=blocks)
-            if case.platform != "web":
-                raise ValueError("kuru koşum yalnız web senaryolarında")
-            with WebRunner(config, artifacts / "drafts") as runner:
-                return {"steps": runner.check(case.steps)}
-        except (ValueError, YAMLError) as exc:
-            raise HTTPException(422, str(exc).splitlines()[0]) from None
-        except BrowserError:
-            raise HTTPException(422, "tarayıcı başlatılamadı") from None
-
     @app.post("/api/convert")
     def convert(body: Conversion, user: User = require("viewer")):
         """Form görünümü ↔ YAML. Doğrulama kayıt sırasında yapılır."""
@@ -426,35 +390,11 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         provider().complete("Kısa cevap ver.", "Yalnızca TAMAM yaz.")
         return {"ok": True}
 
-    @app.post("/api/drafts")
-    def create_draft(body: DraftRequest, user: User = require("designer")):
-        model, case = provider(), None
-        with db.begin() as session:
-            environment = session.get(Environment, body.environment_id)
-            if not environment:
-                raise LookupError("ortam bulunamadı")
-            url = {**config.variables, **environment.variables}.get("base_url", "")
-        try:
-            with WebRunner(config, artifacts / "drafts") as runner:
-                page = runner.describe_page(url)
-            case = draft_test(model.complete, body.sentence, page)
-        except PermissionError as exc:
-            raise HTTPException(422, str(exc)) from None
-        except BrowserError:
-            raise HTTPException(422, "ortamın sayfası açılamadı") from None
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from None
-        finally:
-            with db.begin() as session:
-                proposals.decision(session, user.username, "draft", model.model, PROMPT_VERSION,
-                                   "proposed" if case else "invalid")
-        data = case.model_dump(exclude_none=True, exclude_defaults=True)
-        return {"source": to_yaml(data), "case": data}
-
     app.state.recordings = recording.Store()
     app.include_router(recording.router(db, require, config, artifacts, app.state.recordings))
     app.include_router(planning.router(db, require, run_summary))
     app.include_router(healing.router(db, require, provider))
+    app.include_router(drafting.router(db, require, provider, config, artifacts))
     app.include_router(devices.router(db, require, config))
     app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
     app.include_router(manage.router(db, require, COOKIE))
