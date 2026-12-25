@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Ainan — ürün prototipi</title>
+<style>
+:root{
+--bg:#f6f7f9;--surface:#fff;--raised:#fff;--sunk:#eef0f4;--line:#e3e6ec;--line2:#cfd4dd;
+--ink:#131722;--ink2:#4a5265;--ink3:#6b7386;
+--brand:#4b45d6;--brand-ink:#fff;--brand-soft:#ecebfc;--nav:#0d8f86;
+--pass:#1a7f37;--fail:#c4262e;--flaky:#9a6200;--run:#1f6feb;--idle:#6b7386;--quar:#7c4dbd;
+--pass-soft:#e6f4ea;--fail-soft:#fcebec;--flaky-soft:#fbf0da;--run-soft:#e5efff;--idle-soft:#eef0f4;--quar-soft:#f1eafb;
+--shadow:0 8px 28px #10142a2e;--r:6px;--side:216px;
+--font:"Segoe UI Variable Text","Inter","Segoe UI",system-ui,sans-serif;
+--mono:"Cascadia Code","JetBrains Mono",Consolas,monospace}
+[data-theme=dark]{
+--bg:#0c0e14;--surface:#13161f;--raised:#1a1e2a;--sunk:#0f1219;--line:#242a38;--line2:#353d50;
+--ink:#e8eaf2;--ink2:#b3b9ca;--ink3:#8a92a8;
+--brand:#8f8aff;--brand-ink:#0c0e14;--brand-soft:#23234a;--nav:#3cc7bb;
+--pass:#4ac26b;--fail:#ff7078;--flaky:#e0a83c;--run:#6ca8ff;--idle:#8a92a8;--quar:#b896f0;
+--pass-soft:#14291c;--fail-soft:#351a1f;--flaky-soft:#30260f;--run-soft:#132540;--idle-soft:#1c212d;--quar-soft:#271d3a;
+--shadow:0 10px 32px #0009}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/1.45 var(--font);background:var(--bg);color:var(--ink);height:100vh;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--brand);text-decoration:none}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);height:100vh}
+.shell.collapsed{--side:52px}
+.side{background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+.brand{display:flex;align-items:center;gap:9px;height:48px;padding:0 13px;flex:none;border-bottom:1px solid var(--line)}
+.brand b{font-size:18px;letter-spacing:-.6px;font-weight:650}.brand b i{font-style:normal;color:var(--nav)}
+.group{font-size:11px;color:var(--ink3);padding:14px 16px 4px}
+.side a{display:flex;align-items:center;gap:10px;margin:1px 8px;padding:6px 9px;border-radius:var(--r);color:var(--ink2);white-space:nowrap}
+.side a:hover{background:var(--sunk)}
+.side a[aria-current=page]{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.side a em{margin-left:auto;font-style:normal;font-size:11px;background:var(--fail-soft);color:var(--fail);border-radius:9px;padding:0 6px}
+.collapsed .side a span,.collapsed .side a em,.collapsed .group,.collapsed .brand b{display:none}
+.col{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:8px;height:48px;flex:none;padding:0 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.top .spacer{flex:1}
+.search{display:flex;align-items:center;gap:8px;width:250px;border:1px solid var(--line);background:var(--sunk);border-radius:var(--r);padding:5px 9px;color:var(--ink3)}
+kbd{font:11px var(--mono);border:1px solid var(--line2);border-radius:4px;padding:0 4px;margin-left:auto}
+select,input[type=text],input[type=number],input[type=search],textarea{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:5px 8px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);background:var(--surface);border-radius:var(--r);padding:5px 10px;white-space:nowrap}
+.btn:hover{background:var(--sunk)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.btn.quiet{border-color:transparent;background:transparent;padding:5px 7px}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.dot{position:relative}.dot::after{content:"";position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--fail)}
+main{flex:1;overflow:auto;padding:16px 18px 32px}
+.head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:19px;font-weight:650;letter-spacing:-.3px}
+h2{font-size:13px;font-weight:650}
+.muted{color:var(--ink3)}.small{font-size:12px}.mono{font-family:var(--mono);font-size:12px}
+.head .right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sim{font-size:11px;border:1px dashed var(--line2);border-radius:4px;padding:0 5px;color:var(--ink3);font-weight:400}
+.concepts{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin:-4px 0 14px;flex:none}
+.concepts a{padding:7px 10px;color:var(--ink2);border-bottom:2px solid transparent;white-space:nowrap}
+.concepts a[aria-current=page]{border-color:var(--brand);color:var(--ink);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);min-width:0;display:flex;flex-direction:column}
+.panel>header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel>header .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pad{padding:12px}
+.grid{display:grid;gap:12px;align-items:start}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.g12{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.work{grid-template-columns:250px minmax(0,1fr) 320px}
+.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.strip{display:flex;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.strip>div{flex:1 1 130px;padding:9px 14px;border-right:1px solid var(--line)}
+.strip>div:last-child{border-right:0}
+.strip label{display:block;font-size:11.5px;color:var(--ink3)}
+.strip b{font-size:20px;font-weight:650;letter-spacing:-.4px}
+.wrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:6px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:11.5px;font-weight:600;color:var(--ink3);white-space:nowrap;position:sticky;top:0;background:var(--surface)}
+tr[data-act]{cursor:pointer}tr[data-act]:hover,.row[data-act]:hover{background:var(--sunk)}
+tr.on,.row.on{background:var(--brand-soft)!important}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.row:last-child{border-bottom:0}
+.row[data-act]{cursor:pointer}
+.grow{flex:1;min-width:0}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:1px 7px 1px 5px;border-radius:4px;white-space:nowrap}
+.st svg.i{width:13px;height:13px;stroke-width:2.2}
+.st.pass{color:var(--pass);background:var(--pass-soft)}.st.fail{color:var(--fail);background:var(--fail-soft)}
+.st.flaky{color:var(--flaky);background:var(--flaky-soft)}.st.run{color:var(--run);background:var(--run-soft)}
+.st.idle{color:var(--idle);background:var(--idle-soft)}.st.quar{color:var(--quar);background:var(--quar-soft)}
+.c-pass{color:var(--pass)}.c-fail{color:var(--fail)}.c-flaky{color:var(--flaky)}.c-run{color:var(--run)}
+.hist{display:inline-flex;gap:2px}.hist i{width:7px;height:16px;border-radius:2px;background:var(--pass)}
+.hist i.F{background:var(--fail);height:16px}.hist i.R{background:var(--flaky);height:11px;align-self:flex-end}.hist i.S{background:var(--line2);height:5px;align-self:flex-end}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;display:flex}
+.bar i{display:block;background:var(--brand)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{font-size:10.5px;fill:var(--ink3);font-family:var(--font)}
+svg.chart .gl{stroke:var(--line);stroke-width:1}
+.heat{display:grid;gap:2px;align-items:center}
+.heat button{height:22px;border:0;border-radius:3px;font-size:10.5px;background:var(--sunk);color:var(--ink)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 8px}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 9px;color:var(--ink2)}
+.tabs button[aria-selected=true]{border-color:var(--brand);color:var(--ink);font-weight:600}
+pre.log{font:11.5px/1.6 var(--mono);background:var(--sunk);padding:10px 12px;overflow:auto;max-height:240px;white-space:pre-wrap}
+pre.log .e{color:var(--fail)}pre.log .w{color:var(--flaky)}
+.shot{border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;background:#fff;color:#1b2030;font-size:11.5px}
+.shot .url{background:#eceef3;padding:4px 8px;font:11px var(--mono);color:#555d70;display:flex;gap:6px}
+.shot .body{padding:14px;display:flex;flex-direction:column;gap:7px;min-height:150px}
+.shot .f{border:1px solid #cdd2dd;border-radius:4px;padding:5px 8px;color:#6b7386}
+.shot .b{align-self:flex-start;background:#22409a;color:#fff;border-radius:4px;padding:5px 12px}
+.shot .mark{outline:2px dashed #d81b60;outline-offset:2px}
+.shot .err{background:#fdecee;color:#a81c28;border-radius:4px;padding:5px 8px}
+.gates td:first-child{width:28px}
+.verdict{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 16px;border:1px solid var(--line);border-left:5px solid var(--fail);border-radius:var(--r);background:var(--surface)}
+.verdict.ok{border-left-color:var(--pass)}
+.verdict b.t{font-size:22px;letter-spacing:-.4px}.verdict .grow{flex:1 1 260px}
+.story{max-width:880px;margin:0 auto}
+.story h3{font-size:24px;line-height:1.3;letter-spacing:-.5px;font-weight:600;margin:6px 0 18px}
+.story section{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px}
+.story .big{font-size:26px;font-weight:650;letter-spacing:-.6px}
+.scrim{position:fixed;inset:0;background:#0007;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--surface);z-index:21;box-shadow:var(--shadow);overflow:auto;border-left:1px solid var(--line)}
+.modal{position:fixed;top:9vh;left:50%;transform:translateX(-50%);width:min(560px,94vw);max-height:80vh;overflow:auto;background:var(--raised);z-index:21;border-radius:10px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.form{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px;align-items:center}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:8px 14px;border-radius:var(--r);z-index:30;box-shadow:var(--shadow);max-width:92vw}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:11.5px;padding:5px 8px;border-radius:5px;z-index:40;max-width:280px;display:none;white-space:pre-line}
+.help{display:inline-grid;place-content:center;width:13px;height:13px;border-radius:50%;border:1px solid var(--line2);font-size:9px;color:var(--ink3);cursor:help}
+.swatch{display:flex;align-items:center;gap:8px}.swatch i{width:26px;height:26px;border-radius:5px;border:1px solid var(--line2)}
+.fade{animation:fade .18s ease-out}@keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.fade{animation:none}}
+@media(max-width:1200px){.work{grid-template-columns:230px minmax(0,1fr)}.work>:last-child{grid-column:1/-1}}
+@media(max-width:900px){
+ .shell,.shell.collapsed{grid-template-columns:minmax(0,1fr)}
+ .side{position:fixed;inset:0 auto 0 0;width:230px;z-index:15;display:none}
+ .shell.open .side{display:flex}
+ .collapsed .side a span,.collapsed .group,.collapsed .brand b{display:revert}
+ .g2,.g21,.g12,.g3,.work{grid-template-columns:minmax(0,1fr)}
+ .top{gap:4px;padding:0 6px}.top select{min-width:0;flex:0 1 auto;width:84px;padding:4px}.top .spacer{display:none}.top .btn.quiet{padding:5px 4px}
+ .top .wide{display:none}.search{width:auto}.search span,.search kbd{display:none}
+ .story section{grid-template-columns:minmax(0,1fr);gap:6px}
+}
+</style></head><body>
+<script>
+"use strict";
+// ---------- Örnek veri: tüm ekranlar aynı sonuçlardan hesaplanır ----------
+const DAYS = 14, ENVS = ["Test", "UAT", "Pre-prod"], ME = "Ayşe Demir";
+const dayLabel = (d) => `${12 + d} Ara`;
+const DOMAINS = [
+  ["kredi", "Kredi başvurusu", "Bireysel Kredi", 3, ["Bireysel kredi başvurusu", "Gelir beyanı doğrulama", "Taksit tutarı hesaplama", "Kefil ekleme", "Başvuru reddi mesajı", "Onay SMS'i gönderimi"]],
+  ["havale", "Havale ve EFT", "Ödemeler", 3, ["IBAN'a havale", "Kayıtlı alıcıya EFT", "Günlük limit uyarısı", "İleri tarihli transfer", "Yanlış IBAN doğrulaması", "Dekont indirme"]],
+  ["kart", "Kart limit güncelleme", "Kartlar", 3, ["Limit artırma talebi", "Limit düşürme", "Geçici limit tanımlama", "Ek kart limiti", "Gelir şartı kontrolü", "Limit geçmişi listeleme"]],
+  ["onb", "Müşteri onboarding", "Dijital Kanallar", 2, ["Kimlik tarama", "Görüntülü görüşme randevusu", "Açık rıza onayları", "Adres beyanı", "Mükerrer müşteri engeli", "Hoş geldin ekranı"]],
+  ["hesap", "Hesap açılışı", "Mevduat", 2, ["Vadesiz TL hesabı", "Döviz hesabı", "Vadeli hesap faiz seçimi", "Şube seçimi", "Sözleşme onayı", "Hesap kapatma"]],
+  ["doviz", "Döviz işlemleri", "Hazine", 2, ["USD alış", "EUR satış", "Kur yenileme süresi", "Altın alış", "Mesai dışı kur uyarısı", "İşlem limiti"]],
+  ["mobil", "Mobil giriş ve doğrulama", "Dijital Kanallar", 3, ["Şifre ile giriş", "OTP doğrulama", "Biyometrik giriş", "Hatalı şifre kilidi", "Cihaz eşleştirme", "Oturum zaman aşımı"]],
+  ["ekstre", "Ekstre görüntüleme", "Kartlar", 1, ["Aylık ekstre listesi", "Ekstre PDF indirme", "Harcama itirazı", "Taksit detayı", "E-posta ile gönderim", "Tarih filtreleme"]],
+].map(([id, name, team, crit, names]) => ({ id, name, team, crit, names }));
+const TEAMS = [...new Set(DOMAINS.map((d) => d.team))];
+const OWNERS = [ME, "Mert Kaya", "Zeynep Arslan", "Can Öztürk", "Elif Şahin"];
+const TESTS = DOMAINS.flatMap((d, di) => d.names.map((name, i) => ({
+  id: `AIN-${di + 1}0${i + 1}`, i, name, domain: d, team: d.team,
+  type: d.id === "mobil" ? "Mobil" : (i === 2 && ["kredi", "doviz", "kart"].includes(d.id)) ? "API" : "Web",
+  priority: i < 2 && d.crit === 3 ? "P1" : i < 4 ? "P2" : "P3",
+  owner: OWNERS[(di + i) % 5], version: 1 + ((di * 3 + i * 5) % 7),
+  requirement: `REQ-${d.id.toUpperCase()}-${1 + i}`, duration: 14 + ((di * 17 + i * 11) % 47),
+})));
+const byId = Object.fromEntries(TESTS.map((t) => [t.id, t]));
+// Otomatik testi henüz olmayan gereksinimler
+const GAPS = { kredi: 1, havale: 0, kart: 1, onb: 3, hesap: 2, doviz: 2, mobil: 1, ekstre: 4 };
+
+const CLUSTERS = [
+  { id: "K1", title: "HTTP 503 · POST /api/kart/limit", cat: "Ortam / servis", conf: 92, tests: ["AIN-301", "AIN-302", "AIN-304"], from: 12, envs: ENVS,
+    error: "istek 503: POST /api/kart/limit", expected: "Limit talebiniz alındı", actual: "Servise şu an ulaşılamıyor",
+    evidence: ["3 testte aynı ağ hatası: POST /api/kart/limit → 503", "Hepsi 24 Ara'da aynı saatte başladı", "Test adımlarında veya arayüzde değişiklik yok"],
+    action: "Kart servis ekibine ilet; servis düzelince 3 testi yeniden koş." },
+  { id: "K2", title: "Öğe bulunamadı: düğme “Onayla”", cat: "Test bakımı (arayüz değişti)", conf: 81, tests: ["AIN-201", "AIN-202", "AIN-204"], from: 13, envs: ["Test", "UAT"],
+    error: "öğe bulunamadı: role='button' name='Onayla'", expected: "Onayla", actual: "Onayla ve devam et",
+    evidence: ["Sayfada benzer öğe var: “Onayla ve devam et”", "Hata 3 transfer testinde aynı adımda", "Pre-prod'da eski metin duruyor ve testler geçiyor"],
+    action: "Önerilen yeni hedefi inceleyip onayla (self-healing). Onaysız değiştirilmez." },
+  { id: "K3", title: "Zaman aşımı: OTP ekranı 30 sn", cat: "Zamanlama", conf: 64, tests: ["AIN-702", "AIN-705"], from: 13, envs: ENVS,
+    error: "zaman aşımı: assert_visible text='Doğrulama başarılı' (30 sn)", expected: "Doğrulama başarılı", actual: "Kod bekleniyor…",
+    evidence: ["Son 14 günde aralıklı kalıyor, tekrar denemede geçebiliyor", "Kalan denemelerde OTP servisi yanıtı 30 sn üzerinde"],
+    action: "OTP test servisinin yanıt süresini kontrol et; sabit bekleme ekleme." },
+  { id: "K4", title: "Taksit tutarı beklenenden farklı", cat: "Olası ürün hatası", conf: 58, tests: ["AIN-103"], from: 11, envs: ENVS,
+    error: "beklenen “1.245,50 TL”, gelen “1.254,50 TL”", expected: "1.245,50 TL", actual: "1.254,50 TL",
+    evidence: ["Fark 9,00 TL ve 3 gündür sabit", "Tek test etkileniyor; faiz tablosu güncellemesi olabilir"],
+    action: "Analistle beklenen değeri doğrula; yanlışsa hata kaydı aç." },
+];
+// Kararsız testler: P geçti, F kaldı, R tekrar denemede geçti
+const FLAKY = { "AIN-702": "PPRPFPPRPPFPRF", "AIN-705": "PRPPPFPRPPRPPF", "AIN-603": "PFPPRPFPPRPFPP", "AIN-102": "PPPRPPPRPPPPRP", "AIN-806": "PPFPPPPFPPRPPP" };
+const QUARANTINED = { "AIN-603": 9 };
+
+function rng(seed) { return () => (seed = (seed * 48271) % 2147483647) / 2147483647; }
+const RESULTS = {};
+ENVS.forEach((env, ei) => {
+  const random = rng(1234 + ei * 997);
+  RESULTS[env] = {};
+  TESTS.forEach((t) => {
+    const cluster = CLUSTERS.find((c) => c.tests.includes(t.id) && c.envs.includes(env));
+    let s = "";
+    for (let d = 0; d < DAYS; d++) {
+      const noise = random();
+      let o = FLAKY[t.id] ? FLAKY[t.id][d] : d < 13 && noise < 0.025 ? "F" : d < 13 && noise < 0.035 ? "R" : "P";
+      if (cluster && d >= cluster.from) o = "F";
+      if (QUARANTINED[t.id] !== undefined && d >= QUARANTINED[t.id]) o = "S";
+      s += o;
+    }
+    RESULTS[env][t.id] = s;
+  });
+});
+
+// ---------- Durum ve hesaplar ----------
+const S = { team: "Tümü", env: "UAT", range: 14, theme: null, collapsed: false, open: false,
+  quarantine: new Set(Object.keys(QUARANTINED)), selected: {}, extraRuns: [], note: {},
+  gates: { pass: 95, p1: 100, flaky: 5, coverage: 80 } };
+const tests = () => TESTS.filter((t) => S.team === "Tümü" || t.team === S.team);
+const domains = () => DOMAINS.filter((d) => S.team === "Tümü" || d.team === S.team);
+const hist = (t, env = S.env) => RESULTS[env][t.id];
+const last = (t) => hist(t)[DAYS - 1];
+function stats(list, from = DAYS - S.range, to = DAYS, env = S.env) {
+  const c = { P: 0, F: 0, R: 0, S: 0 };
+  list.forEach((t) => { for (let d = from; d < to; d++) c[hist(t, env)[d]]++; });
+  const executed = c.P + c.F + c.R, passed = c.P + c.R;
+  return { passed, failed: c.F, retried: c.R, skipped: c.S, executed, total: executed + c.S,
+    rate: executed ? (100 * passed) / executed : 0, stable: executed ? (100 * c.P) / executed : 0 };
+}
+function flakiness(t) {
+  const h = hist(t).slice(DAYS - S.range).replace(/S/g, "");
+  let turns = 0;
+  for (let i = 1; i < h.length; i++) turns += (h[i] === "F") !== (h[i - 1] === "F") ? 1 : 0;
+  const retries = [...h].filter((x) => x === "R").length;
+  return { turns, retries, score: h.length ? Math.round((100 * (turns + retries)) / h.length) : 0,
+    reliability: h.length ? Math.round((100 * [...h].filter((x) => x === "P").length) / h.length) : 0 };
+}
+// Kararsız: sonuç en az 3 kez yön değiştirmiş veya en az 2 kez tekrar denemeyle geçmiş
+const flakyTests = () => tests().filter((t) => { const f = flakiness(t); return f.turns >= 3 || f.retries >= 2; });
+const clusters = () => CLUSTERS.filter((c) => c.envs.includes(S.env))
+  .map((c) => ({ ...c, affected: c.tests.map((id) => byId[id]).filter((t) => (S.team === "Tümü" || t.team === S.team) && last(t) === "F") }))
+  .filter((c) => c.affected.length);
+const failing = () => tests().filter((t) => last(t) === "F");
+const clusterOf = (t) => CLUSTERS.find((c) => c.tests.includes(t.id) && c.envs.includes(S.env));
+function coverage(d) {
+  const total = d.names.length + GAPS[d.id];
+  return { covered: d.names.length, total, pct: Math.round((100 * d.names.length) / total) };
+}
+function gates() {
+  const list = tests(), now = stats(list, DAYS - 1, DAYS);
+  const p1 = list.filter((t) => t.priority === "P1"), p1ok = p1.filter((t) => "PR".includes(last(t))).length;
+  const cov = domains().reduce((a, d) => { const c = coverage(d); return [a[0] + c.covered, a[1] + c.total]; }, [0, 0]);
+  const flaky = list.length ? (100 * flakyTests().length) / list.length : 0;
+  return [
+    { key: "pass", name: "Son regresyon geçme oranı", value: now.rate, target: S.gates.pass, unit: "%", ok: now.rate >= S.gates.pass, why: `${now.passed} / ${now.executed} sonuç geçti` },
+    { key: "p1", name: "Kritik (P1) testlerin tamamı", value: p1.length ? (100 * p1ok) / p1.length : 100, target: S.gates.p1, unit: "%", ok: !p1.length || (100 * p1ok) / p1.length >= S.gates.p1, why: `${p1ok} / ${p1.length} kritik test geçti` },
+    { key: "flaky", name: "Kararsız test oranı (üst sınır)", value: flaky, target: S.gates.flaky, unit: "%", ok: flaky <= S.gates.flaky, why: `${flakyTests().length} / ${list.length} test kararsız` },
+    { key: "coverage", name: "Gereksinim kapsamı", value: cov[1] ? (100 * cov[0]) / cov[1] : 100, target: S.gates.coverage, unit: "%", ok: !cov[1] || (100 * cov[0]) / cov[1] >= S.gates.coverage, why: `${cov[0]} / ${cov[1]} gereksinimin testi var` },
+  ];
+}
+const pct = (v) => `%${v.toFixed(v >= 99.95 || v === 0 ? 0 : 1).replace(".", ",")}`;
+const mins = (sec) => (sec < 90 ? `${Math.round(sec)} sn` : `${Math.round(sec / 60)} dk`);
+
+// ---------- Simülasyon koşucuları ----------
+const RUNNERS = [
+  { name: "qa-sunucu-01", os: "Ubuntu 24.04", slots: 4, busy: 4, status: "run", browsers: "Chromium, Firefox, WebKit", seen: "şimdi", version: "1.4" },
+  { name: "win-uzak-01", os: "Windows Server 2022", slots: 4, busy: 2, status: "run", browsers: "Edge, Chromium", seen: "şimdi", version: "1.4" },
+  { name: "win-uzak-02", os: "Windows 11", slots: 2, busy: 0, status: "fail", browsers: "Edge", seen: "12 dk önce", version: "1.3" },
+  { name: "android-havuzu", os: "Android 14 · 3 cihaz", slots: 3, busy: 1, status: "run", browsers: "Uygulama, Chrome", seen: "şimdi", version: "1.4" },
+  { name: "mac-mini-ios", os: "macOS 15 · 1 simülatör", slots: 1, busy: 0, status: "idle", browsers: "Uygulama, Safari", seen: "şimdi", version: "1.4" },
+];
+function newLive(name, list, env) {
+  return { name, env, items: list.map((t) => ({ t, state: "idle", p: 0, runner: "" })), log: [`başlatıldı: ${name} · ${env} · ${list.length} test`], stopped: false };
+}
+S.live = newLive("Duman testi", TESTS.filter((t) => t.i < 2), "UAT");
+S.live.items.slice(0, 5).forEach((x) => { x.state = RESULTS.UAT[x.t.id][13] === "F" ? "fail" : "pass"; x.p = 100; x.runner = "qa-sunucu-01"; });
+function tickLive() {
+  const run = S.live;
+  if (run.stopped) return false;
+  let running = run.items.filter((x) => x.state === "run");
+  run.items.filter((x) => x.state === "idle").slice(0, Math.max(0, 4 - running.length)).forEach((x, i) => {
+    x.state = "run"; x.runner = x.t.type === "Mobil" ? "android-havuzu" : ["qa-sunucu-01", "win-uzak-01"][i % 2];
+    run.log.push(`${x.t.id} başladı (${x.runner})`);
+  });
+  running = run.items.filter((x) => x.state === "run");
+  running.forEach((x, i) => {
+    x.p += 9 + ((i * 7 + x.t.duration) % 13);
+    if (x.p >= 100) {
+      x.p = 100;
+      x.state = RESULTS[run.env][x.t.id][13] === "F" ? "fail" : "pass";
+      run.log.push(x.state === "fail" ? `HATA ${x.t.id}: ${clusterOf(x.t)?.error || "doğrulama başarısız"}` : `${x.t.id} geçti`);
+    }
+  });
+  return running.length > 0;
+}
+
+// ---------- Görsel parçalar ----------
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const map = (list, fn) => list.map(fn).join("");
+const PATHS = {
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", play: "M7 5l12 7-12 7z", history: "M4 12a8 8 0 108-8 8 8 0 00-7 4M4 4v4h4M12 8v4l3 2",
+  bug: "M9 9h6v7a3 3 0 01-6 0zM10 6a2 2 0 014 0M4 13h5M15 13h5M6 19l3-2M18 19l-3-2M6 7l3 3M18 7l-3 3", file: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7",
+  build: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3", layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5", clock: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2",
+  wave: "M3 12h4l3-8 4 16 3-8h4", map: "M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14", gate: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5",
+  report: "M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3", server: "M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01", plug: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  gear: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100",
+  search: "M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5", bell: "M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4", sun: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19",
+  menu: "M4 6h16M4 12h16M4 18h16", pass: "M5 13l4 4L19 7", fail: "M6 6l12 12M18 6L6 18", flaky: "M4 9c3-5 6-5 8 0s5 5 8 0M4 17h16", run: "M8 5l11 7-11 7z",
+  idle: "M12 5a7 7 0 100 14 7 7 0 000-14z", quar: "M12 4a8 8 0 100 16 8 8 0 000-16zM6.500 6.500l11 11", spark: "M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z",
+};
+const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n]}"/></svg>`;
+// Marka: uyarlanan bir rota (iki doğru parçası = A) ve hedef düğümü
+const LOGO = `<svg width="26" height="26" viewBox="0 0 32 32" role="img" aria-label="Ainan logosu"><rect width="32" height="32" rx="8" fill="var(--brand)"/><path d="M7 25L16 7l9 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 19.5c3 2.5 6 -2.5 9 0" fill="none" stroke="#7ff0e4" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="7" r="2.6" fill="#7ff0e4"/></svg>`;
+const STATE = { pass: "Geçti", fail: "Kaldı", flaky: "Tekrarda geçti", run: "Koşuyor", idle: "Sırada", quar: "Karantina" };
+const badge = (k, text) => `<span class="st ${k}">${icon(k)}${text || STATE[k]}</span>`;
+const resultBadge = (t) => badge({ P: "pass", F: "fail", R: "flaky", S: "quar" }[last(t)]);
+const help = (text) => `<span class="help" tabindex="0" data-tip="${esc(text)}">?</span>`;
+const history = (t) => `<span class="hist" role="img" aria-label="Son ${S.range} koşum sonucu">${[...hist(t)].map((o, d) => d < DAYS - S.range ? "" : `<i class="${o}" data-tip="${dayLabel(d)}: ${{ P: "geçti", F: "kaldı", R: "tekrarda geçti", S: "atlandı (karantina)" }[o]}"></i>`).join("")}</span>`;
+const panel = (title, body, right = "") => `<section class="panel"><header><h2>${title}</h2><div class="right">${right}</div></header>${body}</section>`;
+const strip = (items) => `<div class="strip">${map(items, ([label, value, tip, cls]) => `<div><label>${label} ${tip ? help(tip) : ""}</label><b class="${cls || ""}">${value}</b></div>`)}</div>`;
+const table = (heads, rows) => `<div class="wrap"><table><thead><tr>${map(heads, (h) => `<th>${h}</th>`)}</tr></thead><tbody>${rows || `<tr><td colspan="${heads.length}" class="muted">Bu filtrede kayıt yok.</td></tr>`}</tbody></table></div>`;
+const legend = (items) => `<div class="legend">${map(items, ([c, t]) => `<span><i style="background:var(--${c})"></i>${t}</span>`)}</div>`;
+
+// Yığılmış sütun: gün başına geçti / tekrarda geçti / kaldı
+function trendChart(list, height = 150, width = 1100) {
+  const from = DAYS - S.range, data = [];
+  for (let d = from; d < DAYS; d++) data.push({ d, ...stats(list, d, d + 1) });
+  const max = Math.max(1, ...data.map((x) => x.executed)), w = width, step = (w - 34) / data.length, h = height - 20;
+  let out = `<svg class="chart" viewBox="0 0 ${w} ${height}" role="img" aria-label="Günlük test sonuçları">`;
+  [0, 0.5, 1].forEach((f) => { const y = 6 + (h - 6) * (1 - f); out += `<line class="gl" x1="30" x2="${w}" y1="${y}" y2="${y}"/><text x="24" y="${y + 3}" text-anchor="end">${Math.round(max * f)}</text>`; });
+  data.forEach((x, i) => {
+    const bx = 34 + i * step + step * 0.18, bw = step * 0.64, k = (h - 6) / max;
+    let y = h;
+    const tip = `${dayLabel(x.d)}\nGeçti: ${x.passed - x.retried}\nTekrarda geçti: ${x.retried}\nKaldı: ${x.failed}\nAtlandı: ${x.skipped}`;
+    [[x.passed - x.retried, "pass"], [x.retried, "flaky"], [x.failed, "fail"]].forEach(([v, c]) => {
+      if (!v) return;
+      y -= v * k;
+      out += `<rect x="${bx}" y="${y}" width="${bw}" height="${Math.max(1, v * k - 1.5)}" rx="1.5" fill="var(--${c})"/>`;
+    });
+    out += `<rect x="${34 + i * step}" y="0" width="${step}" height="${h}" fill="transparent" data-tip="${tip}"/><text x="${bx + bw / 2}" y="${height - 6}" text-anchor="middle">${12 + x.d}</text>`;
+  });
+  return out + "</svg>";
+}
+// Süre dağılımı: test süreleri 10 sn'lik kovalarda
+function durationChart(list) {
+  const buckets = [0, 0, 0, 0, 0, 0];
+  list.forEach((t) => buckets[Math.min(5, Math.floor((t.duration - 10) / 10))]++);
+  const max = Math.max(1, ...buckets), names = ["10–19", "20–29", "30–39", "40–49", "50–59", "60+"];
+  return `<svg class="chart" viewBox="0 0 320 130" role="img" aria-label="Test süresi dağılımı">${buckets.map((v, i) => `<rect x="${14 + i * 50}" y="${100 - (v / max) * 86}" width="36" height="${(v / max) * 86}" rx="2" fill="var(--brand)" data-tip="${names[i]} sn: ${v} test"/><text x="${32 + i * 50}" y="${95 - (v / max) * 86}" text-anchor="middle">${v}</text><text x="${32 + i * 50}" y="116" text-anchor="middle">${names[i]}</text>`).join("")}</svg>`;
+}
+// Gantt: son koşumun testleri koşucu yuvalarına sırayla yerleşir
+function schedule(list, slots = 6) {
+  const free = Array(slots).fill(0);
+  return list.filter((t) => last(t) !== "S").map((t) => {
+    const lane = free.indexOf(Math.min(...free)), start = free[lane];
+    free[lane] += t.duration;
+    return { t, lane, start };
+  });
+}
+function gantt(list) {
+  const items = schedule(list), end = Math.max(1, ...items.map((x) => x.start + x.t.duration)), w = 1200;
+  return `<svg class="chart" viewBox="0 0 ${w} 176" style="max-height:300px" role="img" aria-label="Koşum zaman çizelgesi">${[0, 1, 2, 3, 4, 5].map((l) => `<text x="0" y="${l * 26 + 18}">Yuva ${l + 1}</text>`).join("")}${items.map(({ t, lane, start }) => `<rect x="${44 + (start / end) * (w - 46)}" y="${lane * 26 + 6}" width="${Math.max(2, (t.duration / end) * (w - 46) - 2)}" height="17" rx="2.5" fill="var(--${{ P: "pass", F: "fail", R: "flaky" }[last(t)]})" data-act="failure" data-id="${t.id}" data-tip="${t.id} ${esc(t.name)}\n${t.duration} sn" style="cursor:pointer"/>`).join("")}<text x="44" y="172">0</text><text x="${w}" y="172" text-anchor="end">${mins(end)}</text></svg>`;
+}
+const steps = (t) => ["Giriş sayfasını aç", "Test müşterisiyle giriş yap", `${t.domain.name} ekranını aç`, "Formu test verisiyle doldur", "İşlemi onayla", "Sonuç mesajını doğrula"];
+const failedStep = (t) => (clusterOf(t)?.id === "K2" ? 4 : 5);
+function screenshot(t, ok) {
+  const c = clusterOf(t);
+  return `<div class="shot"><div class="url">● ● ● <span>https://${S.env.toLowerCase()}.banka.ornek/${t.domain.id}</span></div><div class="body"><b>${t.domain.name}</b><div class="f">Müşteri: TEST-0042</div><div class="f">Tutar: ••••</div>${c?.id === "K2" ? `<span class="b ${ok ? "" : "mark"}">${ok ? c.expected : c.actual}</span>` : `<span class="b">Onayla</span><div class="${ok ? "f" : "err mark"}">${esc(ok ? c?.expected || "İşlem başarılı" : c?.actual || "Beklenmeyen sonuç")}</div>`}</div></div>`;
+}
+// ---------- 10 dashboard konsepti: her biri farklı bir soruyu yanıtlar ----------
+let liveParts = [];
+const live = (fn) => `<div data-live="${liveParts.push(fn) - 1}">${fn()}</div>`;
+
+const liveCounts = () => {
+  const c = { run: 0, idle: 0, pass: 0, fail: 0 };
+  S.live.items.forEach((x) => c[x.state]++);
+  return c;
+};
+const liveProgress = () => {
+  const c = liveCounts(), n = S.live.items.length;
+  return `<div class="bar" style="height:8px"><i style="width:${(100 * c.pass) / n}%;background:var(--pass)"></i><i style="width:${(100 * c.fail) / n}%;background:var(--fail)"></i><i style="width:${(100 * c.run) / n}%;background:var(--run)"></i></div>`;
+};
+const runnerRows = () => map(RUNNERS, (r) => `<button class="row" data-act="runner" data-id="${r.name}">${badge(r.status, { run: "Çalışıyor", fail: "Yanıt yok", idle: "Boşta" }[r.status])}<span class="grow ell"><b>${r.name}</b> <span class="muted small">${r.os}</span></span><span class="small mono">${r.busy}/${r.slots}</span><span class="bar" style="width:56px"><i style="width:${(100 * r.busy) / r.slots}%"></i></span></button>`);
+const failureRows = (list) => map(list, (t) => `<button class="row" data-act="failure" data-id="${t.id}">${badge("fail")}<span class="grow"><span class="ell" style="display:block">${t.name}</span><span class="small muted">${t.id} · ${clusterOf(t)?.cat || "Tekil hata"}</span></span><span class="small muted">${t.priority}</span></button>`) || `<p class="pad muted">Bu filtrede kalan test yok.</p>`;
+
+// A — Komuta merkezi: "Şu anda ne oluyor, nerede tıkanma var?"
+function conceptA() {
+  return `<div class="stack">${live(() => {
+    const c = liveCounts();
+    return strip([["Koşan", c.run, "Şu an bir koşucuda çalışan test", "c-run"], ["Kuyrukta", c.idle, "Boş yuva bekleyen test"], ["Geçen", c.pass, "", "c-pass"], ["Kalan", c.fail, "", "c-fail"],
+      ["Boş yuva", RUNNERS.filter((r) => r.status !== "fail").reduce((a, r) => a + r.slots - r.busy, 0), "Çevrimiçi koşuculardaki boş yuva"], ["Tahmini bitiş", c.idle + c.run ? mins((c.idle + c.run) * 9) : "bitti", "Kalan test × ortalama süre / 4 yuva (tahmin)"]]);
+  })}
+  <div class="grid g21">
+    ${panel(`${esc(S.live.name)} · ${S.live.env} <span class="sim">simülasyon</span>`, live(() => `<div class="pad">${liveProgress()}</div><div class="wrap" style="max-height:330px">${map(S.live.items, (x) => `<button class="row" data-act="failure" data-id="${x.t.id}">${badge(x.state)}<span class="grow ell">${x.t.name} <span class="muted small">${x.t.id}</span></span><span class="small muted">${x.runner || "—"}</span><span class="bar" style="width:90px"><i style="width:${x.p}%"></i></span></button>`)}</div>`),
+      `<button class="btn sm" data-act="stop">Durdur</button><button class="btn sm" data-act="start">Yeni koşum</button>`)}
+    <div class="stack">
+      ${panel("Koşucu havuzu", runnerRows())}
+      ${panel(`Kritik hatalar (P1)`, failureRows(failing().filter((t) => t.priority === "P1")), `<a href="#/failures">Tümünü incele</a>`)}
+    </div>
+  </div>
+  ${panel("Kuyruk bekleme süresi (bugün, saat başına ortalama sn)", `<div class="pad">${queueChart()}</div>`, `<span class="muted small">Yükselen saatlerde koşucu eklemek gerekir</span>`)}</div>`;
+}
+function queueChart() {
+  const v = [4, 3, 5, 22, 48, 61, 35, 18, 27, 44, 19, 8];
+  return `<svg class="chart" viewBox="0 0 640 90" style="max-height:150px"><polyline fill="none" stroke="var(--brand)" stroke-width="2" points="${v.map((x, i) => `${20 + i * 55},${70 - x}`).join(" ")}"/>${v.map((x, i) => `<circle cx="${20 + i * 55}" cy="${70 - x}" r="3.5" fill="var(--brand)" data-tip="${8 + i}:00 — ${x} sn"/><text x="${20 + i * 55}" y="86" text-anchor="middle">${8 + i}:00</text>`).join("")}</svg>`;
+}
+
+// B — Kalite içgörüleri: "Hatalar neden oluyor, sırada ne yapmalıyım?"
+function conceptB() {
+  const list = clusters(), sel = list.find((c) => c.id === S.selected.cluster) || list[0];
+  if (!sel) return panel("Hata kümeleri", `<p class="pad muted">Seçilen ekip ve ortamda kalan test yok.</p>`);
+  const total = list.reduce((a, c) => a + c.affected.length, 0);
+  return `<div class="stack">
+  <p class="muted">Bugün kalan <b>${failing().length}</b> testin <b>${total}</b> tanesi <b>${list.length}</b> ortak nedende toplanıyor. Güven yüzdesi bir tahmindir; karar sizindir. <span class="sim">örnek analiz</span></p>
+  <div class="grid g12">
+    ${panel("Hata kümeleri (etkiye göre)", map(list.sort((a, b) => b.affected.length - a.affected.length), (c) => `<button class="row ${c.id === sel.id ? "on" : ""}" data-act="cluster" data-id="${c.id}"><b class="num" style="font-size:17px;width:22px">${c.affected.length}</b><span class="grow"><span class="ell" style="display:block">${esc(c.title)}</span><span class="small muted">${c.cat} · güven %${c.conf}</span></span></button>`))}
+    ${panel(esc(sel.title), `<div class="pad stack">
+      <div><div class="small muted">Tahmini kök neden</div><b>${sel.cat}</b> — güven %${sel.conf} ${help("Güven; aynı hata metni, aynı başlangıç günü ve değişiklik kayıtlarının örtüşmesine göre hesaplanan örnek bir skordur.")}<div class="bar" style="margin-top:6px;max-width:300px"><i style="width:${sel.conf}%;background:var(--${sel.conf >= 75 ? "brand" : "flaky"})"></i></div>${sel.conf < 70 ? `<p class="small c-flaky">Düşük güven: kanıtı doğrulamadan işlem yapmayın.</p>` : ""}</div>
+      <div><div class="small muted">Kanıt</div><ul style="padding-left:18px">${map(sel.evidence, (e) => `<li>${e}</li>`)}</ul></div>
+      <div><div class="small muted">Önerilen sonraki adım</div>${sel.action}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="rerun" data-id="${sel.affected.map((t) => t.id).join(",")}">Etkilenenleri yeniden koş (simülasyon)</button><button class="btn" data-act="defect" data-id="${sel.id}">Hata kaydı taslağı</button><button class="btn" data-act="wrong" data-id="${sel.id}">${S.note[sel.id] ? "İşaretlendi: tahmin yanlış" : "Tahmin yanlış"}</button></div>
+    </div>`)}
+  </div>
+  ${panel("Etkilenen testler ve geçmişi", table(["Test", "Öncelik", `Son ${S.range} koşum`, "Bugün"], map(sel.affected, (t) => `<tr data-act="failure" data-id="${t.id}" tabindex="0"><td>${t.name} <span class="muted small">${t.id}</span></td><td>${t.priority}</td><td>${history(t)}</td><td>${resultBadge(t)}</td></tr>`)))}</div>`;
+}
+
+// C — Koşum çalışma alanı: "Seçtiğim testleri koşayım, canlı izleyeyim."
+function conceptC() {
+  const picked = S.selected.suites || (S.selected.suites = new Set(["kart"]));
+  const chosen = tests().filter((t) => picked.has(t.domain.id));
+  return `<div class="grid work">
+    ${panel("1 · Ne koşulacak?", map(domains(), (d) => `<label class="row" style="cursor:pointer"><input type="checkbox" data-change="suite" data-id="${d.id}" ${picked.has(d.id) ? "checked" : ""}><span class="grow ell">${d.name}</span><span class="small muted">${d.names.length}</span></label>`) + `<div class="pad stack"><span class="small muted">${chosen.length} test · ortam ${S.env} · tahmini ${mins(chosen.reduce((a, t) => a + t.duration, 0) / 4)}</span><button class="btn primary" data-act="run-selected" ${chosen.length ? "" : "disabled"}>${icon("play")} Seçilenleri koş (simülasyon)</button></div>`)}
+    <div class="stack">
+      ${panel("2 · Canlı ilerleme", live(() => `<div class="pad">${liveProgress()}<p class="small muted" style="margin-top:6px">${esc(S.live.name)} · ${S.live.env}</p></div><div class="wrap" style="max-height:240px">${map(S.live.items, (x) => `<button class="row" data-act="watch" data-id="${x.t.id}">${badge(x.state)}<span class="grow ell">${x.t.name}</span><span class="small mono">%${x.p > 100 ? 100 : x.p}</span></button>`)}</div>`))}
+      ${panel("Canlı kayıt (log)", live(() => `<pre class="log">${map(S.live.log.slice(-10), (l) => `<span class="${l.startsWith("HATA") ? "e" : ""}">${esc(l)}</span>\n`)}</pre>`))}
+    </div>
+    ${panel("3 · İzlenen test", live(() => {
+      const x = S.live.items.find((i) => i.t.id === S.selected.watch) || S.live.items.find((i) => i.state === "fail") || S.live.items[0];
+      const done = x.state === "fail" ? failedStep(x.t) : Math.floor((x.p / 100) * 6);
+      return `<div class="pad stack"><div><b>${x.t.name}</b> <span class="muted small">${x.t.id}</span></div>${screenshot(x.t, x.state !== "fail")}<div>${map(steps(x.t), (s, i) => `<div class="row" style="padding:4px 0">${badge(i < done ? "pass" : x.state === "fail" && i === done ? "fail" : x.state === "run" && i === done ? "run" : "idle", String(i + 1))}<span class="grow">${s}</span></div>`)}</div>${x.state === "fail" ? `<button class="btn" data-act="failure" data-id="${x.t.id}">Hatayı incele</button>` : ""}</div>`;
+    }))}
+  </div>`;
+}
+
+// D — Sürüm hazırlığı: "Bu sürüm yayına çıkabilir mi, neden?"
+function conceptD() {
+  const g = gates(), bad = g.filter((x) => !x.ok), blockers = failing().filter((t) => t.priority === "P1");
+  return `<div class="stack">
+  <div class="verdict ${bad.length ? "" : "ok"}">${badge(bad.length ? "fail" : "pass", bad.length ? "Engelli" : "Hazır")}<div class="grow"><b class="t">${bad.length ? "Sürüm yayına hazır değil" : "Sürüm yayına hazır"}</b><div class="muted">${bad.length ? `${bad.length} kalite kapısı sağlanmıyor: ${bad.map((x) => x.name.toLowerCase()).join(", ")}.` : "Tüm kalite kapıları sağlanıyor."} Karar ${S.env} ortamının son regresyonuna dayanır.</div></div><button class="btn" data-act="release-detail">Nasıl hesaplandı?</button></div>
+  <div class="grid g21">
+    ${panel("Kalite kapıları (eşikler değiştirilebilir)", table(["", "Kapı", "Ölçülen", "Eşik", "Dayanak"], map(g, (x) => `<tr><td>${badge(x.ok ? "pass" : "fail", " ")}</td><td>${x.name}</td><td class="num"><b>${pct(x.value)}</b></td><td><input type="number" min="0" max="100" style="width:70px" data-change="gate" data-id="${x.key}" value="${x.target}" aria-label="${x.name} eşiği"></td><td class="muted">${x.why}</td></tr>`)))}
+    ${panel(`Engelleyiciler (${blockers.length} kritik test)`, failureRows(blockers))}
+  </div>
+  ${panel("Son regresyonların eğilimi", `<div class="pad">${trendChart(tests())}</div>`, legend([["pass", "Geçti"], ["flaky", "Tekrarda geçti"], ["fail", "Kaldı"]]))}</div>`;
+}
+
+// E — Kararsız test gözlemevi: "Hangi teste güvenemiyorum, önce hangisini onarmalıyım?"
+function conceptE() {
+  const list = tests().map((t) => ({ t, f: flakiness(t) })).filter((x) => x.f.turns >= 3 || x.f.retries >= 2)
+    .sort((a, b) => b.f.score * (4 - +b.t.priority[1]) - a.f.score * (4 - +a.t.priority[1]));
+  const sel = list.find((x) => x.t.id === S.selected.flaky) || list[0];
+  return `<div class="grid g21">
+    ${panel("Onarım önceliği (kararsızlık × test önceliği)", table(["Test", `Son ${S.range} koşum`, "Yön değişimi", "Tekrar", "İlk denemede başarı", "Durum"], map(list, ({ t, f }) => `<tr data-act="flaky" data-id="${t.id}" tabindex="0" class="${sel?.t.id === t.id ? "on" : ""}"><td>${t.name}<div class="small muted">${t.id} · ${t.priority} · ${t.owner}</div></td><td>${history(t)}</td><td class="num">${f.turns}</td><td class="num">${f.retries}</td><td class="num">%${f.reliability}</td><td>${S.quarantine.has(t.id) ? badge("quar") : badge("flaky", "Kararsız")}</td></tr>`)), legend([["pass", "Geçti"], ["flaky", "Tekrarda"], ["fail", "Kaldı"], ["line2", "Atlandı"]]))}
+    ${sel ? panel(`${sel.t.id} ayrıntısı`, `<div class="pad stack"><b>${sel.t.name}</b>
+      <div>${strip([["Kararsızlık skoru", "%" + sel.f.score, "(yön değişimi + tekrarda geçen) / koşum sayısı", "c-flaky"], ["İlk denemede", "%" + sel.f.reliability, "Tekrar denemeden geçen koşumların oranı"]])}</div>
+      <div><div class="small muted">Gözlenen örüntü</div>${clusterOf(sel.t)?.evidence[0] || "Kod veya arayüz değişmeden sonuç değişiyor; bekleme veya test verisi kaynaklı olabilir."}</div>
+      <div><div class="small muted">Karantina</div>Karantinadaki test koşulmaz ve sürüm kapısını düşürmez; en fazla 14 gün sürer.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="quarantine" data-id="${sel.t.id}">${S.quarantine.has(sel.t.id) ? "Karantinadan çıkar" : "Karantinaya al"} (simülasyon)</button><button class="btn" data-act="failure" data-id="${sel.t.id}">Son koşumu aç</button></div></div>`) : ""}
+  </div>`;
+}
+
+// F — Kapsam ve risk: "Kritik iş süreçlerinde test edilmeyen ne var?"
+function conceptF() {
+  const list = domains().map((d) => {
+    const ts = TESTS.filter((t) => t.domain === d), c = coverage(d), s = stats(ts);
+    return { d, c, s, risk: Math.round(d.crit * ((100 - c.pct) + (100 - s.rate) * 2)) };
+  }).sort((a, b) => b.risk - a.risk);
+  const sel = list.find((x) => x.d.id === S.selected.domain) || list[0];
+  const gap = GAPS[sel.d.id];
+  return `<div class="stack"><div class="grid g21">
+    ${panel(`Risk haritası ${help("Risk = süreç kritikliği (1–3) × (kapsanmayan yüzde + 2 × kalma yüzdesi)")}`, table(["İş süreci", "Kritiklik", "Gereksinim kapsamı", "Geçme oranı", "Risk"], map(list, ({ d, c, s, risk }) => `<tr data-act="domain" data-id="${d.id}" tabindex="0" class="${sel.d === d ? "on" : ""}"><td>${d.name}<div class="small muted">${d.team}</div></td><td>${"●".repeat(d.crit)}<span class="muted">${"○".repeat(3 - d.crit)}</span></td><td style="min-width:150px"><div class="bar"><i style="width:${c.pct}%"></i></div><span class="small muted">${c.covered}/${c.total} · %${c.pct}</span></td><td class="num">${pct(s.rate)}</td><td>${badge(risk >= 90 ? "fail" : risk >= 40 ? "flaky" : "pass", `${risk} ${risk >= 90 ? "yüksek" : risk >= 40 ? "orta" : "düşük"}`)}</td></tr>`)))}
+    ${panel(`İzlenebilirlik · ${sel.d.name}`, `<div class="wrap" style="max-height:420px">${map(TESTS.filter((t) => t.domain === sel.d), (t) => `<button class="row" data-act="failure" data-id="${t.id}"><span class="mono">${t.requirement}</span><span class="muted">→</span><span class="grow ell">${t.name}</span>${resultBadge(t)}</button>`)}${map(Array.from({ length: gap }, (_, i) => i), (i) => `<div class="row"><span class="mono">REQ-${sel.d.id.toUpperCase()}-${sel.d.names.length + i + 1}</span><span class="muted">→</span><span class="grow c-fail">Test yok</span><button class="btn sm" data-act="draft" data-id="${sel.d.id}">Taslak oluştur</button></div>`)}</div>`)}
+  </div>
+  ${panel("Tarayıcı ve ortam uyumluluğu (son koşum geçme oranı)", table(["Ortam", "Chromium / Edge", "Firefox", "Safari (WebKit)", "Android", "iOS"], map(ENVS, (env) => {
+    const rate = (list) => { const s = stats(list, DAYS - 1, DAYS, env); return s.executed ? pct(s.rate) : "—"; };
+    const web = tests().filter((t) => t.type === "Web"), mob = tests().filter((t) => t.type === "Mobil");
+    return `<tr><td>${env}</td><td>${rate(web)}</td><td class="muted">koşulmadı</td><td class="muted">koşulmadı</td><td>${rate(mob)}</td><td class="muted">koşulmadı</td></tr>`;
+  })), `<span class="muted small">"koşulmadı" bir boşluktur, başarı sayılmaz</span>`)}</div>`;
+}
+
+// G — QA mühendisi alanı: "Bugün benim yapmam gereken ne?"
+function inbox() {
+  const mine = tests().filter((t) => t.owner === ME);
+  return [
+    ...mine.filter((t) => last(t) === "F").map((t) => ({ t, kind: "Kalan test", k: "fail", note: clusterOf(t)?.title || "Tekil hata" })),
+    ...mine.filter((t) => flakiness(t).turns >= 3).map((t) => ({ t, kind: "Bakım gerekli", k: "flaky", note: `${flakiness(t).turns} kez yön değiştirdi` })),
+    ...tests().filter((t) => t.owner !== ME && t.version > 5).slice(0, 3).map((t) => ({ t, kind: "İnceleme bekliyor", k: "idle", note: `${t.owner} sürüm ${t.version} önerdi` })),
+  ];
+}
+function conceptG() {
+  const items = inbox().filter((x) => !S.note["done:" + x.kind + x.t.id]);
+  const sel = items.find((x) => x.kind + x.t.id === S.selected.inbox) || items[0];
+  return `<div class="stack"><div class="head" style="margin:0"><h2>Günaydın Ayşe — ${items.length} iş bekliyor</h2><span class="muted small">Klavye: <kbd>j</kbd> <kbd>k</kbd> gezin, <kbd>e</kbd> tamamla</span></div>
+  <div class="grid g12">
+    ${panel("Gelen kutusu", map(items, (x) => `<button class="row ${x === sel ? "on" : ""}" data-act="inbox" data-id="${x.kind + x.t.id}">${badge(x.k, x.kind)}<span class="grow"><span class="ell" style="display:block">${x.t.name}</span><span class="small muted ell" style="display:block">${esc(x.note)}</span></span></button>`) || `<p class="pad">Her şey tamam.</p>`)}
+    ${sel ? panel(`${sel.t.id} · ${sel.t.name}`, `<div class="pad stack"><div>${history(sel.t)} <span class="small muted">son ${S.range} koşum · ${S.env}</span></div><div>${esc(sel.note)}</div>${screenshot(sel.t, last(sel.t) !== "F")}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="done" data-id="${sel.kind + sel.t.id}">Tamamlandı işaretle</button><button class="btn" data-act="failure" data-id="${sel.t.id}">Ayrıntı</button><button class="btn" data-act="rerun" data-id="${sel.t.id}">Yeniden koş (simülasyon)</button><a class="btn" href="#/builder">Testi düzenle</a></div></div>`) : ""}
+  </div></div>`;
+}
+
+// H — Yönetici görünümü: "Kalite iyiye mi gidiyor, otomasyon ne kazandırıyor?"
+function conceptH() {
+  const list = tests(), now = stats(list), half = Math.floor(S.range / 2);
+  const a = stats(list, DAYS - S.range, DAYS - half), b = stats(list, DAYS - half, DAYS), diff = b.rate - a.rate;
+  const cov = domains().reduce((x, d) => { const c = coverage(d); return [x[0] + c.covered, x[1] + c.total]; }, [0, 0]);
+  const manual = S.note.manual || 8, hours = Math.round((now.executed * manual) / 60);
+  const bad = gates().filter((g) => !g.ok).length;
+  return `<div class="story"><p class="muted">${S.team} · ${S.env} · son ${S.range} gün</p>
+  <h3>${bad ? `Sürüm için ${bad} kalite kapısı açık değil.` : "Sürüm kalite kapılarını sağlıyor."} Geçme oranı önceki döneme göre ${diff >= 0 ? "arttı" : "düştü"} (${diff >= 0 ? "+" : ""}${diff.toFixed(1).replace(".", ",")} puan).</h3>
+  <section><div><h2>Sürüm güveni</h2><div class="big ${bad ? "c-fail" : "c-pass"}">${4 - bad} / 4</div><div class="small muted">sağlanan kalite kapısı</div></div><div>${map(gates(), (g) => `<div class="row" style="padding:5px 0">${badge(g.ok ? "pass" : "fail", " ")}<span class="grow">${g.name}</span><b>${pct(g.value)}</b></div>`)}<a href="#/release">Sürüm hazırlığını aç</a></div></section>
+  <section><div><h2>Kalite eğilimi</h2><div class="big">${pct(now.rate)}</div><div class="small muted">${now.passed} / ${now.executed} sonuç</div></div><div>${trendChart(list, 130, 640)}</div></section>
+  <section><div><h2>Otomasyon kapsamı</h2><div class="big">%${cov[1] ? Math.round((100 * cov[0]) / cov[1]) : 0}</div><div class="small muted">${cov[0]} / ${cov[1]} gereksinim</div></div><div>${map(domains(), (d) => { const c = coverage(d); return `<div class="row" style="padding:4px 0;border:0"><span style="width:190px" class="ell">${d.name}</span><span class="bar grow"><i style="width:${c.pct}%"></i></span><span class="small mono">%${c.pct}</span></div>`; })}</div></section>
+  <section><div><h2>Zaman kazancı (tahmin)</h2><div class="big">${hours} saat</div></div><div><p>${now.executed} otomatik koşum × elle test süresi <input type="number" min="1" max="60" style="width:64px" value="${manual}" data-change="manual" aria-label="Elle test dakikası"> dakika.</p><p class="small muted">Varsayımdır; bakım ve analiz süresi düşülmemiştir. Kendi ölçümünüzle değiştirin.</p></div></section></div>`;
+}
+
+// I — Görsel test tasarlayıcı: "Kod yazmadan senaryo kurayım ve deneyeyim."
+const PALETTE = [["Sayfaya git", "https://…"], ["Alana yaz", "Alan adı → değer"], ["Tıkla", "Düğme adı"], ["Metni doğrula", "Beklenen metin"], ["API yanıtını doğrula", "GET /api/… → 200"], ["Görüntü aynı olmalı", "Referans adı"], ["Blok: Müşteri girişi", "yeniden kullanılabilir"]];
+S.builder = [["Sayfaya git", "{{base_url}}/kart"], ["Blok: Müşteri girişi", "test havuzu: kart-musteri"], ["Alana yaz", "Yeni limit → {{limit}}"], ["Tıkla", "Onayla"], ["Metni doğrula", "Limit talebiniz alındı"]];
+function conceptI() {
+  const i = Math.min(S.selected.step || 0, S.builder.length - 1), step = S.builder[i], upto = S.selected.preview ?? -1;
+  return `<div class="grid work">
+    ${panel("Adım kütüphanesi", map(PALETTE, ([n, h]) => `<button class="row" data-act="add-step" data-id="${n}"><span class="grow">${n}<div class="small muted">${h}</div></span><span>+</span></button>`))}
+    <div class="stack">${panel("Senaryo: Kart limit artırma", map(S.builder, ([a, v], n) => `<div class="row ${n === i ? "on" : ""}" data-act="step" data-id="${n}" tabindex="0">${badge(n <= upto ? "pass" : "idle", String(n + 1))}<span class="grow"><b>${a}</b><div class="small muted mono">${esc(v)}</div></span><button class="btn quiet sm" data-act="move" data-id="${n}" aria-label="Yukarı taşı">↑</button><button class="btn quiet sm" data-act="del" data-id="${n}" aria-label="Adımı sil">✕</button></div>`),
+      `<button class="btn sm" data-act="preview">${icon("play")} Adım adım dene (simülasyon)</button><button class="btn sm primary" data-act="save-test">Kaydet (simülasyon)</button>`)}
+      ${panel("Test verisi (her satır ayrı koşum)", table(["limit", "beklenen"], `<tr><td>25000</td><td>Limit talebiniz alındı</td></tr><tr><td>500000</td><td>Gelir belgesi gerekli</td></tr>`))}</div>
+    <div class="stack">${step ? panel(`Adım ${i + 1} özellikleri`, `<div class="pad form"><label>Eylem</label><b>${step[0]}</b><label for="bv">Değer / hedef</label><input id="bv" type="text" data-change="step-value" value="${esc(step[1])}"><label>Hata olursa</label><span>Dur ve kanıt topla</span></div>`) : ""}
+      ${panel("Önizleme", `<div class="pad">${screenshot(byId["AIN-301"], true)}</div>`, `<span class="sim">temsili ekran</span>`)}</div>
+  </div>`;
+}
+
+// J — Hata inceleme stüdyosu: "Bu test tam olarak nerede ve neden kaldı?"
+function evidenceTabs(t) {
+  const tab = S.selected.tab || "Karşılaştırma", c = clusterOf(t);
+  const body = {
+    "Karşılaştırma": `<div class="grid g2"><div><div class="small muted">Beklenen</div>${screenshot(t, true)}</div><div><div class="small muted">Gerçekleşen</div>${screenshot(t, false)}</div></div>`,
+    "Kayıt (log)": `<pre class="log">02:14:03 adım 1-4 geçti\n<span class="w">02:14:11 UYARI yanıt süresi 4,2 sn</span>\n<span class="e">02:14:13 HATA ${esc(c?.error || "doğrulama başarısız")}</span>\n02:14:13 ekran görüntüsü alındı (girdi alanları maskeli)</pre>`,
+    "Ağ": table(["İstek", "Durum", "Süre"], `<tr><td class="mono">POST /api/oturum</td><td>200</td><td>310 ms</td></tr><tr><td class="mono">GET /api/${t.domain.id}</td><td>200</td><td>540 ms</td></tr><tr><td class="mono">POST /api/${t.domain.id}/onay</td><td class="${c?.id === "K1" ? "c-fail" : ""}">${c?.id === "K1" ? 503 : 200}</td><td>${c?.id === "K3" ? "30 000" : "820"} ms</td></tr>`),
+    "Geçmiş": `<p>${history(t)}</p><p class="small muted">Sürüm ${t.version} · son değiştiren ${t.owner}</p>`,
+  };
+  return `<div class="tabs" role="tablist">${map(Object.keys(body), (k) => `<button role="tab" aria-selected="${k === tab}" data-act="tab" data-id="${k}">${k}</button>`)}</div><div class="pad">${body[tab]}</div>`;
+}
+function timeline(t) {
+  const bad = failedStep(t), times = [1.2, 3.1, 1.8, 2.6, 0.9, 8.4], total = times.slice(0, bad + 1).reduce((a, b) => a + b, 0);
+  let x = 0;
+  return `<svg class="chart" viewBox="0 0 640 44" role="img" aria-label="Adım zaman çizelgesi">${steps(t).slice(0, bad + 1).map((s, i) => { const w = (times[i] / total) * 640, r = `<rect x="${x}" y="8" width="${Math.max(3, w - 2)}" height="18" rx="2" fill="var(--${i === bad ? "fail" : "pass"})" data-tip="${i + 1}. ${s}\n${times[i]} sn"/><text x="${x + 3}" y="40">${i + 1}</text>`; x += w; return r; }).join("")}</svg>`;
+}
+function conceptJ() {
+  const list = failing(), t = list.find((x) => x.id === S.selected.fail) || list[0];
+  if (!t) return panel("Hata inceleme", `<p class="pad muted">Bu filtrede kalan test yok.</p>`);
+  const bad = failedStep(t), c = clusterOf(t), related = list.filter((x) => x !== t && clusterOf(x) && clusterOf(x) === c);
+  return `<div class="grid work">
+    ${panel(`Kalan testler (${list.length})`, map(list, (x) => `<button class="row ${x === t ? "on" : ""}" data-act="pick-fail" data-id="${x.id}">${badge("fail", " ")}<span class="grow ell">${x.name}<div class="small muted">${x.id} · ${x.priority}</div></span></button>`))}
+    <div class="stack">${panel(`${t.id} · ${t.name}`, `<div class="pad">${timeline(t)}<p><b>Adım ${bad + 1}: ${steps(t)[bad]}</b> kaldı — <span class="c-fail mono">${esc(c?.error || "doğrulama başarısız")}</span></p></div>`)}
+      <section class="panel">${evidenceTabs(t)}</section></div>
+    ${panel("Bağlam", `<div class="pad stack"><div><div class="small muted">Olası neden</div>${c ? `${c.cat} (güven %${c.conf})` : "Belirlenemedi"}</div><div><div class="small muted">Aynı nedenle kalanlar</div>${map(related, (x) => `<div><a href="#/failures" data-act="pick-fail" data-id="${x.id}">${x.id} ${x.name}</a></div>`) || "Yok"}</div><div><div class="small muted">Ortam / sahibi</div>${S.env} · ${t.owner}</div><button class="btn primary" data-act="defect" data-id="${c?.id || ""}">Hata kaydı taslağı</button><button class="btn" data-act="rerun" data-id="${t.id}">Testi yeniden koş (simülasyon)</button></div>`)}
+  </div>`;
+}
+
+const CONCEPTS = [
+  ["A", "Komuta Merkezi", "Operasyon sorumlusu · Şu anda ne oluyor, nerede tıkanma var?", conceptA],
+  ["B", "Kalite İçgörüleri", "QA lideri · Hatalar neden oluyor, sırada ne yapmalı?", conceptB],
+  ["C", "Koşum Alanı", "Otomasyon mühendisi · Seç, koş, canlı izle.", conceptC],
+  ["D", "Sürüm Hazırlığı", "Test yöneticisi · Bu sürüm çıkabilir mi?", conceptD],
+  ["E", "Kararsız Testler", "Bakım sorumlusu · Hangi teste güvenemiyorum?", conceptE],
+  ["F", "Kapsam ve Risk", "Test analisti · Neyi test etmiyoruz?", conceptF],
+  ["G", "Benim Günüm", "QA mühendisi · Bugün ne yapmalıyım?", conceptG],
+  ["H", "Yönetici Özeti", "Mühendislik yönetimi · Kalite nereye gidiyor?", conceptH],
+  ["I", "Test Tasarlayıcı", "Test yazarı · Kodsuz senaryo kur ve dene.", conceptI],
+  ["J", "Hata Stüdyosu", "Hata inceleyen · Nerede ve neden kaldı?", conceptJ],
+];
+// ---------- Diğer ekranlar ----------
+const head = (title, sub, right = "") => `<div class="head"><h1>${title}</h1><span class="muted small">${sub}</span><div class="right">${right}</div></div>`;
+
+function overview(key) {
+  const c = CONCEPTS.find((x) => x[0] === key) || CONCEPTS[0];
+  return `<nav class="concepts" aria-label="Dashboard konseptleri">${map(CONCEPTS, ([k, n]) => `<a href="#/overview/${k}" ${k === c[0] ? 'aria-current="page"' : ""}>${k} · ${n}</a>`)}</nav>${head(c[1], c[2])}${c[3]()}`;
+}
+function repo() {
+  const q = (S.selected.q || "").toLocaleLowerCase("tr"), type = S.selected.type || "Tümü";
+  const list = tests().filter((t) => (type === "Tümü" || t.type === type) && `${t.id} ${t.name} ${t.domain.name} ${t.requirement}`.toLocaleLowerCase("tr").includes(q));
+  return head("Test Deposu", `${list.length} test senaryosu`, `<input type="search" id="q" data-input="q" placeholder="Ad, kimlik veya gereksinim ara" value="${esc(S.selected.q || "")}" aria-label="Test ara"><select data-change="type" aria-label="Tür">${map(["Tümü", "Web", "API", "Mobil"], (x) => `<option ${x === type ? "selected" : ""}>${x}</option>`)}</select><a class="btn primary" href="#/builder">Yeni test</a>`)
+    + panel("Senaryolar", table(["Kimlik", "Ad", "Süreç", "Tür", "Öncelik", "Sürüm", "Sahibi", `Son ${S.range} koşum`, "Son sonuç"], map(list, (t) => `<tr data-act="failure" data-id="${t.id}" tabindex="0"><td class="mono">${t.id}</td><td>${t.name}</td><td class="muted">${t.domain.name}</td><td>${t.type}</td><td>${t.priority}</td><td>v${t.version}</td><td class="muted">${t.owner}</td><td>${history(t)}</td><td>${resultBadge(t)}</td></tr>`)));
+}
+function suites() {
+  return head("Test Setleri", "Süreç bazlı setler; canlı koşumu buradan başlatabilirsiniz") + panel("Setler", table(["Set", "Ekip", "Test", "Geçme oranı", "Tahmini süre (4 yuva)", ""], map(domains(), (d) => { const ts = TESTS.filter((t) => t.domain === d); return `<tr><td>${d.name} regresyonu</td><td class="muted">${d.team}</td><td class="num">${ts.length}</td><td class="num">${pct(stats(ts).rate)}</td><td>${mins(ts.reduce((a, t) => a + t.duration, 0) / 4)}</td><td><button class="btn sm" data-act="run-suite" data-id="${d.id}">Koş (simülasyon)</button></td></tr>`; })));
+}
+function plans() {
+  const list = [["Gece regresyonu", "Her gün 23:00", "Tüm setler", "UAT", 23], ["Sabah duman testi", "Hafta içi 07:00", "P1 testleri", "Test", 7], ["Sürüm öncesi tam koşum", "Elle", "Tüm setler + mobil", "Pre-prod", 14], ["Öğle API kontrolü", "Her gün 12:30", "API testleri", "Test", 12.5]];
+  return head("Koşum Planları", "Zamanlanmış koşumlar ve pipeline tetikleri") + `<div class="stack">${panel("Günlük takvim", `<div class="pad"><svg class="chart" viewBox="0 0 1200 ${list.length * 26 + 20}">${list.map((p, i) => `<text x="0" y="${i * 26 + 16}">${p[0]}</text><rect x="${200 + (p[4] / 24) * 950}" y="${i * 26 + 5}" width="24" height="15" rx="3" fill="var(--brand)" data-tip="${p[1]} · ${p[2]}"/>`).join("")}${[0, 6, 12, 18, 24].map((h) => `<text x="${200 + (h / 24) * 950}" y="${list.length * 26 + 16}">${h}:00</text>`).join("")}</svg></div>`)}${panel("Planlar", table(["Plan", "Zaman", "Kapsam", "Ortam", ""], map(list, (p) => `<tr><td>${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td><td>${p[3]}</td><td><button class="btn sm" data-act="start">Şimdi koş (simülasyon)</button></td></tr>`)))}</div>`;
+}
+function history_() {
+  const list = tests(), rows = [];
+  for (let d = DAYS - 1; d >= DAYS - S.range; d--) rows.push({ d, ...stats(list, d, d + 1) });
+  const d1 = +(S.selected.cmp ?? 12);
+  const changed = list.filter((t) => (hist(t)[d1] === "F") !== (hist(t)[13] === "F"));
+  return head("Koşum Ayrıntıları", `${S.env} · gece regresyonu`) + `<div class="stack">
+  ${panel("Son koşum zaman çizelgesi (6 paralel yuva)", `<div class="pad">${gantt(list)}</div>`, legend([["pass", "Geçti"], ["flaky", "Tekrarda"], ["fail", "Kaldı"]]))}
+  <div class="grid g21">${panel("Koşum geçmişi", table(["Tarih", "Sonuç sayısı", "Geçti", "Tekrarda", "Kaldı", "Atlandı", "Oran"], map(rows, (r) => `<tr><td>${dayLabel(r.d)}</td><td class="num">${r.total}</td><td class="num">${r.passed - r.retried}</td><td class="num">${r.retried}</td><td class="num c-fail">${r.failed}</td><td class="num">${r.skipped}</td><td class="num">${pct(r.rate)}</td></tr>`)))}
+  ${panel("İki koşumu karşılaştır", `<div class="pad"><select data-change="cmp" aria-label="Karşılaştırılan gün">${map(rows.slice(1), (r) => `<option value="${r.d}" ${r.d === d1 ? "selected" : ""}>${dayLabel(r.d)} ↔ ${dayLabel(13)}</option>`)}</select></div>${map(changed, (t) => `<button class="row" data-act="failure" data-id="${t.id}">${badge(hist(t)[13] === "F" ? "fail" : "pass", hist(t)[13] === "F" ? "Yeni kaldı" : "Düzeldi")}<span class="grow ell">${t.name}</span></button>`) || `<p class="pad muted">Fark yok.</p>`}`)}</div></div>`;
+}
+function reports() {
+  return head("Raporlar", `Son ${S.range} gün · ${S.env}`, `<button class="btn" data-act="csv">Sonuçları CSV indir</button><button class="btn" data-act="print">Yazdır / PDF</button>`) + `<div class="stack">
+  ${panel("Test sonucu eğilimi", `<div class="pad">${trendChart(tests())}</div>`, legend([["pass", "Geçti"], ["flaky", "Tekrarda geçti"], ["fail", "Kaldı"]]))}
+  <div class="grid g2">${panel("Süre dağılımı (sn)", `<div class="pad">${durationChart(tests())}</div>`)}${panel("En yavaş testler", table(["Test", "Süre"], map([...tests()].sort((a, b) => b.duration - a.duration).slice(0, 6), (t) => `<tr data-act="failure" data-id="${t.id}"><td>${t.name}</td><td class="num">${t.duration} sn</td></tr>`)))}</div>
+  ${panel("Hata sıklığı ısı haritası (süreç × gün)", `<div class="pad wrap"><div class="heat" style="grid-template-columns:190px repeat(${S.range},minmax(26px,1fr))"><span></span>${map(Array.from({ length: S.range }, (_, i) => DAYS - S.range + i), (d) => `<span class="small muted">${12 + d}</span>`)}${map(domains(), (dm) => `<span class="small ell">${dm.name}</span>` + map(Array.from({ length: S.range }, (_, i) => DAYS - S.range + i), (d) => { const f = TESTS.filter((t) => t.domain === dm && hist(t)[d] === "F").length; return `<button style="background:color-mix(in srgb,var(--fail) ${f * 24}%,var(--sunk));${f > 2 ? "color:#fff" : ""}" data-tip="${dm.name} · ${dayLabel(d)}: ${f} kalan sonuç" aria-label="${dm.name} ${dayLabel(d)} ${f} hata">${f || ""}</button>`; }))}</div></div>`)}</div>`;
+}
+function runners() {
+  return head("Koşucular ve Ortamlar", "Ayrıntı için satıra tıklayın") + `<div class="grid g21"><div class="stack">${panel("Koşucu havuzu", runnerRows())}${panel("Kuyruk bekleme süresi (sn)", `<div class="pad">${queueChart()}</div>`)}</div>
+  ${panel("Ortamlar", table(["Ortam", "Adres", "Tarayıcı"], map(ENVS, (e) => `<tr><td>${e}</td><td class="mono">${e.toLowerCase()}.banka.ornek</td><td>Chromium</td></tr>`)) + `<p class="pad small muted">Test verisi: her ortamın ayrı test müşterisi havuzu vardır; parolalar kasada tutulur, ekranda gösterilmez.</p>`)}</div>`;
+}
+function integrations() {
+  const list = [["Azure DevOps", "Pipeline adımı; başarısız koşum yayını durdurur", "Var"], ["Jira", "Kalan testten hata kaydı", "Var, gerçek sunucuda denenmedi"], ["Git", "Senaryoların sürümlü saklanması ve eşitlenmesi", "Yok"], ["LDAP / Active Directory", "Kurumsal giriş ve ekip eşlemesi", "Var, gerçek dizinde denenmedi"], ["Teams / e-posta", "Koşum bildirimi", "Var, gerçek sunucuda denenmedi"], ["MCP", "Yapay zekâ asistanının koşum başlatması", "Var, gerçek istemciyle denenmedi"], ["Video ve iz (trace) kaydı", "Adım adım tekrar izleme", "Yok"]];
+  return head("Entegrasyonlar", "Durum sütunu bugünkü Ainan'ı anlatır; bu prototipte bağlantı kurulmaz") + panel("Bağlantılar", table(["Entegrasyon", "Ne işe yarar", "Bugünkü durum"], map(list, (x) => `<tr><td><b>${x[0]}</b></td><td>${x[1]}</td><td>${badge(x[2] === "Var" ? "pass" : x[2] === "Yok" ? "idle" : "flaky", x[2])}</td></tr>`)));
+}
+function settings() {
+  const tokens = ["brand", "nav", "pass", "fail", "flaky", "run", "quar", "idle", "bg", "surface", "line", "ink"];
+  return head("Ayarlar", "Görünüm, roller, denetim kaydı ve tasarım sistemi") + `<div class="grid g2"><div class="stack">
+  ${panel("Görünüm", `<div class="pad form"><label>Tema</label><span><button class="btn" data-act="theme">Açık / koyu değiştir</button></span><label>Menü</label><span><button class="btn" data-act="collapse">Daralt / genişlet</button></span></div>`)}
+  ${panel("Roller", table(["Rol", "Yapabildikleri"], `<tr><td>İzleyici</td><td>Sonuç ve raporları görür</td></tr><tr><td>Koşucu</td><td>Koşum başlatır</td></tr><tr><td>Tasarımcı</td><td>Senaryo, set, plan düzenler; öneri onaylar</td></tr><tr><td>Yönetici</td><td>Kullanıcı, ortam, anahtar yönetir</td></tr>`))}
+  ${panel("Denetim kaydı (örnek)", table(["Zaman", "Kullanıcı", "İşlem"], `<tr><td>25 Ara 09:12</td><td>mkaya</td><td>Kalite eşiği değiştirildi</td></tr><tr><td>25 Ara 08:55</td><td>ademir</td><td>Koşum başlatıldı</td></tr><tr><td>24 Ara 17:40</td><td>zarslan</td><td>Test karantinaya alındı</td></tr>`))}</div>
+  <div class="stack">${panel("Marka", `<div class="pad stack"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span style="transform:scale(2.2);transform-origin:left;width:62px;height:58px;display:flex;align-items:center">${LOGO}</span><b style="font-size:34px;letter-spacing:-1.4px">ain<i style="font-style:normal;color:var(--nav)">an</i></b></div><p class="muted">İşaret, uyarlanan bir test rotasıdır: iki doğru parçası “A” harfini, teal eğri yol bulmayı, düğüm hedefi gösterir.</p></div>`)}
+  ${panel("Renk belirteçleri", `<div class="pad grid g3">${map(tokens, (t) => `<div class="swatch"><i style="background:var(--${t})"></i><span class="mono">--${t}</span></div>`)}</div>`)}
+  ${panel("Durum dili (renk + simge + yazı)", `<div class="pad" style="display:flex;gap:8px;flex-wrap:wrap">${map(Object.keys(STATE), (k) => badge(k))}</div>`)}
+  ${panel("Yazı ve aralık", `<div class="pad"><h1>Başlık 19 / 650</h1><h2>Bölüm 13 / 650</h2><p>Gövde 13 / 400</p><p class="small muted">Yardımcı 12</p><p class="mono">mono: AIN-301 · POST /api/kart</p><p class="small muted">Aralık ölçeği 4 · 8 · 12 · 16 · 24 · 32. Köşe 6 px.</p></div>`)}</div></div>`;
+}
+
+// ---------- Kabuk ve yönlendirme ----------
+const NAV = [["İzle", [["overview", "Genel Bakış", "grid"], ["live", "Canlı Koşumlar", "play"], ["history", "Koşum Ayrıntıları", "history"], ["failures", "Hata Analizi", "bug"]]],
+  ["Tasarla", [["repo", "Test Deposu", "file"], ["builder", "Test Tasarlayıcı", "build"], ["suites", "Test Setleri", "layers"], ["plans", "Koşum Planları", "clock"]]],
+  ["Kalite", [["flaky", "Kararsız Testler", "wave"], ["coverage", "Kapsam ve Risk", "map"], ["release", "Sürüm Hazırlığı", "gate"], ["reports", "Raporlar", "report"]]],
+  ["Yönet", [["runners", "Koşucular ve Ortamlar", "server"], ["integrations", "Entegrasyonlar", "plug"], ["settings", "Ayarlar", "gear"]]]];
+const titled = (title, sub, fn) => () => head(title, sub) + fn();
+const VIEWS = {
+  live: titled("Canlı Koşumlar", "Seç, koş, izle · koşum simülasyondur", conceptC), failures: titled("Hata Analizi", "Kanıta dayalı inceleme", conceptJ),
+  builder: titled("Test Tasarlayıcı", "Adım tabanlı senaryo · kayıt simülasyondur", conceptI), flaky: titled("Kararsız Testler", "Güvenilirlik ve karantina", conceptE),
+  coverage: titled("Kapsam ve Risk", "Süreç → gereksinim → test → sonuç", conceptF), release: titled("Sürüm Hazırlığı", "Kalite kapıları", conceptD),
+  repo, suites, plans, history: history_, reports, runners, integrations, settings,
+};
+const route = () => location.hash.replace(/^#\//, "").split("/");
+const $ = (s) => document.querySelector(s);
+
+function render(keepScroll) {
+  const [page = "overview", sub] = route(), main = $("main"), top = main.scrollTop, focus = document.activeElement?.id;
+  liveParts = [];
+  main.innerHTML = `<div class="${keepScroll ? "" : "fade"}">${VIEWS[page] ? VIEWS[page]() : overview(sub)}</div>`;
+  main.scrollTop = keepScroll ? top : 0;
+  if (focus && $("#" + focus)) { const el = $("#" + focus); el.focus(); if (el.type === "search") el.setSelectionRange(el.value.length, el.value.length); }
+  document.querySelectorAll(".side a").forEach((a) => a.dataset.page === (VIEWS[page] ? page : "overview") ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const n = failing().length;
+  $("#fail-count").textContent = n || "";
+  $("#fail-count").hidden = !n;
+}
+function shell() {
+  const opts = (list, value) => map(list, (x) => `<option ${x === value ? "selected" : ""}>${x}</option>`);
+  document.body.innerHTML = `<div class="shell" id="shell">
+  <aside class="side"><div class="brand">${LOGO}<b>ain<i>an</i></b></div>${map(NAV, ([g, items]) => `<div class="group">${g}</div>${map(items, ([p, n, i]) => `<a href="#/${p}" data-page="${p}" title="${n}">${icon(i)}<span>${n}</span>${p === "failures" ? '<em id="fail-count"></em>' : ""}</a>`)}`)}</aside>
+  <div class="col"><div class="top">
+    <button class="btn quiet" data-act="collapse" aria-label="Menüyü aç / kapat">${icon("menu")}</button>
+    <button class="search" data-act="palette" aria-label="Ara">${icon("search")}<span>Ara veya komut çalıştır</span><kbd>Ctrl K</kbd></button>
+    <span class="sim wide">Prototip · örnek veri</span><div class="spacer"></div>
+    <select data-change="team" aria-label="Ekip">${opts(["Tümü", ...TEAMS], S.team)}</select>
+    <select data-change="env" aria-label="Ortam">${opts(ENVS, S.env)}</select>
+    <select data-change="range" class="wide" aria-label="Tarih aralığı"><option value="14">Son 14 gün</option><option value="7">Son 7 gün</option></select>
+    <button class="btn primary" data-act="start">${icon("play")}<span class="wide">Koşum başlat</span></button>
+    <button class="btn quiet dot" data-act="bell" aria-label="Bildirimler">${icon("bell")}</button>
+    <button class="btn quiet" data-act="theme" aria-label="Açık / koyu tema">${icon("sun")}</button>
+  </div><main></main></div></div><div id="overlay"></div><div id="tip" role="tooltip"></div>`;
+}
+
+// ---------- Katmanlar ----------
+const overlay = (html, cls = "modal") => { $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><div class="${cls} fade" role="dialog" aria-modal="true">${html}</div>`; $("#overlay [role=dialog] button, #overlay input")?.focus(); };
+const closeOverlay = () => { $("#overlay").innerHTML = ""; };
+const sheet = (title, body) => `<header class="row"><h2 class="grow">${title}</h2><button class="btn quiet" data-act="close" aria-label="Kapat">✕</button></header>${body}`;
+let toastTimer;
+function toast(text) {
+  $(".toast")?.remove();
+  document.body.insertAdjacentHTML("beforeend", `<div class="toast" role="status">${esc(text)}</div>`);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $(".toast")?.remove(), 3200);
+}
+function failureDrawer(id) {
+  const t = byId[id], failed = last(t) === "F", c = clusterOf(t);
+  overlay(sheet(`${t.id} · ${t.name}`, `<div class="pad stack"><div style="display:flex;gap:8px;flex-wrap:wrap">${resultBadge(t)}<span class="muted">${t.domain.name} · ${t.type} · ${t.priority} · v${t.version} · ${t.owner} · ${t.requirement}</span></div>
+    <div>${history(t)} <span class="small muted">son ${S.range} koşum (${S.env})</span></div>
+    ${failed ? `<div><div class="small muted">Hata (adım ${failedStep(t) + 1})</div><span class="mono c-fail">${esc(c?.error || "doğrulama başarısız")}</span></div><div class="form"><label>Beklenen</label><b>${esc(c?.expected || "İşlem başarılı")}</b><label>Gerçekleşen</label><b class="c-fail">${esc(c?.actual || "Beklenmeyen sonuç")}</b></div>` : ""}
+    ${screenshot(t, !failed)}
+    <div>${map(steps(t), (s, i) => `<div class="row" style="padding:4px 0">${badge(!failed || i < failedStep(t) ? "pass" : i === failedStep(t) ? "fail" : "idle", String(i + 1))}<span>${s}</span></div>`)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="rerun" data-id="${t.id}">Yeniden koş (simülasyon)</button>${failed ? `<button class="btn" data-act="studio" data-id="${t.id}">Hata stüdyosunda aç</button><button class="btn" data-act="defect" data-id="${c?.id || ""}">Hata kaydı taslağı</button>` : ""}<button class="btn" data-act="quarantine" data-id="${t.id}">${S.quarantine.has(t.id) ? "Karantinadan çıkar" : "Karantinaya al"} (simülasyon)</button></div></div>`), "drawer");
+}
+function startDialog() {
+  overlay(sheet(`Koşum başlat <span class="sim">simülasyon</span>`, `<form class="pad stack" id="start"><div class="form">
+    <label for="s-set">Kapsam</label><select id="s-set"><option value="all">Tüm testler (${tests().length})</option><option value="p1">Yalnız P1</option>${map(domains(), (d) => `<option value="${d.id}">${d.name}</option>`)}</select>
+    <label for="s-env">Ortam</label><select id="s-env">${map(ENVS, (e) => `<option ${e === S.env ? "selected" : ""}>${e}</option>`)}</select>
+    <label for="s-br">Tarayıcı</label><select id="s-br"><option>Chromium / Edge</option><option>Firefox</option><option>Safari (WebKit)</option></select>
+    <label>Paralellik</label><span>4 yuva</span><label>Tekrar kuralı</label><span>Kalan test 1 kez yeniden denenir</span></div>
+    <div><button class="btn primary" type="submit">Başlat</button></div></form>`));
+}
+function startRun(name, list, env = S.env) {
+  if (!list.length) return toast("Koşulacak test yok.");
+  S.live = newLive(name, list.filter((t) => !S.quarantine.has(t.id)), env);
+  closeOverlay();
+  toast(`Simülasyon başladı: ${name} (${S.live.items.length} test). Gerçek test çalışmaz.`);
+  if (["live", "overview"].includes(route()[0]) && !["B", "D", "E", "F", "G", "H", "I", "J"].includes(route()[1])) render(true);
+  else location.hash = "#/live";
+}
+function palette() {
+  overlay(`<div class="pad"><input type="search" id="pal" data-input="pal" style="width:100%" placeholder="Ekran, test veya komut ara" aria-label="Komut ara"></div><div id="pal-list">${paletteRows("")}</div>`);
+  $("#pal").focus();
+}
+function paletteRows(q) {
+  const all = [...NAV.flatMap((g) => g[1]).map(([p, n]) => ({ n, hint: "Ekran", act: "go", id: p })), ...CONCEPTS.map(([k, n]) => ({ n: `${k} · ${n}`, hint: "Konsept", act: "go", id: "overview/" + k })),
+    { n: "Koşum başlat", hint: "Komut", act: "start", id: "" }, { n: "Temayı değiştir", hint: "Komut", act: "theme", id: "" }, ...TESTS.map((t) => ({ n: `${t.id} ${t.name}`, hint: t.domain.name, act: "failure", id: t.id }))];
+  const k = q.toLocaleLowerCase("tr");
+  return map(all.filter((x) => x.n.toLocaleLowerCase("tr").includes(k)).slice(0, 10), (x) => `<button class="row" data-act="${x.act}" data-id="${x.id}"><span class="grow">${x.n}</span><span class="small muted">${x.hint}</span></button>`) || `<p class="pad muted">Sonuç yok.</p>`;
+}
+
+// ---------- Eylemler ----------
+const ACTIONS = {
+  close: closeOverlay, palette, theme() { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; closeOverlay(); },
+  collapse() { $("#shell").classList.toggle(matchMedia("(max-width:900px)").matches ? "open" : "collapsed"); },
+  go(id) { closeOverlay(); location.hash = "#/" + id; },
+  start: startDialog, failure: failureDrawer,
+  runner(id) { const r = RUNNERS.find((x) => x.name === id); overlay(sheet(r.name, `<div class="pad stack">${badge(r.status, { run: "Çalışıyor", fail: "Yanıt yok", idle: "Boşta" }[r.status])}<div class="form"><label>İşletim sistemi</label><span>${r.os}</span><label>Tarayıcılar</label><span>${r.browsers}</span><label>Yuvalar</label><span>${r.busy} dolu / ${r.slots}</span><label>Son sinyal</label><span>${r.seen}</span><label>Sürüm</label><span>${r.version}</span></div>${r.status === "fail" ? '<p class="c-fail">12 dakikadır yanıt yok: ağ bağlantısını ve ajan hizmetini kontrol edin. Bu makinedeki işler kuyruğa döner.</p>' : ""}</div>`), "drawer"); },
+  stop() { S.live.stopped = true; S.live.log.push("koşum durduruldu"); toast("Simülasyon durduruldu."); render(true); },
+  rerun(ids) { startRun("Yeniden koşum", ids.split(",").map((i) => byId[i])); },
+  "run-selected"() { startRun("Seçili setler", tests().filter((t) => S.selected.suites.has(t.domain.id))); },
+  "run-suite"(id) { startRun(DOMAINS.find((d) => d.id === id).name, TESTS.filter((t) => t.domain.id === id)); },
+  cluster(id) { S.selected.cluster = id; render(true); }, flaky(id) { S.selected.flaky = id; render(true); }, domain(id) { S.selected.domain = id; render(true); },
+  inbox(id) { S.selected.inbox = id; render(true); }, "pick-fail"(id) { S.selected.fail = id; render(true); }, tab(id) { S.selected.tab = id; render(true); },
+  watch(id) { S.selected.watch = id; render(true); }, step(id) { S.selected.step = +id; render(true); },
+  done(id) { S.note["done:" + id] = true; render(true); toast("Tamamlandı (yalnız bu prototipte)."); },
+  wrong(id) { S.note[id] = !S.note[id]; render(true); },
+  studio(id) { S.selected.fail = id; closeOverlay(); location.hash = "#/failures"; render(); },
+  quarantine(id) { S.quarantine.has(id) ? S.quarantine.delete(id) : S.quarantine.add(id); closeOverlay(); render(true); toast(`${id}: karantina durumu değişti (simülasyon). Geçmiş sonuçlar değişmez.`); },
+  defect(id) { const c = CLUSTERS.find((x) => x.id === id); overlay(sheet(`Hata kaydı taslağı <span class="sim">gönderilmez</span>`, `<div class="pad stack"><input type="text" value="${esc(c?.title || "Test hatası")}" aria-label="Başlık"><textarea rows="7" aria-label="Açıklama">Ortam: ${S.env}\nBeklenen: ${esc(c?.expected || "")}\nGerçekleşen: ${esc(c?.actual || "")}\nHata: ${esc(c?.error || "")}\nEtkilenen testler: ${c?.tests.join(", ") || ""}</textarea><p class="small muted">Gerçek üründe Jira veya Azure DevOps'a gönderilir. Burada hiçbir sisteme bağlanılmaz.</p></div>`)); },
+  draft(id) { location.hash = "#/builder"; toast(`Taslak: ${DOMAINS.find((d) => d.id === id).name} için örnek senaryo açıldı (simülasyon).`); },
+  "release-detail"() { overlay(sheet("Sürüm kararı nasıl hesaplanır?", `<div class="pad stack"><p>Dört kapının <b>tamamı</b> sağlanmalıdır. Yapay zekâ karara katılmaz.</p>${map(gates(), (g) => `<div>${badge(g.ok ? "pass" : "fail", g.ok ? "Sağlandı" : "Sağlanmadı")} <b>${g.name}</b><div class="muted">${pct(g.value)} (eşik ${pct(+g.target)}) — ${g.why}</div></div>`)}<p class="small muted">Karantinadaki testler koşulmaz ve oranlara girmez; sayıları raporda ayrıca gösterilir.</p></div>`), "drawer"); },
+  bell() { $(".dot")?.classList.remove("dot"); overlay(sheet("Bildirimler", `${map(clusters(), (c) => `<button class="row" data-act="open-cluster" data-id="${c.id}">${badge("fail", String(c.affected.length))}<span class="grow">${esc(c.title)}<div class="small muted">${dayLabel(c.from)} tarihinden beri</div></span></button>`)}<button class="row" data-act="runner" data-id="win-uzak-02">${badge("fail", "!")}<span class="grow">win-uzak-02 yanıt vermiyor</span></button>`), "drawer"); },
+  "open-cluster"(id) { S.selected.cluster = id; closeOverlay(); location.hash = "#/overview/B"; render(); },
+  "add-step"(name) { S.builder.push([name, ""]); S.selected.step = S.builder.length - 1; S.selected.preview = -1; render(true); },
+  del(id) { S.builder.splice(+id, 1); S.selected.step = 0; S.selected.preview = -1; render(true); },
+  move(id) { const i = +id; if (i) { S.builder.splice(i - 1, 2, S.builder[i], S.builder[i - 1]); S.selected.step = i - 1; render(true); } },
+  preview() { S.selected.preview = -1; const tick = () => { if (++S.selected.preview < S.builder.length - 1) setTimeout(tick, 500); else toast("Deneme bitti (simülasyon)."); if (document.querySelector('[data-act="preview"]')) render(true); }; tick(); },
+  "save-test"() { toast("Prototip: senaryo kaydedilmez."); },
+  csv() {
+    const rows = [["kimlik", "ad", "ortam", "tarih", "sonuc"]];
+    tests().forEach((t) => { for (let d = DAYS - S.range; d < DAYS; d++) rows.push([t.id, t.name, S.env, dayLabel(d), { P: "gecti", F: "kaldi", R: "tekrarda gecti", S: "atlandi" }[hist(t)[d]]]); });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.join(";")).join("\n")], { type: "text/csv" }));
+    a.download = "ainan-ornek-sonuclar.csv";
+    a.click();
+  },
+  print() { print(); },
+};
+const CHANGES = {
+  team: (v) => (S.team = v), env: (v) => (S.env = v), range: (v) => (S.range = +v), type: (v) => (S.selected.type = v), cmp: (v) => (S.selected.cmp = v),
+  gate: (v, id) => (S.gates[id] = Math.min(100, Math.max(0, +v || 0))), manual: (v) => (S.note.manual = Math.max(1, +v || 1)),
+  suite: (v, id, el) => S.selected.suites[el.checked ? "add" : "delete"](id), "step-value": (v) => (S.builder[S.selected.step || 0][1] = v),
+};
+
+shell();
+document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+if (!location.hash) location.hash = "#/overview/A";
+addEventListener("hashchange", () => { $("#shell").classList.remove("open"); closeOverlay(); render(); });
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  e.preventDefault();
+  ACTIONS[el.dataset.act](el.dataset.id);
+});
+document.addEventListener("change", (e) => {
+  const el = e.target.closest("[data-change]");
+  if (el) { CHANGES[el.dataset.change](el.value, el.dataset.id, el); render(true); }
+});
+document.addEventListener("input", (e) => {
+  const kind = e.target.dataset.input;
+  if (kind === "pal") $("#pal-list").innerHTML = paletteRows(e.target.value);
+  if (kind === "q") { S.selected.q = e.target.value; render(true); }
+});
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const set = $("#s-set").value, list = tests().filter((t) => set === "all" || (set === "p1" ? t.priority === "P1" : t.domain.id === set));
+  startRun($("#s-set").selectedOptions[0].text, list, $("#s-env").value);
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); return palette(); }
+  if (e.key === "Escape") return closeOverlay();
+  if (e.key === "Enter" && e.target.matches("tr[data-act], div[data-act]")) return e.target.click();
+  if (e.key === "Enter" && e.target.id === "pal") return $("#pal-list [data-act]")?.click();
+  if (e.target.matches("input,select,textarea") || route()[1] !== "G" || !["j", "k", "e"].includes(e.key)) return;
+  const items = inbox().filter((x) => !S.note["done:" + x.kind + x.t.id]).map((x) => x.kind + x.t.id);
+  const i = Math.max(0, items.indexOf(S.selected.inbox));
+  if (e.key === "e") return ACTIONS.done(items[i]);
+  S.selected.inbox = items[Math.max(0, Math.min(items.length - 1, i + (e.key === "j" ? 1 : -1)))];
+  render(true);
+});
+document.addEventListener("mousemove", (e) => {
+  const tip = $("#tip"), el = e.target.closest?.("[data-tip]");
+  if (!el) return (tip.style.display = "none");
+  tip.textContent = el.dataset.tip;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+});
+document.addEventListener("focusin", (e) => {
+  if (!e.target.matches?.(".help")) return;
+  const tip = $("#tip"), r = e.target.getBoundingClientRect();
+  tip.textContent = e.target.dataset.tip;
+  Object.assign(tip.style, { display: "block", left: Math.min(r.left, innerWidth - 290) + "px", top: r.bottom + 6 + "px" });
+});
+setInterval(() => {
+  if (!tickLive()) return;
+  document.querySelectorAll("[data-live]").forEach((el) => {
+    const scroll = [...el.querySelectorAll(".wrap,pre")].map((x) => x.scrollTop);
+    el.innerHTML = liveParts[el.dataset.live]();
+    el.querySelectorAll(".wrap,pre").forEach((x, i) => (x.scrollTop = scroll[i]));
+  });
+}, 1200);
+render();
+</script></body></html>
