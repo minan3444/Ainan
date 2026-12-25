@@ -130,7 +130,15 @@ function dataEditor(data, readOnly) {
     if (values.length) data.data = values.map((cells) => Object.fromEntries(names.map((n, i) => [n, cells[i] ?? ""])));
     else delete data.data;
   });
-  return h("div", {}, node, h("p", { class: "muted" }, "Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."));
+  const file = h("input", { type: "file", accept: ".csv,.txt", "aria-label": "CSV dosyası" });
+  file.addEventListener("change", async () => {
+    if (!file.files[0]) return;
+    const text = (await file.files[0].text()).replace(/^\uFEFF/, "").replace(/\r/g, "");
+    const head = text.split("\n")[0];
+    node.value = head.includes(";") || head.includes("\t") ? text : text.replace(/,/g, ";"); // basit CSV (tırnaksız)
+    node.dispatchEvent(new Event("input"));
+  });
+  return h("div", {}, node, !readOnly && h("label", { class: "muted" }, "CSV dosyasından yükle ", file), h("p", { class: "muted" }, "Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."));
 }
 
 function platformSelect(data, readOnly) {
@@ -203,6 +211,8 @@ async function editorPage(id) {
   }, notice);
 
   showForm();
+  const current = async () => source ? source.value : (await api("/convert", "POST", { case: data })).source;
+  const dryRun = !readOnly && await dryRunPanel(current, notice);
   // Karantina: yalnız yönetici; ayardan açılmadıysa panel görünmez.
   const q = test.quarantine;
   const quarantinePanel = () => {
@@ -227,8 +237,28 @@ async function editorPage(id) {
       }) }, "Onayla"),
       toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
       !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet")),
-    notice, draft, body, quarantinePanel(),
+    notice, draft, body, dryRun, quarantinePanel(),
   ];
+}
+
+// Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır.
+const CHECK_STATE = { found: ["Bulundu", "passed"], missing: ["Bulunamadı", "failed"], skipped: ["Denenemedi", "queued"] };
+
+async function dryRunPanel(source, notice) {
+  const environments = await api("/environments");
+  const select = h("select", { "aria-label": "Deneme ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
+  const results = h("div");
+  const button = h("button", { type: "button" }, "Senaryoyu dene");
+  button.addEventListener("click", action(notice, async () => {
+    button.disabled = true;
+    try {
+      const reply = await api("/drafts/check", "POST", { source: await source(), environment_id: Number(select.value) });
+      results.replaceChildren(table(["#", "Adım", "Sonuç"], reply.steps.map((s) => [s.number, s.description,
+        h("span", { class: `badge ${CHECK_STATE[s.state][1]}` }, CHECK_STATE[s.state][0])]), "Adım yok."));
+    } finally { button.disabled = false; }
+  }));
+  return panel("Kuru koşum (değiştirmeden dene)", h("div", { class: "actions" }, select, button),
+    h("p", { class: "muted" }, "Sayfa açılır ve öğeler aranır; yazılmaz, tıklanmaz. İlk tıklamadan sonraki adımlar denenemez."), results);
 }
 
 async function draftPanel(apply, notice) {

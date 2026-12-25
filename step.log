@@ -52,3 +52,4 @@
 [25.12] 49 4.4 / 8.1-8.4 / 14.6 Onaylı iyileştirme kuyruğu (istek üzerine öneri, maskeli özet, ai_decisions, alarm, doğruluk ölçümü; 0020); 2.5 kapatıldı | test_healing | bu commit
 [25.12] 50 11.5 Kalma nedenini kullanıcı düzeltebilir (0021); öneri akışının tarayıcı testi | test_review_ui | bu commit
 [25.12] 51 11.4 Gereksinim bağlantısı ve kapsam raporu (senaryoda requirements; Genel bakış → Gereksinimler; 0022) | test_stats | bu commit
+[25.12] 52 5.5 Kuru koşum (değiştirmeden dene); 11.3 CSV dosyasından veri | test_dry_run | bu commit

@@ -18,6 +18,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Ekipler: her ekip yalnız kendi kayıtlarını görür; testlerden seçerek set oluşturma, listede arama, set ve plan silme; aynı ad farklı ekiplerde kullanılabilir
 - Denetim kanıt raporu: koşum veya toplu koşumdan "Raporu indir" (tek HTML dosyası; kim yazdı, onayladı, koştu; adımlar ve hata görüntüleri; PDF'e yazdırılabilir)
 - Kararsız test karantinası (varsayılan kapalı, `quarantine_days`): süreli ve gerekçeli; karantinadaki test koşar ve raporda görünür ama pipeline'ı düşürmez
+- Kuru koşum: senaryo kaydedilmeden, hiçbir şey yazılıp tıklanmadan öğeler sayfada aranır; test verisi CSV dosyasından yüklenebilir
 - Yapay zekâ taslağı: sayfada olmayan öğeyi kullanan taslak reddedilir; `tap eval` 20 cümlelik altın veri setiyle model kalitesini ölçer
 - Test kullanıcısı havuzu (`accounts`): paralel koşumlar farklı kullanıcı alır; parolalar ortam değişkeninde kalır
 - Onaylı iyileştirme: öğe bulunamayınca "Yeni hedef öner"; yapay zekâya yalnız maskeli öğe adları gider, öneri **Öneriler** sayfasında onaylanmadan hiçbir şey değişmez ve koşum sonucu etkilenmez

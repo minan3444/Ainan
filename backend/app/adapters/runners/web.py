@@ -193,6 +193,36 @@ class WebRunner:
         self._check_location()
         return self.page.locator("body").aria_snapshot()[:8000]
 
+    def check(self, steps: list[Step]) -> list[dict]:
+        """Kuru koşum: sayfa açılır ve öğeler aranır; hiçbir şey yazılmaz, tıklanmaz, gönderilmez.
+        Sayfayı değiştirecek ilk adımdan sonrası doğrulanamaz. Geçti / kaldı kararı değildir."""
+        results, unknown = [], False
+        for number, step in enumerate(steps, 1):
+            what = step.url if step.action == "goto" else step.target.describe() if step.target else step.value or ""
+            state = "skipped"
+            if not unknown:
+                try:
+                    if step.action == "goto":
+                        if not self.policy.allows(step.url):
+                            raise PermissionError("adres izin listesinde değil")
+                        self.page.goto(step.url)
+                    elif step.action == "assert_url":
+                        expect(self.page).to_have_url(re.compile(re.escape(step.value)), timeout=self.timeout)
+                    elif step.action == "assert_hidden":
+                        expect(self._find(step.target)).to_be_hidden(timeout=self.timeout)
+                    elif step.action == "assert_text":
+                        expect(self._find(step.target)).to_contain_text(step.value, timeout=self.timeout)
+                    elif step.target:
+                        expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
+                    if step.action not in ("back", "swipe", "assert_response"):
+                        self._check_location()
+                        state = "found"
+                except (Error, AssertionError, PermissionError):
+                    state = "skipped" if step.optional else "missing"
+            results.append({"number": number, "description": f"{step.action} {what}".strip(), "state": state})
+            unknown = unknown or step.action in ("click", "press", "select", "back", "swipe") and not step.optional
+        return results
+
     def execute(self, number: int, step: Step) -> StepResult:
         # Girilen değer (step.value) hiçbir çıktıya yazılmaz.
         what = (f"{step.method or 'GET'} {step.url}" if step.action == "assert_response" else

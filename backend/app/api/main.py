@@ -15,9 +15,9 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, proposals, report, repository, scope, security, stats
+from app.adapters import ai, audit, directory, library, planning as batches, proposals, report, repository, scope, security, stats
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
-from app.adapters.files import Config, load_yaml
+from app.adapters.files import Config, load_yaml, parse_test
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
@@ -82,6 +82,11 @@ class Quarantine(BaseModel):
 
 class Cause(BaseModel):
     cause: str = Field(default="", max_length=100)  # boş: kural önerisine dön
+
+
+class DryRun(BaseModel):
+    source: str = Field(max_length=50_000)
+    environment_id: int
 
 
 class Conversion(BaseModel):
@@ -238,6 +243,26 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 return {"until": test.quarantine_until}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+
+    @app.post("/api/drafts/check")
+    def check_draft(body: DryRun, user: User = require("designer")):
+        with db.begin() as session:
+            environment = session.get(Environment, body.environment_id)
+            if not environment:
+                raise LookupError("ortam bulunamadı")
+            variables = {**config.variables, **environment.variables}
+            blocks = library.block_steps(session, library.new_item_team(session))
+            audit.record(session, user.username, "test.dry_run", environment_id=environment.id)
+        try:
+            case = parse_test(body.source, variables, blocks=blocks)
+            if case.platform != "web":
+                raise ValueError("kuru koşum yalnız web senaryolarında")
+            with WebRunner(config, artifacts / "drafts") as runner:
+                return {"steps": runner.check(case.steps)}
+        except (ValueError, YAMLError) as exc:
+            raise HTTPException(422, str(exc).splitlines()[0]) from None
+        except BrowserError:
+            raise HTTPException(422, "tarayıcı başlatılamadı") from None
 
     @app.post("/api/convert")
     def convert(body: Conversion, user: User = require("viewer")):
