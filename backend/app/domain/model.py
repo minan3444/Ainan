@@ -95,7 +95,7 @@ class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
     screen: str = Field(default="", max_length=100)  # ekran / modül
-    platform: Literal["web", "android", "ios"] = "web"
+    platform: Literal["web", "api", "android", "ios"] = "web"
     priority: Literal["P1", "P2", "P3"] = "P2"  # P1 kritik, P2 normal, P3 düşük
     account: str = Field(default="", max_length=40)  # test kullanıcısı havuzu (config: accounts)
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
@@ -124,7 +124,10 @@ class TestCase(Strict):
 
     @model_validator(mode="after")
     def steps_fit_platform(self):
-        if self.platform != "web":
+        if self.platform == "api":
+            if any(s.action not in ("assert_response", "use") for s in self.setup + self.steps + self.teardown):
+                raise ValueError("API senaryosunda yalnız \"API yanıtı doğru olmalı\" adımı kullanılabilir")
+        elif self.platform != "web":
             for step in self.setup + self.steps + self.teardown:
                 if step.close_popups:
                     raise ValueError(f"{self.platform} senaryosunda kullanılamaz: açılır pencereyi kapatma")

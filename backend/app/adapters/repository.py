@@ -155,8 +155,11 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
             busy.setdefault(pool, set()).add(user)
     full = [pool for pool, entries in accounts.items()
             if entries and {user for user, _ in entries} <= busy.get(pool, set())]
+    platforms = list(platforms or ["web"])
+    if "web" in platforms:  # API testi için tarayıcı bile gerekmez; web koşan herkes alır
+        platforms.append("api")
     queued = select(Run.id).where(or_(Run.account_pool.is_(None), Run.account_pool.not_in(full)),
-                                  Run.status == "queued", wanted, Run.platform.in_(platforms or ["web"])).order_by(
+                                  Run.status == "queued", wanted, Run.platform.in_(platforms)).order_by(
         Run.created_at).limit(5)
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(

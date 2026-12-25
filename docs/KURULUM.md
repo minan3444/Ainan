@@ -73,7 +73,11 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 
-## API yanıtı doğrulama
+## API testi ve API yanıtı doğrulama
+**Tarayıcısız API testi:** test ekranında Tür = **API (tarayıcısız)** (YAML: `platform: api`). Yalnız aşağıdaki adım
+kullanılır; çerezler adımlar arasında korunur, web koşabilen her makine bu testleri de alır. Parola veya erişim
+anahtarı isteyen servisler şimdilik test edilemez (sırlar gövdeye yazılamaz, istek başlığı alanı yok).
+
 ```yaml
   - action: assert_response
     url: "{{base_url}}/api/musteri/1"
@@ -81,8 +85,8 @@ Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekme
     status: 200              # boşsa 200
     value: "aktif"           # yanıtta geçmesi beklenen metin (isteğe bağlı)
 ```
-İstek tarayıcının çerezleriyle gider (önceki adımlarda giriş yapılmışsa oturumlu olur). Adres `allowed_hosts`
-listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Yalnız web senaryolarında.
+Web senaryosunda istek tarayıcının çerezleriyle gider (önceki adımlarda giriş yapılmışsa oturumlu olur). Adres `allowed_hosts`
+listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Mobil senaryolarda kullanılamaz.
 
 ## Yedek alma ve geri dönüş
 ```

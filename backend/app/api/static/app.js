@@ -324,7 +324,7 @@ async function dashboardPage() {
     h("div", { class: "details" }, recentPanel(d.recent), tabs(lists)))];
 }
 
-const PLATFORMS = { web: "Web", android: "Mobil (Android)", ios: "Mobil (iOS)" };
+const PLATFORMS = { web: "Web", api: "API", android: "Mobil (Android)", ios: "Mobil (iOS)" };
 
 async function testsPage() {
   const [tests, environments, projects] = await Promise.all([api("/tests"), api("/environments"), api("/projects")]);
@@ -342,7 +342,7 @@ async function testsPage() {
   };
   const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, proje, ekran veya etiket" });
   const priority = h("select", { "aria-label": "Öncelik süzgeci" }, options([["P1", "P1"], ["P2", "P2"], ["P3", "P3"]], "Tüm öncelikler"));
-  const kind = h("select", { "aria-label": "Tür süzgeci" }, options([["web", "Web"], ["mobile", "Mobil"]], "Tüm türler"));
+  const kind = h("select", { "aria-label": "Tür süzgeci" }, options([["web", "Web"], ["api", "API"], ["mobile", "Mobil"]], "Tüm türler"));
   [priority, kind].forEach((box) => box.addEventListener("change", () => filter()));
   const by = projectFilter(projects, tests.map((t) => ({ project_ids: t.project_id ? [t.project_id] : [], screens: [t.screen] })), () => filter());
   const count = h("span", { class: "muted" });
@@ -368,7 +368,7 @@ async function testsPage() {
     const words = search.value.toLocaleLowerCase("tr");
     const shown = tests.filter((t) => by.matches(t.project_id ? [t.project_id] : [], [t.screen])
       && (!priority.value || t.priority === priority.value)
-      && (!kind.value || (t.platform === "web" ? "web" : "mobile") === kind.value)
+      && (!kind.value || (["android", "ios"].includes(t.platform) ? "mobile" : t.platform) === kind.value)
       && [t.code, t.name, t.project, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
     count.textContent = `${shown.length} / ${tests.length} test`;
     const every = h("input", { type: "checkbox", "aria-label": "Görünen testlerin hepsini seç" });
@@ -426,7 +426,7 @@ async function runPage(id) {
     run.error && h("p", { class: "notice" }, run.error),
     causeLine(id, run),
     ["failed", "error"].includes(run.status) && has("ai") && can("designer") && explainButton(id),
-    run.status === "queued" && run.platform !== "web" && h("p", { class: "muted" },
+    run.status === "queued" && ["android", "ios"].includes(run.platform) && h("p", { class: "muted" },
       `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`),
     run.tries > 1 && h("p", { class: "muted" }, `Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`),
     panel("Adımlar", run.steps.length

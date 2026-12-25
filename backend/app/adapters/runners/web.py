@@ -10,6 +10,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from app.adapters.files import ROOT, Config
 from app.adapters.logs import log, redact, register_secret
 from app.adapters.runners import checks, healing, popups
+from app.adapters.runners.api import check_response
 from app.domain.model import Step, StepResult, Target
 from app.domain.page import interactive_summary
 
@@ -146,26 +147,6 @@ class WebRunner:
             return self.page.get_by_text(t.text)
         return self.page.get_by_test_id(t.test_id)
 
-    def _check_response(self, step: Step):
-        """Tarayıcının çerezleriyle istek atar (ekranda girişten sonra API doğrulanabilir).
-
-        Sayfa süzgecinden geçmediği için adres burada denetlenir; yönlendirme izlenmez.
-        """
-        if not (step.url.startswith(("http://", "https://")) and self.policy.allows(step.url)):
-            raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
-        headers = {"Content-Type": "application/json"} if step.body else None
-        reply = self.page.context.request.fetch(
-            step.url, method=step.method or "GET", data=step.body, headers=headers,
-            max_redirects=0, timeout=self.timeout)
-        try:  # hata mesajına yanıt içeriği yazılmaz
-            expected = step.status or 200
-            if reply.status != expected:
-                raise AssertionError(f"beklenen durum {expected}, gelen {reply.status}")
-            if step.value and step.value not in reply.text():
-                raise AssertionError("yanıtta beklenen metin yok")
-        finally:
-            reply.dispose()
-
     def _act(self, step: Step, locator):
         if step.action == "fill":
             self._fill(step, locator)
@@ -272,7 +253,8 @@ class WebRunner:
                 if step.close_popups and (closed := popups.close(self.page)):
                     note = f"{closed} açılır pencere kapatıldı"
             elif step.action == "assert_response":
-                self._check_response(step)
+                # tarayıcının çerezleriyle: ekranda girişten sonra API doğrulanabilir
+                check_response(self.page.context.request, self.policy, step, self.timeout)
             elif step.action == "assert_screenshot":
                 note = self._compare(step)
             elif step.action == "assert_accessible":

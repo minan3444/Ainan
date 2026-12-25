@@ -7,6 +7,7 @@ from pathlib import Path
 from app.adapters import devices
 from app.adapters.files import Config, parse_test
 from app.adapters.logs import log, redact
+from app.adapters.runners.api import ApiRunner
 from app.adapters.runners.mobile import MobileRunner
 from app.adapters.runners.web import WebRunner
 from app.application.run_test import PreconditionFailed, run_test
@@ -16,8 +17,11 @@ from app.domain.model import StepResult
 @contextmanager
 def open_runner(config: Config, platform: str, folder: Path, known: dict | None = None, team: int = 0,
                 visible: bool = False):
-    """Senaryonun platformuna göre tarayıcı veya havuzdan ayrılan mobil cihaz."""
-    if platform == "web":
+    """Senaryonun platformuna göre tarayıcı, tarayıcısız API veya havuzdan ayrılan mobil cihaz."""
+    if platform == "api":
+        with ApiRunner(config, folder) as runner:
+            yield runner
+    elif platform == "web":
         with WebRunner(config, folder, known, headless=not visible, team=team) as runner:
             yield runner
     else:

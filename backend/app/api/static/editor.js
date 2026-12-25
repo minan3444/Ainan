@@ -36,7 +36,7 @@ function targetKind(target = {}) {
 }
 
 // steps dizisini yerinde değiştirir.
-function stepsEditor(steps, blocks, readOnly, shareable) {
+function stepsEditor(steps, blocks, readOnly, shareable, api) {
   const list = h("div", { class: "rows" });
   const input = (label, value, onInput, placeholder) => {
     const node = h("input", { "aria-label": label, placeholder: placeholder || label, value: value ?? "" });
@@ -74,7 +74,8 @@ function stepsEditor(steps, blocks, readOnly, shareable) {
   function row(step, i) {
     const n = i + 1;
     const fields = [];
-    const actions = Object.entries(ACTIONS).filter(([key]) => key !== "use" || blocks.length);
+    const actions = Object.entries(ACTIONS).filter(([key]) => (key !== "use" || blocks.length)
+      && (!api || key === "use" || key === "assert_response"));
     fields.push(choose(`Eylem ${n}`, actions, step.action, (action) => { steps[i] = newStep(action, blocks); draw(); }));
     if (step.action === "goto") {
       fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
@@ -151,7 +152,7 @@ function stepsEditor(steps, blocks, readOnly, shareable) {
   draw();
   const add = (step) => { steps.push(step); draw(); };
   return h("div", {}, list, !readOnly && h("div", { class: "actions" },
-    h("button", { type: "button", onclick: () => add(newStep("click", blocks)) }, "+ Adım ekle"),
+    h("button", { type: "button", onclick: () => add(newStep(api ? "assert_response" : "click", blocks)) }, "+ Adım ekle"),
     shareable && h("button", { type: "button", onclick: () => {
       if (blocks.length) add(newStep("use", blocks));
       else notice.textContent = "Henüz ortak adım yok. Adımları işaretleyip \"ortak adım yap\" diyerek oluşturun.";
@@ -208,11 +209,11 @@ function dataEditor(data, readOnly) {
   return h("div", {}, node, !readOnly && h("label", { class: "muted" }, "CSV dosyasından yükle ", file), h("p", { class: "muted" }, "Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."));
 }
 
-function platformSelect(data, readOnly) {
-  const node = h("select", {}, [["web", "Web"], ["android", "Android"], ["ios", "iOS"]]
+function platformSelect(data, readOnly, changed) {
+  const node = h("select", {}, [["web", "Web"], ["api", "API (tarayıcısız)"], ["android", "Android"], ["ios", "iOS"]]
     .map(([value, text]) => h("option", { value, selected: value === (data.platform || "web") }, text)));
   node.disabled = readOnly;
-  node.addEventListener("change", () => (data.platform = node.value));
+  node.addEventListener("change", () => { data.platform = node.value; changed(); });
   return node;
 }
 
@@ -267,7 +268,12 @@ async function editorPage(id) {
     body.replaceChildren(
       panel(null, h("div", { class: "grid3" },
         text("Senaryo adı", data.name, (v) => (data.name = v)),
-        field("Tür", platformSelect(data, readOnly)),
+        field("Tür", platformSelect(data, readOnly, () => {
+          // Dokunulmamış yeni senaryo API'ye çevrilirse hazır adımlar da API adımı olur.
+          if (data.platform === "api" && JSON.stringify(data.steps) === JSON.stringify(NEW_CASE().steps))
+            data.steps = [newStep("assert_response", blocks)];
+          showForm();
+        })),
         field("Öncelik", prioritySelect(data, readOnly)),
         projectField(),
         text("Ekran / modül", data.screen, (v) => (data.screen = v), "ör. Kredi Başvurusu"),
@@ -275,11 +281,11 @@ async function editorPage(id) {
         text("Etiketler", (data.tags || []).join(", "), (v) => (data.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), "smoke, regresyon"),
         text("Gereksinimler", (data.requirements || []).join(", "), (v) => (data.requirements = v.split(",").map((t) => t.trim()).filter(Boolean)), "ör. KRD-12, KRD-15"))),
       section("pre", "Ön koşul", "Testten önce hazır olması gerekenler (ör. giriş). Burada kalınırsa sonuç \"ön koşul sağlanamadı\" olur.",
-        stepsEditor(data.setup, blocks, readOnly, true)),
+        stepsEditor(data.setup, blocks, readOnly, true, data.platform === "api")),
       section("main", "Test adımları", "Asıl doğrulanan akış. En az bir doğrulama adımı gerekir.",
-        stepsEditor(data.steps, blocks, readOnly, true)),
+        stepsEditor(data.steps, blocks, readOnly, true, data.platform === "api")),
       section("post", "Bitince", "Temizlik adımları (ör. çıkış). Test kalsa da çalışır, sonucu değiştirmez.",
-        stepsEditor(data.teardown, blocks, readOnly, true)),
+        stepsEditor(data.teardown, blocks, readOnly, true, data.platform === "api")),
       panel("Test verisi (isteğe bağlı)", dataEditor(data, readOnly)));
   };
   const showYaml = async () => {
