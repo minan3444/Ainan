@@ -1,4 +1,5 @@
 """Test modeli. Bilinmeyen alan veya eylem reddedilir."""
+import re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -45,7 +46,11 @@ SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
 WEB_ONLY = {"hover", "select", "upload", "assert_url", "assert_response", "assert_screenshot", "assert_accessible"}
 IMPACTS = ("minor", "moderate", "serious", "critical")  # erişilebilirlik ihlal düzeyi
-HTTP_ONLY = ("method", "body", "status")  # yalnız assert_response
+HTTP_ONLY = ("method", "body", "headers", "status")  # yalnız assert_response
+HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
+# Bu başlıklara değer elle yazılamaz; yalnız {{secret:ad}} (isterse Bearer / Basic / Token önekiyle).
+SENSITIVE_HEADER = re.compile(r"(?i)authorization|cookie|token|secret|passw|api-?key")
+SECRET_VALUE = re.compile(rf"(?:(?:Bearer|Basic|Token) )?{SECRET.pattern}")
 
 
 class Step(Strict):
@@ -55,6 +60,7 @@ class Step(Strict):
     value: str | None = None
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] | None = None  # boşsa GET
     body: str | None = Field(default=None, max_length=20_000)               # istek gövdesi
+    headers: dict[str, Annotated[str, Field(max_length=2000)]] | None = Field(default=None, max_length=20)
     status: int | None = Field(default=None, ge=100, le=599)                # beklenen kod, boşsa 200
     optional: bool = False  # öğe yoksa atla (ör. her zaman çıkmayan açılır pencere)
     close_popups: bool = False  # goto: sayfada açılır pencere çıkarsa kapat
@@ -69,10 +75,18 @@ class Step(Strict):
             raise ValueError(f"{self.action}: {', '.join(HTTP_ONLY)} yalnız assert_response içindir")
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
-        visible = [self.url, self.body, self.target and self.target.describe(),
+        for name, value in (self.headers or {}).items():
+            if not HEADER_NAME.fullmatch(name) or name.lower() in ("host", "content-length"):
+                raise ValueError(f"başlık adı geçersiz: {name[:64]}")
+            if "\n" in value or "\r" in value:
+                raise ValueError(f"başlık tek satır olmalı: {name}")
+            if SENSITIVE_HEADER.search(name) and not SECRET_VALUE.fullmatch(value):
+                raise ValueError(f"{name}: değer elle yazılamaz, {{{{secret:ad}}}} kullanın")
+        # gövde ve başlıkta sır olabilir: koşum anında, yalnız izinli siteye açılır
+        visible = [self.url, self.target and self.target.describe(),
                    self.value if self.action != "fill" else None]
         if any(text and SECRET.search(text) for text in visible):
-            raise ValueError("sır yalnızca fill adımının value alanında kullanılabilir")
+            raise ValueError("sır yalnızca fill adımının value alanında veya API isteğinin gövde / başlığında kullanılabilir")
         if self.optional and self.action not in ("click", "hover"):
             raise ValueError("yalnız tıklama ve üzerine gelme isteğe bağlı olabilir")
         if self.close_popups and self.action != "goto":

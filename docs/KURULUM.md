@@ -76,7 +76,14 @@ Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekme
 ## API testi ve API yanıtı doğrulama
 **Tarayıcısız API testi:** test ekranında Tür = **API (tarayıcısız)** (YAML: `platform: api`). Yalnız aşağıdaki adım
 kullanılır; çerezler adımlar arasında korunur, web koşabilen her makine bu testleri de alır. Parola veya erişim
-anahtarı isteyen servisler şimdilik test edilemez (sırlar gövdeye yazılamaz, istek başlığı alanı yok).
+anahtarı gereken servislerde başlığa (`headers`) veya gövdeye yalnız `{{secret:ad}}` yazılır:
+```yaml
+    headers:
+      Authorization: "Bearer {{secret:servis}}"
+```
+Sırrı yönetici sunucuda tanımlar: `config/tap.yaml` → `secrets: { servis: ["api.banka.local"] }` ve ortam değişkeni
+`TAP_SECRET_SERVIS`. Sır yalnız bu siteye ve yalnız https ile (bu bilgisayar hariç) gönderilir; kayıtlarda görünmez.
+Yetki, çerez ve anahtar başlıklarına elle değer yazılamaz. Gövdeye gerçek parola yazmayın; her zaman sır kullanın.
 
 ```yaml
   - action: assert_response
@@ -86,7 +93,7 @@ anahtarı isteyen servisler şimdilik test edilemez (sırlar gövdeye yazılamaz
     value: "aktif"           # yanıtta geçmesi beklenen metin (isteğe bağlı)
 ```
 Web senaryosunda istek tarayıcının çerezleriyle gider (önceki adımlarda giriş yapılmışsa oturumlu olur). Adres `allowed_hosts`
-listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Mobil senaryolarda kullanılamaz.
+listesinde olmalı, yönlendirme izlenmez. Mobil senaryolarda kullanılamaz.
 
 ## Yedek alma ve geri dönüş
 ```

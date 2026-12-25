@@ -96,6 +96,18 @@ function stepsEditor(steps, blocks, readOnly, shareable, api) {
         (v) => (step.method = v)));
       fields.push(input(`Adres ${n}`, step.url, (v) => (step.url = v), "Adres"));
       fields.push(optional("body", "Gövde", "İstek gövdesi (JSON)"));
+      const headers = h("textarea", { class: "headers", "aria-label": `Başlıklar ${n}`, spellcheck: "false",
+        placeholder: "Başlıklar, satır başına bir tane\nAuthorization: Bearer {{secret:ad}}" });
+      headers.value = Object.entries(step.headers || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+      headers.readOnly = readOnly;
+      headers.addEventListener("input", () => {
+        const pairs = headers.value.split("\n").filter((line) => line.trim()).map((line) => {
+          const at = line.indexOf(":");
+          return at < 0 ? [line.trim(), ""] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+        });
+        if (pairs.length) step.headers = Object.fromEntries(pairs); else delete step.headers;
+      });
+      fields.push(headers);
       fields.push(optional("status", "Durum kodu", "200", Number));
       fields.push(optional("value", "Yanıtta geçmeli", "Yanıtta geçmeli"));
     } else if (step.action === "back") fields.push(h("span", { class: "muted" }, "önceki ekrana döner"));

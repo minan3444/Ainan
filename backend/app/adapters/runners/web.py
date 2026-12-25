@@ -254,7 +254,7 @@ class WebRunner:
                     note = f"{closed} açılır pencere kapatıldı"
             elif step.action == "assert_response":
                 # tarayıcının çerezleriyle: ekranda girişten sonra API doğrulanabilir
-                check_response(self.page.context.request, self.policy, step, self.timeout)
+                check_response(self.page.context.request, self.policy, self.secrets, step, self.timeout)
             elif step.action == "assert_screenshot":
                 note = self._compare(step)
             elif step.action == "assert_accessible":

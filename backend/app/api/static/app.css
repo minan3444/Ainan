@@ -319,3 +319,4 @@ table.compact button { padding: 3px 10px; }
 textarea.sentence { min-height: 96px; margin-bottom: 8px; font-family: inherit; resize: vertical; }
 /* Dar ekranda tablo yana kayar; satır düğmesi (Çalıştır, Sil) hep görünür. */
 td:last-child:has(> button), th:last-child:not(:has(button, input)) { position: sticky; right: 0; background: var(--panel); }
+textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace, monospace; resize: vertical; }
