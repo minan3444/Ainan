@@ -1,6 +1,6 @@
 # Bu ürünün kendi CI'ı: test, bağımlılık güvenlik taraması, bileşen listesi (SBOM). DENENMEDİ.
 trigger: [main]
-pool: {vmImage: ubuntu-latest}
+pool: {vmImage: ubuntu-24.04}
 steps:
   - task: UsePythonVersion@0
     inputs: {versionSpec: "3.12"}
