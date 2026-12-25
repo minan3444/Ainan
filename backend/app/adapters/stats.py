@@ -5,7 +5,8 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.adapters.db import Agent, Environment, Run, Test, TestVersion, now
+from app.adapters.db import Agent, Environment, Run, RunStep, Test, TestVersion, now
+from app.domain.failure import likely_cause
 
 PERIODS = (7, 14, 30, 90)
 TOP = 5
@@ -36,7 +37,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     moment = now()
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
     query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
-                    Run.data_row, Run.tries, Run.environment_id, Run.version_id, Test.id.label("test_id"),
+                    Run.data_row, Run.tries, Run.error, Run.environment_id, Run.version_id, Test.id.label("test_id"),
                     Test.name, Test.screen)
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
              .join(Test, TestVersion.test_id == Test.id)
@@ -79,6 +80,14 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
                                        "passed": passed, "failed": len(done) - passed,
                                        "last_run": done[-1].id}
 
+    errors: dict[str, list] = {}
+    for run_id, error in db.execute(select(RunStep.run_id, RunStep.error).join(Run, RunStep.run_id == Run.id)
+                                    .where(Run.created_at >= start, Run.status.in_(("failed", "error")),
+                                           RunStep.passed.is_(False))):
+        errors.setdefault(run_id, []).append(error)
+    causes = Counter(likely_cause(row.status, [row.error, *errors.get(row.id, [])])
+                     for row in rows if _bad(row))
+
     durations = [s for s in map(seconds, rows) if s is not None]
     active = dict(db.execute(select(Run.status, func.count(Run.id))
                              .where(Run.status.in_(("queued", "running")))
@@ -89,6 +98,8 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     result = {
         "days": days, "tests": db.scalar(count), **_totals(rows),
         "previous": _totals([row for row in everything if row.created_at < start]),
+        "passed": sum(row.status == "passed" for row in rows),
+        "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
         "queued": active.get("queued", 0), "running": active.get("running", 0),
         "trend": [{"day": str(day), "passed": per_day[day, "passed"], "failed": per_day[day, "failed"]}
@@ -101,7 +112,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "environments": [{"id": e.id, "name": e.name}
                          for e in db.scalars(select(Environment).order_by(Environment.name))],
         "screen_names": sorted({name for name in db.scalars(select(Test.screen)) if name}),
-        "recent_ids": [row.id for row in reversed(rows[-10:])],
+        "recent_ids": [row.id for row in reversed(rows[-30:])],
         "machines": [],
     }
     if machines:

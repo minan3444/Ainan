@@ -15,7 +15,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme); **Cihazlar** ekranından ekleme, durum ve bağlantı denemesi
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi
-- Genel bakış: dönem / ortam / ekran süzgeci, önceki döneme göre değişim, en çok kalan, kararsız ve en yavaş testler, makine durumu
+- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
 - SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema

@@ -33,6 +33,7 @@ def test_dashboard_numbers_and_filters(db):  # noqa: F811
         d = stats.dashboard(session, 14, None, None, machines=True)
         assert (d["tests"], d["runs"], d["failed"], d["pass_rate"]) == (2, 4, 1, 67)
         assert d["previous"] == {"runs": 1, "failed": 0, "pass_rate": 100}
+        assert d["passed"] == 2 and d["causes"] == [{"cause": "Belirlenemedi", "count": 1}]
         assert d["avg_seconds"] == 5.3 and d["queued"] == 1 and len(d["trend"]) == 14
         assert [t["test_id"] for t in d["top_failing"]] == [stable]
         assert [(t["test_id"], t["passed"], t["failed"]) for t in d["flaky"]] == [(stable, 1, 1)]

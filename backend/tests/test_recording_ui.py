@@ -282,3 +282,22 @@ def test_back_button_on_detail_screens(app):  # noqa: F811
         page.get_by_role("button", name="← Geri").click()
         expect(page).to_have_url(re.compile(r"#/tests$"))
     assert test_id
+
+
+@pytest.mark.parametrize("width, height", [(1536, 740), (1920, 960)])
+def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # noqa: F811
+    client(app, "admin").post("/api/tests", json={"source": fake_record(None, "", "Yerleşim", None)})
+    with signed_in_browser(app) as page:
+        page.set_viewport_size({"width": width, "height": height})
+        page.get_by_role("link", name="Genel bakış").click()
+        page.locator(".dash").wait_for()
+        main = page.evaluate("() => { const m = document.querySelector('main');"
+                             " return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth,"
+                             " document.documentElement.scrollHeight - innerHeight] }")
+        assert main == [0, 0, 0]
+        assert page.locator("main").bounding_box()["width"] > width - 240  # ekranı kaplar
+        page.get_by_role("tab", name="En yavaş").click()
+        expect(page.get_by_role("tab", name="En yavaş")).to_have_attribute("aria-selected", "true")
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+        expect(page.get_by_role("link", name="Testler")).to_be_visible()  # menü simgeye küçülür
