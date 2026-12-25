@@ -2,6 +2,7 @@
 import json
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
@@ -29,6 +30,17 @@ def test_only_signed_unexpired_license_opens_features(tmp_path):
     assert license.enabled([], file, public) == frozenset()
     assert license.enabled([], tmp_path / "yok.json", public) == frozenset()
     assert license.enabled([], None, "") == {"ai", "recording", "pipeline", "mobile"}  # anahtar yoksa aranmaz
+
+
+def test_health_needs_no_login(db, tmp_path):  # noqa: F811
+    app = create_app(db, tmp_path / "art", ["testserver"], load_config(), Vault(tmp_path / "k"))
+    assert client(app).get("/health").json() == {"status": "ok"}
+
+
+def test_regulated_example_config_is_strict():
+    strict = load_config(Path(__file__).parents[2] / "deploy/tap.regulated.yaml")
+    assert strict.four_eyes and not strict.healing and strict.retention_days == 90
+    assert not strict.policy.allows("https://ornek.com")
 
 
 def test_disabled_feature_is_refused_and_hidden(db, tmp_path):  # noqa: F811

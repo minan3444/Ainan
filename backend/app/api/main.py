@@ -8,7 +8,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import yaml
@@ -191,6 +192,16 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             audit.record(session, user.username, "logout")
         response.delete_cookie(COOKIE)
         return {"ok": True}
+
+    @app.get("/health")
+    def health():
+        """İzleme araçları için (girişsiz): yalnız "ayakta mı"; sürüm veya ayrıntı vermez."""
+        try:
+            with db.begin() as session:
+                session.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse({"status": "down"}, status_code=503)
+        return {"status": "ok"}
 
     @app.get("/api/me")
     def me(user: User = require("viewer")):

@@ -1,0 +1,79 @@
+# Sıkı kurum profili (banka gibi): çift onay açık, otomatik iyileştirme kapalı, görüntüler 90 gün.
+# Kullanım: bu dosyayı config/tap.yaml olarak kopyalayın ve adresleri yazın.
+# Güvenlik ayarı. Test dosyası bu listeyi DEĞİŞTİREMEZ.
+# Listede olmayan hiçbir adrese gidilmez.
+allowed_hosts: []          # örn: ["localhost:8000", "test.sirket.local"]
+file_roots:                # açılmasına izin verilen yerel klasörler
+  - backend/tests/fixtures
+timeout_ms: 5000
+llm_allowed_urls:          # yapay zekâ isteği yalnız bu adreslere gider. Kapalı ağda bulut satırlarını silin.
+  - https://api.anthropic.com
+  - https://generativelanguage.googleapis.com
+  - http://localhost:11434/v1    # Ollama (yerel)
+# Bankada: kurum içi Claude ağ geçidi / Qwen adresini yukarıya ekleyin, ör.
+#   - https://qwen.kurum.local/v1
+# Windows sertifika deposu otomatik kullanılır; ayrı kök sertifika dosyası varsa yolu:
+llm_ca_file:
+variables: {}              # testte {{ad}} ile kullanılır, örn: base_url: "http://localhost:8000"
+secrets: {}                # sır -> kullanılabileceği siteler, örn: db_sifresi: ["test.sirket.local"]
+                           # değeri dosyaya değil TAP_SECRET_<AD> ortam değişkenine yazılır
+browser_channel:            # msedge | chrome | boş = Playwright Chromium
+healing: false               # öğe bulunamazsa önceki koşumdan öğrenilen yedek seçiciler denensin mi
+four_eyes: true            # true: testi değiştiren dışında biri onaylamadan koşmaz
+retention_days: 90           # >0 ise bu kadar günden eski ekran görüntüleri silinir (kayıtlar kalır)
+quarantine_days: 0         # >0: yönetici kararsız testi en çok bu kadar gün karantinaya alabilir (kalsa da pipeline geçer)
+healing_alarm_percent: 5   # yedek seçicili koşum oranı bunu aşarsa uyarı (0: kapalı)
+disabled_features: []       # kapatılacaklar: ai, recording, pipeline, mobile
+license_public_key: ""      # doluysa seçmeli özellikler yalnız lisanstakiler kadar açılır
+license_file: license.json
+
+# LDAP / Active Directory girişi (url boşsa kapalı). Yalnız ldaps://.
+# Servis hesabının parolası dosyaya değil .env içine: TAP_LDAP_BIND_PASSWORD
+# Rol ve ekip grup üyeliğinden gelir ve her girişte güncellenir. Rolü eşleşen grubu olmayan giremez.
+ldap:
+  url:                      # ör. ldaps://dc.kurum.local:636  (yedekli: [ldaps://dc1..., ldaps://dc2...])
+  base_dn:                  # ör. OU=Kullanicilar,DC=kurum,DC=local
+  bind_dn:                  # salt okunur servis hesabı
+  user_filter: "(sAMAccountName={username})"
+  group_roles: {}           # "CN=Testciler,OU=Gruplar,DC=kurum,DC=local": designer
+  group_teams: {}           # "CN=KrediEkibi,OU=Gruplar,DC=kurum,DC=local": Kredi
+  ca_file:                  # kurum kök sertifikası (Windows deposu yetmiyorsa)
+  nested_groups: false      # true: iç içe AD grupları da sayılır
+  recheck_minutes: 15       # açık oturumlar bu aralıkla dizinden yeniden denetlenir
+
+# Ağdan erişim: kullanıcıların tarayıcıya yazacağı sunucu adları (tap serve --host ... --cert ... --key ...)
+server_names: []            # ör. [testotomasyon.kurum.local]
+server_runs: true           # false: testleri yalnız uzak makineler koşar
+
+# Eklentiler (sunucuda kod çalıştırır): yalnız burada adı ve main.py özeti yazılı olan yüklenir.
+# Özetler: tap plugins
+plugins: {}                 # ör. {kalan_bildirimi: "<sha256>"}
+
+# Mobil cihaz havuzu: bu makineye bağlı gerçek cihaz veya emülatör/simülatör (Appium sunucusu üzerinden).
+devices: {}
+#  pixel-emulator:
+#    platform: android                    # android | ios
+#    server: http://127.0.0.1:4723        # Appium; başka makinedeyse https
+#    screenshots: false                   # true: hata görüntüsü (mobilde girilen değerler maskelenemez)
+#    capabilities: {"appium:udid": "emulator-5554", "appium:appPackage": "com.kurum.mobil",
+#                   "appium:appActivity": ".MainActivity"}
+
+retries: 0                  # kalan test kaç kez daha denensin (0-3). Tekrarla geçen test "kararsız" listesinde görünür.
+
+# Set / plan koşumu bitince, kalan veya atlanan varsa bildirim.
+notify:
+  webhook: false            # true: adres .env içindeki TAP_NOTIFY_WEBHOOK (Teams vb., https)
+  smtp:                     # e-posta: host boşsa kapalı; parola .env içinde TAP_SMTP_PASSWORD
+    host:
+    port: 587
+    sender:                 # ör. ainan@kurum.local
+    to: []                  # ör. [qa@kurum.local]
+    user:
+    starttls: true
+
+local_recording: false       # "Kayıt ile oluştur" tarayıcıyı sunucunun ekranında açabilsin mi (yalnız o bilgisayardan istenince).
+                            # Sunucuda ekran yoksa veya önünde ters vekil varsa false; kullanıcılar "tap agent --record" kullanır.
+
+accounts: {}                # test kullanıcısı havuzları; paralel koşumlar farklı kullanıcı alır
+#  musteri:                  # senaryoda account: musteri, adımda {{account_user}} ve {{secret:account}}
+#    - { user: test01, password: musteri01 }   # password: secrets altındaki sırrın ADI
