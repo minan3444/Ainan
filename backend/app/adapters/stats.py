@@ -80,6 +80,23 @@ def coverage(db: Session, environment: int | None, screen: str | None, moment: d
     return sorted(result, key=lambda c: (-c["never"], -(c["days_ago"] if c["days_ago"] is not None else 10**6), c["screen"]))
 
 
+def requirements(db: Session, environment: int | None) -> list[dict]:
+    """Gereksinim başına bağlı testlerin SON sonuçları (dönem süzgecinden bağımsız)."""
+    query = (select(TestVersion.test_id, Run.status).select_from(Run)
+             .join(TestVersion, Run.version_id == TestVersion.id)
+             .where(Run.status.in_(("passed", "failed", "error"))).order_by(Run.created_at))
+    if environment:
+        query = query.where(Run.environment_id == environment)
+    last = dict(db.execute(query).all())  # sonraki koşum öncekinin yerine geçer
+    found: dict[str, list] = {}
+    for test_id, wanted in db.execute(select(Test.id, Test.requirements)):
+        for name in wanted or []:
+            found.setdefault(name, []).append(last.get(test_id))
+    return [{"requirement": name, "tests": len(results), "passed": results.count("passed"),
+             "failed": sum(r in ("failed", "error") for r in results), "never": results.count(None)}
+            for name, results in sorted(found.items())]
+
+
 def healing_alarm(db: Session, rows: list, start: datetime, limit: int) -> dict | None:
     """Yedek seçiciyle geçen koşum oranı eşiği aşarsa uyarı: senaryolar eskiyor demektir."""
     if not limit or len(rows) < ALARM_SAMPLE:
@@ -161,6 +178,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "passed": sum(row.status == "passed" for row in rows),
         "changes": changes(everything, start),
         "coverage": coverage(db, environment, screen, moment),
+        "requirements": requirements(db, environment),
         "healing_alarm": healing_alarm(db, rows, start, healing_limit),
         "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,

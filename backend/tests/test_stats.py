@@ -75,6 +75,19 @@ def test_coverage_shows_screens_that_need_attention(db):  # noqa: F811
             {"screen": "Kredi", "tests": 1, "never": 0, "days_ago": 0}]
 
 
+def test_requirement_coverage_uses_latest_result(db):  # noqa: F811
+    with db.begin() as session:
+        make = lambda name, wanted: repository.save_test(
+            session, SOURCE.replace("name: ", f"name: {name} ", 1) + f"requirements: [{wanted}]\n", "t").id
+        first, _ = make("a", "krd-1, KRD-2"), make("b", "KRD-1")
+        add_run(session, first, "failed", age_days=2)
+        add_run(session, first, "passed")
+    with db.begin() as session:
+        assert stats.dashboard(session, 7, None, None, False)["requirements"] == [
+            {"requirement": "KRD-1", "tests": 2, "passed": 1, "failed": 0, "never": 1},
+            {"requirement": "KRD-2", "tests": 1, "passed": 1, "failed": 0, "never": 0}]
+
+
 def test_duration_ignores_queue_time(db):  # noqa: F811
     with db.begin() as session:
         test_id = repository.save_test(session, SOURCE, "t").id

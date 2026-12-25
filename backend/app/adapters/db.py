@@ -107,6 +107,7 @@ class Test(Base):
     # Kararsız test karantinası: bu güne kadar (dahil) kalması kapıyı düşürmez
     quarantine_until: Mapped[str | None] = mapped_column(Label(10), nullable=True)
     quarantine_reason: Mapped[str | None] = mapped_column(Label(200), nullable=True)
+    requirements: Mapped[list | None] = mapped_column(JsonText, nullable=True)
     versions: Mapped[list["TestVersion"]] = relationship(order_by="TestVersion.number",
                                                          back_populates="test")
 

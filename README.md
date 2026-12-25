@@ -21,7 +21,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Yapay zekâ taslağı: sayfada olmayan öğeyi kullanan taslak reddedilir; `tap eval` 20 cümlelik altın veri setiyle model kalitesini ölçer
 - Test kullanıcısı havuzu (`accounts`): paralel koşumlar farklı kullanıcı alır; parolalar ortam değişkeninde kalır
 - Onaylı iyileştirme: öğe bulunamayınca "Yeni hedef öner"; yapay zekâya yalnız maskeli öğe adları gider, öneri **Öneriler** sayfasında onaylanmadan hiçbir şey değişmez ve koşum sonucu etkilenmez
-- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
+- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, gereksinim kapsamı, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
 - SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema

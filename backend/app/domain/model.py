@@ -86,6 +86,7 @@ class TestCase(Strict):
     platform: Literal["web", "android", "ios"] = "web"
     account: str = Field(default="", max_length=40)  # test kullanıcısı havuzu (config: accounts)
     tags: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)
+    requirements: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=20)  # ör. KRD-12
     steps: list[Step]
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
     # Her satır ayrı bir koşumdur; sütun adları adımlarda {{ad}} olarak kullanılır.
