@@ -33,6 +33,7 @@ async function api(path, method = "GET", body) {
 }
 
 const can = (role) => LEVELS.indexOf(me.role) >= LEVELS.indexOf(role);
+const has = (feature) => me.features.includes(feature); // kapalı özellik menüde görünmez
 const when = (iso) => new Date(iso).toLocaleString("tr-TR");
 const badge = (status) => h("span", { class: `badge ${status}` }, STATUS[status]);
 const panel = (title, ...body) => h("section", { class: "panel" }, title && h("h2", {}, title), body);
@@ -243,7 +244,7 @@ async function dashboardPage() {
       pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar"),
       pick("screen", "Ekran süzgeci", d.screen_names.map((s) => [s, s]), "Tüm ekranlar"),
       h("button", { type: "button", onclick: () => render(), title: "Verileri yenile" }, "Yenile"),
-      can("designer") && h("button", { type: "button", onclick: () => { location.hash = "#/record"; } }, "Kayıt ile oluştur"),
+      can("designer") && has("recording") && h("button", { type: "button", onclick: () => { location.hash = "#/record"; } }, "Kayıt ile oluştur"),
       can("designer") && h("button", { type: "button", class: "primary", onclick: () => { location.hash = "#/tests/new"; } }, "Yeni test")),
     d.healing_alarm && h("p", { class: "notice", role: "alert" },
       `Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`),
@@ -421,7 +422,7 @@ async function runPage(id) {
             h("span", {}, `${s.passed ? "✓" : "✗"} ${s.number}. ${s.description}`),
             s.error && h("div", { class: "notice" }, s.error),
             s.healed && h("div", { class: "queued" }, `Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`),
-            s.can_suggest && can("designer") && suggestButton(id, s.number),
+            s.can_suggest && has("ai") && can("designer") && suggestButton(id, s.number),
             s.evidence && h("details", {}, h("summary", {}, "Konsol ve ağ hataları"), h("pre", {}, s.evidence)),
             s.screenshot && h("img", { src: `/api/runs/${id}/steps/${s.number}/screenshot`, alt: `Adım ${s.number} ekran görüntüsü` }))))
       : h("p", { class: "muted" }, "Sonuç bekleniyor…")),
@@ -496,8 +497,8 @@ function shell(page, content) {
       teamPicker(),
       link("#/", "home", "Genel bakış"),
       group("Tasarım"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Adım blokları"),
-      group("Koşum"), link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"), link("#/proposals", "check", "Öneriler"),
-      group("Yönetim"), can("admin") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
+      group("Koşum"), link("#/suites", "suites", "Setler"), link("#/plans", "plans", "Planlar"), has("ai") && link("#/proposals", "check", "Öneriler"),
+      group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
       can("admin") && link("#/settings", "settings", "Ayarlar"), link("#/manage", "manage", "Yönetim"),
       h("div", { class: "user" }, `${me.username} · ${me.role} `, h("button", { onclick: logout }, "Çıkış"))),
     h("main", {}, backLink(page), content));

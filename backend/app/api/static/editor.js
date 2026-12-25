@@ -204,7 +204,7 @@ async function editorPage(id) {
     const saved = await api("/tests", "POST", { source: text });
     location.hash = `#/tests/${saved.id}`;
   });
-  const draft = !readOnly && await draftPanel((result) => {
+  const draft = !readOnly && has("ai") && await draftPanel((result) => {
     data = result.case;
     showForm();
     toggle.textContent = "YAML görünümü";

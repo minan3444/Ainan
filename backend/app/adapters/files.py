@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from app.adapters import license
+from app.domain.features import FEATURES
 from app.adapters.devices import Device
 from app.adapters.devices import parse as parse_devices
 from app.adapters.directory import DirectorySettings
@@ -31,6 +33,7 @@ class Config:
     retention_days: int = 0
     quarantine_days: int = 0
     healing_alarm_percent: int = 5
+    features: frozenset[str] = frozenset(FEATURES)
     accounts: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)  # havuz -> (kullanıcı, sır adı)
     server_runs: bool = True
     server_names: tuple[str, ...] = ()
@@ -130,6 +133,9 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         retention_days=int(data.get("retention_days", 0)),
         quarantine_days=int(data.get("quarantine_days", 0)),
         healing_alarm_percent=int(data.get("healing_alarm_percent", 5)),
+        features=license.enabled(data.get("disabled_features") or [],
+                                 ROOT / str(data["license_file"]) if data.get("license_file") else None,
+                                 str(data.get("license_public_key") or "")),
         accounts={str(name): tuple((str(a["user"]), str(a["password"])) for a in entries or ())
                   for name, entries in (data.get("accounts") or {}).items()},
         ldap=_directory(data.get("ldap") or {}),

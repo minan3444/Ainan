@@ -26,6 +26,7 @@ from app.api import agents, devices, recording, manage, planning, healing
 from app.api.throttle import LoginThrottle
 from app.application.generate import PROMPT_VERSION, draft_test
 from app.domain.failure import CAUSES, likely_cause
+from app.domain.features import blocked
 from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
@@ -121,6 +122,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         # Başka siteden gönderilen istek bu başlığı ekleyemez (CSRF önlemi).
         if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "tap":
             response = JSONResponse({"detail": "istek reddedildi"}, status_code=403)
+        elif blocked(request.url.path, config.features):
+            response = JSONResponse({"detail": "bu özellik lisansınızda veya ayarınızda kapalı"}, status_code=403)
         else:
             response = await call_next(request)
         response.headers.update(HEADERS)
@@ -197,7 +200,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             if user.role != "admin":
                 query = query.where(Project.id.in_(mine))
             teams = [{"id": p.id, "name": p.name} for p in session.scalars(query)]
-        return {"username": user.username, "role": user.role, "teams": teams}
+        return {"username": user.username, "role": user.role, "teams": teams,
+                "features": sorted(config.features)}
 
     @app.get("/api/dashboard")
     def dashboard(days: int = 14, environment: int | None = None, screen: str | None = None,

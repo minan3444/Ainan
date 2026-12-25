@@ -21,6 +21,9 @@ four_eyes: false            # true: testi değiştiren dışında biri onaylamad
 retention_days: 0           # >0 ise bu kadar günden eski ekran görüntüleri silinir (kayıtlar kalır)
 quarantine_days: 0         # >0: yönetici kararsız testi en çok bu kadar gün karantinaya alabilir (kalsa da pipeline geçer)
 healing_alarm_percent: 5   # yedek seçicili koşum oranı bunu aşarsa uyarı (0: kapalı)
+disabled_features: []       # kapatılacaklar: ai, recording, pipeline, mobile
+license_public_key: ""      # doluysa seçmeli özellikler yalnız lisanstakiler kadar açılır
+license_file: license.json
 
 # LDAP / Active Directory girişi (url boşsa kapalı). Yalnız ldaps://.
 # Servis hesabının parolası dosyaya değil .env içine: TAP_LDAP_BIND_PASSWORD

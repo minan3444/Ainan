@@ -44,7 +44,9 @@ from app.adapters.logs import log, redact, register_secret, run_id, setup_loggin
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one, work
 from app.api.main import create_app
+from app.adapters import license
 from app.application import evaluate
+from app.domain import features
 from app.application.run_test import run_test
 
 
@@ -146,6 +148,25 @@ def run_plan(name: str, junit: Path | None) -> int:
         if flaky := sum(r.quarantined and r.status != "passed" for r in runs):
             print(f"UYARI: karantinadaki {flaky} koşum kaldı; kapıyı düşürmedi")
         return 0 if report.passes(runs, not_run) else 1
+
+
+def licensing(args) -> int:
+    try:
+        if args.action == "keygen":
+            if not args.folder:
+                raise ValueError("--folder verin (depo dışında, güvenli bir yer)")
+            print(f"license_public_key: {license.keygen(args.folder)}")
+            print("Özel anahtarı kimseyle paylaşmayın ve depoya koymayın.")
+        elif args.action == "sign":
+            if not all((args.key, args.customer, args.package, args.expires)):
+                raise ValueError("--key --customer --package --expires gerekli")
+            print(license.sign(args.key, args.customer, args.package, args.expires))
+        else:
+            print("Açık özellikler:", ", ".join(sorted(load_config().features)) or "yalnız temel ürün")
+    except (ValueError, OSError) as exc:
+        print(f"HATA: {exc}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def evaluate_ai() -> int:
@@ -325,6 +346,13 @@ def main(argv=None) -> int:
     commands.add_parser("eval", help="yapay zekâ taslak kalitesini altın veri setiyle ölç")
     commands.add_parser("cleanup")
     commands.add_parser("plugins")
+    license_command = commands.add_parser("license", help="lisans durumu; keygen / sign satıcı içindir")
+    license_command.add_argument("action", nargs="?", choices=("keygen", "sign"))
+    license_command.add_argument("--folder", type=Path, help="keygen: özel anahtarın yazılacağı klasör")
+    license_command.add_argument("--key", type=Path, help="sign: özel anahtar dosyası")
+    license_command.add_argument("--customer")
+    license_command.add_argument("--package", choices=tuple(features.PACKAGES))
+    license_command.add_argument("--expires", help="YYYY-AA-GG")
     backup_command = commands.add_parser("backup", help="veritabanı ve kanıtları yedekle")
     backup_command.add_argument("folder", type=Path)
     backup_command.add_argument("--with-key", action="store_true", help="ana anahtarı da koy (güvenli yere)")
@@ -373,6 +401,8 @@ def main(argv=None) -> int:
         return 0
     if args.command == "eval":
         return evaluate_ai()
+    if args.command == "license":
+        return licensing(args)
     if args.command == "ldap":
         return check_ldap(args.username)
     if args.command == "record":

@@ -1,0 +1,45 @@
+"""Lisans imzası ve kapalı özelliğin API + menüde görünmemesi."""
+import json
+from dataclasses import replace
+from datetime import date
+
+import pytest
+from playwright.sync_api import expect
+
+from app.adapters import license
+from app.adapters.files import load_config
+from app.adapters.vault import Vault
+from app.api.main import create_app
+from test_platform import client, db  # noqa: F401  (fixtures)
+from test_recording_ui import signed_in_browser
+
+
+def test_only_signed_unexpired_license_opens_features(tmp_path):
+    public = license.keygen(tmp_path)
+    private = tmp_path / "license-private.key"
+    file = tmp_path / "license.json"
+    file.write_text(license.sign(private, "Örnek Banka", "pro", "2099-01-01"), encoding="utf-8")
+    assert license.enabled([], file, public) == {"ai", "recording", "pipeline"}
+    assert license.enabled(["ai"], file, public) == {"recording", "pipeline"}
+    with pytest.raises(ValueError, match="süresi"):
+        license.read(file, public, date(2100, 1, 1))
+    data = json.loads(file.read_text(encoding="utf-8"))
+    data["features"].append("mobile")  # elle eklenen özellik imzayı bozar
+    file.write_text(json.dumps(data), encoding="utf-8")
+    assert license.enabled([], file, public) == frozenset()
+    assert license.enabled([], tmp_path / "yok.json", public) == frozenset()
+    assert license.enabled([], None, "") == {"ai", "recording", "pipeline", "mobile"}  # anahtar yoksa aranmaz
+
+
+def test_disabled_feature_is_refused_and_hidden(db, tmp_path):  # noqa: F811
+    config = replace(load_config(), features=frozenset({"recording"}))
+    app = create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "k"))
+    admin = client(app, "admin")
+    assert admin.get("/api/settings/ai").status_code == 403
+    assert admin.get("/api/proposals").status_code == 403
+    assert admin.get("/api/devices").status_code == 403
+    assert admin.get("/api/tests").status_code == 200  # temel ürün açık
+    with signed_in_browser(app) as page:
+        expect(page.get_by_role("link", name="Testler")).to_be_visible()
+        expect(page.get_by_role("link", name="Öneriler")).to_have_count(0)
+        expect(page.get_by_role("link", name="Cihazlar")).to_have_count(0)
