@@ -17,4 +17,27 @@ jobs:
           sed -i 's/^browser_channel: msedge/browser_channel:/' config/tap.yaml
       - run: |
           python -m compileall -q backend/app && for f in backend/app/api/static/*.js; do node --check "$f"; done
-      - run: python -m pytest -q
+      - name: Testler
+        run: |
+          set -o pipefail
+          python -m pytest -q -rfE -p no:logging 2>&1 | tee test-output.txt
+      - name: Düşen testleri göster
+        if: failure()
+        run: |
+          grep -aE "^(FAILED|ERROR) " test-output.txt | head -9 | cut -c1-900 | sed 's/^/::error::/'
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install ruff==0.6.9
+      - run: ruff check --select E9,F --output-format=github backend plugins
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -f deploy/Dockerfile -t ainan .
+      - run: docker run --rm ainan --help

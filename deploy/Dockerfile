@@ -1,6 +1,6 @@
 # Ainan sunucu / ajan imajı. Sürüm, requirements.lock içindeki playwright ile aynı olmalı.
 # DENENMEDİ: bu bilgisayarda Docker ile henüz derlenmedi.
-FROM mcr.microsoft.com/playwright/python:v1.50.0-jammy
+FROM mcr.microsoft.com/playwright/python:v1.50.0-noble
 WORKDIR /opt/tap
 COPY requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock "psycopg[binary]"
