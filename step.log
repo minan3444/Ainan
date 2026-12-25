@@ -92,3 +92,4 @@
 [25.12] 88 Taslak hızlandı: sayfa özeti 5 dk saklanır, meşgul sağlayıcı bir kez daha denenir, büyük yazı alanı, Ctrl+Enter, geçen süre | 289 test geçti | Claude
 [26.12] 89 Tarayıcısız API testi (11.7): platform api, yalnız API yanıtı adımı | 293 test geçti | Claude
 [26.12] 90 Dar ekranda satır düğmesi (Çalıştır) görünür kalır | ekran testleri geçti (tam paket koşulmadı) | Claude
+[26.12] 91 Testler ekranından tek düğmeyle sete ekle ve koş (tek işlem); API testinde kuru koşum gizli | 297 test geçti | Claude

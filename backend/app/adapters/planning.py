@@ -156,6 +156,21 @@ def run_plan(db: Session, actor: str, plan_id: int) -> Batch:
                        plan.target or "", plan.priorities or "", plan.id)
 
 
+def quick_run(db: Session, actor: str, name: str, test_ids: list[int], environment_id: int,
+              plan_id: int | None = None, target: str = "") -> Batch:
+    """Testlerden set → plan → koşum. Var olan planın ayarları korunur, yalnız set eklenir."""
+    suite = save_suite(db, actor, None, name, "", "", test_ids)
+    if plan_id is None:
+        plan = save_plan(db, actor, None, name, environment_id, [suite.id], target=target)
+    else:
+        plan = _existing(db, Plan, [plan_id], "plan")[0]
+        _same_team(plan, [suite])
+        plan.suite_ids = [*plan.suite_ids, suite.id]
+        audit.record(db, actor, "plan.saved", plan_id=plan.id, suite_ids=plan.suite_ids,
+                     environment_id=plan.environment_id, run_time=plan.run_time, run_days=plan.run_days)
+    return run_plan(db, actor, plan.id)
+
+
 def run_due(db: sessionmaker, moment: datetime) -> int:
     """Zamanı gelen planları günde bir kez başlatır; başlatılan sayısını döner."""
     today, clock, started = moment.date().isoformat(), moment.strftime("%H:%M"), 0

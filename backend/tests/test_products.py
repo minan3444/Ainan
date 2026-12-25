@@ -210,3 +210,30 @@ def test_run_button_stays_visible_on_a_narrow_screen(server, db):  # noqa: F811
         page.goto(f"{server}/#/tests")
         expect(page.get_by_role("button", name="Çalıştır")).to_be_in_viewport(ratio=1)
         browser.close()
+
+
+def test_selected_tests_run_from_the_list_in_one_step(server, db):  # noqa: F811
+    with db.begin() as session:
+        repository.save_test(session, SOURCE, "admin")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.goto(f"{server}/#/tests")
+        page.get_by_label("Login başarılı seç").check()
+        page.get_by_label("Yeni set adı").fill("Duman")
+        page.get_by_role("button", name="Sete ekle ve koş").click()
+        expect(page).to_have_url(re.compile("#/batches/"))
+        expect(page.get_by_role("heading", name="Plan: Duman")).to_be_visible()
+        # API testinde kuru koşum paneli görünmez
+        page.goto(f"{server}/#/tests/new")
+        expect(page.get_by_text("Kuru koşum (değiştirmeden dene)")).to_be_visible()
+        page.locator("select:has(option[value=api])").select_option("api")
+        expect(page.get_by_text("Kuru koşum (değiştirmeden dene)")).to_be_hidden()
+        assert not errors
+        browser.close()

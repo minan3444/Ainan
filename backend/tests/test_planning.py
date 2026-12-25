@@ -56,3 +56,32 @@ def test_planning_guards(app):  # noqa: F811
     assert designer.post("/api/suites", json={"name": "y", "test_ids": [99]}).status_code == 404
     assert designer.post("/api/plans", json={"name": "p", "environment_id": 1,
                                              "suite_ids": [99]}).status_code == 404
+
+
+def test_quick_run_creates_set_and_plan_in_one_step(app):  # noqa: F811
+    api = client(app, "designer")
+    first, second = add(api, "Giris", "Login"), add(api, "Kredi", "Kredi")
+    body = {"name": "Hizli", "test_ids": [first], "environment_id": 1}
+    response = api.post("/api/quick-runs", json=body)
+    assert response.status_code == 202, response.text
+    assert api.get(f"/api/batches/{response.json()['id']}").json()["total"] == 1
+    plan = api.get("/api/plans").json()[0]
+    assert plan["name"] == "Hizli" and plan["environment_id"] == 1
+
+    # var olan plana eklenir: plan kalır, set sayısı artar ve iki set birlikte koşar
+    again = api.post("/api/quick-runs", json={**body, "name": "Ikinci", "test_ids": [second], "plan_id": plan["id"]})
+    assert api.get(f"/api/batches/{again.json()['id']}").json()["total"] == 2
+    assert len(api.get("/api/plans").json()) == 1 and len(api.get("/api/plans").json()[0]["suite_ids"]) == 2
+
+
+def test_quick_run_leaves_nothing_behind_on_error(app):  # noqa: F811
+    api = client(app, "designer")
+    test = add(api, "Giris", "Login")
+    api.post("/api/plans", json={"name": "Var", "environment_id": 1,
+                                 "suite_ids": [api.post("/api/suites", json={"name": "Eski"}).json()["id"]]})
+    # plan adı çakışır: set de oluşmamalı
+    response = api.post("/api/quick-runs", json={"name": "Var", "test_ids": [test], "environment_id": 1})
+    assert response.status_code == 422
+    assert [s["name"] for s in api.get("/api/suites").json()] == ["Eski"]
+    assert client(app, "runner").post("/api/quick-runs", json={
+        "name": "x", "test_ids": [test], "environment_id": 1}).status_code == 403

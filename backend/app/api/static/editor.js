@@ -273,6 +273,7 @@ async function editorPage(id) {
           if (data.platform === "api" && JSON.stringify(data.steps) === JSON.stringify(NEW_CASE().steps))
             data.steps = [newStep("assert_response", blocks)];
           showForm();
+          showDryRun();
         })),
         field("Öncelik", prioritySelect(data, readOnly)),
         projectField(),
@@ -299,6 +300,7 @@ async function editorPage(id) {
     if (source) {
       data = (await api("/convert", "POST", { source: source.value })).case;
       showForm();
+      showDryRun();
     } else await showYaml();
     toggle.textContent = source ? "Form görünümü" : "YAML görünümü";
   }));
@@ -344,6 +346,8 @@ async function editorPage(id) {
   showForm();
   const current = async () => source ? source.value : (await api("/convert", "POST", { case: data })).source;
   const dryRun = !readOnly && await dryRunPanel(current, notice);
+  const showDryRun = () => { if (dryRun) dryRun.hidden = (data.platform || "web") !== "web"; };
+  showDryRun();
   const runner = can("runner") && await runControls();
   // Karantina: yalnız yönetici; ayardan açılmadıysa panel görünmez.
   const q = test.quarantine;

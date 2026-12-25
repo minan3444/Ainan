@@ -13,6 +13,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama, API yanıtı doğrulama; tarayıcı açmadan **API testi**
 - Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme); **Cihazlar** ekranından ekleme, durum ve bağlantı denemesi
+- Testler ekranında işaretle → **Sete ekle ve koş**: set, plan ve koşum tek düğmeyle
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi
 - Ekipler: her ekip yalnız kendi kayıtlarını görür; testlerden seçerek set oluşturma, listede arama, set ve plan silme; aynı ad farklı ekiplerde kullanılabilir

@@ -327,7 +327,8 @@ async function dashboardPage() {
 const PLATFORMS = { web: "Web", api: "API", android: "Mobil (Android)", ios: "Mobil (iOS)" };
 
 async function testsPage() {
-  const [tests, environments, projects] = await Promise.all([api("/tests"), api("/environments"), api("/projects")]);
+  const [tests, environments, projects, plans] = await Promise.all(
+    [api("/tests"), api("/environments"), api("/projects"), api("/plans")]);
   const select = h("select", { "aria-label": "Ortam" }, environments.map((e) => h("option", { value: e.id }, e.name)));
   const target = await targetSelect();
   const notice = h("p", { class: "notice", role: "alert" });
@@ -356,8 +357,22 @@ async function testsPage() {
     await api("/suites", "POST", { name: setName.value, test_ids: [...chosen] });
     location.hash = "#/suites";
   });
+  const planBox = h("select", { "aria-label": "Plan" },
+    h("option", { value: "" }, "Yeni plan (set adıyla)"), plans.map((p) => h("option", { value: p.id }, `Plan: ${p.name}`)));
+  const planNote = h("span", { class: "muted" });
+  planBox.addEventListener("change", () => {
+    const plan = plans.find((p) => String(p.id) === planBox.value);
+    const environment = plan && environments.find((e) => e.id === plan.environment_id);
+    planNote.textContent = environment ? `Planın ortamında koşar: ${environment.name}` : "";
+  });
+  const quickRun = action(notice, async () => {
+    const batch = await api("/quick-runs", "POST", { name: setName.value, test_ids: [...chosen],
+      environment_id: Number(select.value), plan_id: Number(planBox.value) || null, target: target.value });
+    location.hash = `#/batches/${batch.id}`;
+  });
   const selection = h("div", { class: "actions selection", hidden: "" }, chosenCount, setName,
-    h("button", { class: "primary", onclick: createSet }, "Seçilenlerden set oluştur"));
+    h("button", { onclick: createSet }, "Seçilenlerden set oluştur"),
+    can("runner") && [planBox, h("button", { class: "primary", onclick: quickRun }, "Sete ekle ve koş"), planNote]);
   const pick = (test) => {
     const box = h("input", { type: "checkbox", "aria-label": `${test.name} seç` });
     box.checked = chosen.has(test.id);
@@ -394,6 +409,7 @@ async function testsPage() {
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
     h("div", { class: "actions" }, search, by.project, by.screen, priority, kind, count),
+    designer && h("p", { class: "muted" }, "Birlikte koşmak istediğiniz testleri işaretleyin: set, plan ve koşum tek düğmeyle yapılır."),
     selection,
     panel(null, list),
   ];

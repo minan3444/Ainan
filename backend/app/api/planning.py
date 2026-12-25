@@ -64,6 +64,15 @@ class PlanBody(BaseModel):
     priorities: str = Field(default="", pattern=r"^$|^P[123](,P[123]){0,2}$")
 
 
+class QuickRun(BaseModel):
+    """Seçili testlerden set kurar, plana ekler ve koşar."""
+    name: str = Field(min_length=1, max_length=100)
+    test_ids: list[int] = Field(min_length=1, max_length=2000)
+    environment_id: int                   # yalnız yeni planda kullanılır
+    plan_id: int | None = None            # boş: set adıyla yeni plan
+    target: str = Field(default="", max_length=100)
+
+
 class SuiteRun(BaseModel):
     environment_id: int
     target: str = Field(default="", max_length=100)
@@ -161,6 +170,16 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.post("/plans/{plan_id}/runs", status_code=202)
     def run_plan(plan_id: int, user: User = require("runner")):
         return write(planning.run_plan, user.username, plan_id)
+
+    @routes.post("/quick-runs", status_code=202)
+    def quick_run(body: QuickRun, user: User = require("designer")):
+        # Tek işlem: koşum başlatılamazsa yarım kalmış set veya plan da oluşmaz.
+        try:
+            with db.begin() as session:
+                batch = planning.quick_run(session, user.username, **body.model_dump())
+                return {"id": batch.id}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @routes.get("/batches")
     def batches(user: User = require("viewer")):
