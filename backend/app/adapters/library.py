@@ -1,9 +1,9 @@
 """Ortam, adım bloğu ve kullanıcı kayıtları (denetim izi ile)."""
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.adapters import audit, scope, security
-from app.adapters.db import Block, Environment, Product, Project, Test, User
+from app.adapters.db import Batch, Block, Environment, Plan, Product, Project, Run, Test, User
 from app.domain.model import Step
 
 
@@ -55,6 +55,24 @@ def save_environment(db: Session, actor: str, environment_id: int | None, name: 
     audit.record(db, actor, "environment.saved", environment_id=environment.id,
                  base_url=variables["base_url"])
     return environment
+
+
+def delete_environment(db: Session, actor: str, environment_id: int) -> None:
+    """Koşum veya plan kaydı olan ortam silinmez: geçmiş ve raporlar bozulmasın."""
+    environment = db.get(Environment, environment_id)
+    if not environment:
+        raise LookupError("ortam bulunamadı")
+    token = scope.visible.set(None)  # seçili ekipten bağımsız: başka ekibin kaydı da engeller
+    try:
+        for model, label in ((Plan, "plan"), (Batch, "toplu koşum"), (Run, "koşum")):
+            if db.scalar(select(model.id).where(model.environment_id == environment_id).limit(1)):
+                raise ValueError(f"bu ortamda {label} kaydı var; geçmiş korunduğu için silinemez")
+    finally:
+        scope.visible.reset(token)
+    if db.scalar(select(func.count()).select_from(Environment)) == 1:
+        raise ValueError("son ortam silinemez")
+    audit.record(db, actor, "environment.deleted", environment_id=environment.id, name=environment.name)
+    db.delete(environment)
 
 
 def save_block(db: Session, actor: str, block_id: int | None, name: str,

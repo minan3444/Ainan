@@ -1,6 +1,11 @@
 """Adım blokları, ortam ve kullanıcı yönetimi."""
+from sqlalchemy import select
+
+from app.adapters import repository
+from app.adapters.db import Environment
 from app.adapters.files import load_config
 from app.adapters.worker import run_one
+from test_platform import SOURCE as PLAIN
 from test_platform import PASSWORD, app, client, db  # noqa: F401  (fixtures)
 
 GOTO = {"action": "goto", "url": "{{base_url}}"}
@@ -70,3 +75,18 @@ def test_change_password(app):  # noqa: F811
     assert first.post("/api/password", json={"old": PASSWORD, "new": new}).status_code == 200
     assert first.get("/api/me").status_code == 200 and second.get("/api/me").status_code == 401
     assert client(app).post("/api/login", json={"username": "viewer", "password": new}).status_code == 200
+
+
+def test_unused_environment_can_be_deleted_but_used_one_is_kept(app, db):  # noqa: F811
+    admin = client(app, "admin")
+    spare = admin.post("/api/environments", json={"name": "bos", "variables": {"base_url": "https://bos.kurum.local"}}).json()["id"]
+    assert client(app, "designer").delete(f"/api/environments/{spare}").status_code == 403
+    assert admin.delete(f"/api/environments/{spare}").status_code == 200
+    assert admin.delete(f"/api/environments/{spare}").status_code == 404
+    with db.begin() as session:
+        test = repository.save_test(session, PLAIN, "admin")
+        first = session.scalars(select(Environment)).first().id
+        repository.enqueue(session, test.id, first, "admin")
+    admin.post("/api/environments", json={"name": "diger", "variables": {"base_url": "https://d.kurum.local"}})
+    refused = admin.delete(f"/api/environments/{first}")
+    assert refused.status_code == 422 and "silinemez" in refused.json()["detail"]

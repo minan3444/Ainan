@@ -73,6 +73,10 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
         return write(library.save_environment, user.username, environment_id, body.name,
                      body.variables)
 
+    @routes.delete("/environments/{environment_id}")
+    def delete_environment(environment_id: int, user: User = require("admin")):
+        return write(library.delete_environment, user.username, environment_id)
+
     @routes.get("/teams")
     def teams(user: User = require("admin")):
         with db.begin() as session:

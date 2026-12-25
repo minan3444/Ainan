@@ -188,7 +188,11 @@ async function settingsPage(id) {
         if (!browser.value) delete variables.browser;
         await api(`/environments/${e.id}`, "PUT", { name: e.name, variables });
         notice.textContent = "Ortam kaydedildi";
-      }) }, "Kaydet")];
+      }) }, "Kaydet"), h("button", { type: "button", "aria-label": `${e.name} ortamını sil`, onclick: action(notice, async () => {
+        if (!window.confirm(`"${e.name}" ortamı silinsin mi? Bu işlem geri alınamaz.`)) return;
+        await api(`/environments/${e.id}`, "DELETE");
+        render();
+      }) }, "Sil")];
     };
     const username = h("input", { "aria-label": "Yeni kullanıcı adı", placeholder: "Kullanıcı adı" });
     const userPassword = passwordInput("İlk parola");
@@ -219,7 +223,7 @@ async function settingsPage(id) {
     content.environments = () => panel("Ortamlar",
         h("p", { class: "muted" }, "Testlerin bu adrese gidebilmesi için sunucusu ayrıca izinli olmalıdır: ",
           h("a", { href: "#/settings/allowlist" }, "İzin verilen siteler"), "."),
-        table(["Ortam", "Başlangıç adresi", "Tarayıcı", ""], environments.map(environmentRow), "Ortam yok."),
+        table(["Ortam", "Başlangıç adresi", "Tarayıcı", "", ""], environments.map(environmentRow), "Ortam yok."),
         h("div", { class: "actions" }, name, url, h("button", { onclick: addEnvironment }, "Ortam ekle")));
     content.teams = () => panel("Ekipler",
         h("p", { class: "muted" }, "Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür."),

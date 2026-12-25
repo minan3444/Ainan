@@ -87,3 +87,4 @@
 [25.12] 83 Kenar menü: dar şerit, üzerine gelince açılır, sabitlenir, telefonda düğmeyle; yeni gruplar; ekip seçimi sağ üstte | tam koşu 257 geçti 1 kaldı (menü açık kalıyordu), düzeltme sonrası 24 arayüz testi geçti | Claude
 [25.12] 84 Ön koşul ve Bitince bölümleri, seçili adımları ortak adım yapma; taslakta hangi ortama bakıldığı yazılır | ilgili testler ve 32 arayüz testi geçti | Claude
 [25.12] 85 İzin verilen siteler ekranı (yalnız yönetici); Jira, e-posta, LDAP arayüzden, en çok iki güvenli yol; migration 0027 | 286 test geçti | Claude
+[25.12] 86 Ortam silme (kaydı olan korunur) | 26 ilgili test geçti | Claude
