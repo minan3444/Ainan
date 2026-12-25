@@ -76,3 +76,4 @@
 [25.12] 72 Yönetim sayfası: solda başlık listesi, sağda içerik | test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
 [25.12] 73 Aydınlık/karanlık tema; Yönetim -> Ayarlar, Ayarlar -> Entegrasyonlar (bölümlü düzen) | test_products, test_dashboard, test_recording_ui, ekran görüntüsü | bu commit
 [25.12] 74 Entegrasyonlar: kategori + kartlar; Jira ve Teams uygulamadan bağlanır (göç 0025, integration_hosts), Jira eklentisi çekirdeğe taşındı | test_integrations, ekran görüntüsü | bu commit
+[25.12] 75 Yapay zekâ ile taslak üretme kullanıcı rehberi (PDF, 14 sayfa, gerçek ekran görüntüleri) | gerçek model ile demo sayfasında üretildi, sayfa taşması yok | docs/Ainan-yapay-zeka-taslak.pdf
