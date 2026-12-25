@@ -98,6 +98,11 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         expect(page.locator("tbody tr")).to_have_count(1)
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
+        choice = page.get_by_label("Proje", exact=True)
+        choice.select_option("Kart")
+        choice.select_option("Döviz")  # seçiliyken de bütün projeler listede
+        choice.select_option(label="+ Yeni proje…")
+        page.get_by_label("Yeni proje adı").fill("Sigorta")
         page.get_by_label("Açılır pencereyi kapat 1").check()
         page.get_by_role("button", name="YAML görünümü").click()
         expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("close_popups: true"))

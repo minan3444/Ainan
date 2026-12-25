@@ -170,12 +170,23 @@ async function editorPage(id) {
   let data = test.case;
   let source = null; // YAML görünümündeyken metin alanı
 
+  // Açılır liste; listede yoksa "Yeni proje" seçilip adı yazılır (kayıtta eklenir).
   const projectField = () => {
-    const node = h("input", { value: project, list: "projects", placeholder: "seçin veya yeni ad yazın", maxlength: 100, autocomplete: "off" });
-    node.addEventListener("input", () => (project = node.value));
-    node.disabled = readOnly;
-    return h("label", { class: "field" }, h("span", {}, "Proje"), node,
-      h("datalist", { id: "projects" }, projects.map((p) => h("option", { value: p.name }))));
+    const known = projects.map((p) => p.name);
+    const names = unique(project && !known.includes(project) ? [...known, project] : known);
+    const NEW = "\u0000yeni";
+    const list = h("select", { "aria-label": "Proje" },
+      options(names.map((n) => [n, n]), "— proje seçin —"), !readOnly && h("option", { value: NEW }, "+ Yeni proje…"));
+    const name = h("input", { "aria-label": "Yeni proje adı", placeholder: "Yeni proje adı", maxlength: 100, hidden: "" });
+    list.value = project;
+    list.disabled = readOnly;
+    list.addEventListener("change", () => {
+      name.hidden = list.value !== NEW;
+      project = list.value === NEW ? name.value : list.value;
+      if (!name.hidden) name.focus();
+    });
+    name.addEventListener("input", () => (project = name.value));
+    return h("div", { class: "field" }, h("span", {}, "Proje"), list, name);
   };
   const showForm = () => {
     source = null;
