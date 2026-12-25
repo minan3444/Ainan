@@ -336,6 +336,8 @@ def restore_data(source: Path, force: bool) -> int:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Türkçe Windows konsolunda ✓ gibi işaretler çökmesin
+        getattr(stream, "reconfigure", lambda **_: None)(errors="replace")
     parser = argparse.ArgumentParser(prog="tap")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run").add_argument("test", type=Path)

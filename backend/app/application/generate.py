@@ -10,7 +10,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v2"
+PROMPT_VERSION = "draft_v3"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v2"

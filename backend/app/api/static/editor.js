@@ -302,6 +302,28 @@ async function editorPage(id) {
     await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text, project });
     location.hash = "#/tests";
   });
+  // Listeye dönmeden çalıştırma; değişiklik varsa önce kaydeder (yoksa yeni sürüm açılmaz).
+  async function runControls() {
+    const environments = await api("/environments");
+    const select = h("select", { "aria-label": "Çalıştırma ortamı" }, environments.map((e) => h("option", { value: e.id }, e.name)));
+    const last = localStorage.getItem("runEnvironment");
+    if (environments.some((e) => String(e.id) === last)) select.value = last;
+    const loaded = id === "new" ? null : (await api("/convert", "POST", { case: test.case })).source;
+    const loadedProject = project;
+    const start = action(notice, async () => {
+      localStorage.setItem("runEnvironment", select.value);
+      let testId = id;
+      const text = readOnly ? loaded : await current();
+      if (!readOnly && (text !== loaded || project !== loadedProject)) {
+        const saved = await api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text, project });
+        testId = saved.id || id;
+      }
+      const run = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(select.value),
+        show_browser: localStorage.getItem("showBrowser") === "1" });
+      location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
+    });
+    return [select, h("button", { type: "button", title: "Değişiklik varsa önce kaydeder", onclick: start }, "Çalıştır")];
+  }
   const copy = action(notice, async () => {
     const text = (await api("/convert", "POST", { case: { ...data, name: `${data.name} (kopya)` } })).source;
     const saved = await api("/tests", "POST", { source: text, project });
@@ -316,6 +338,7 @@ async function editorPage(id) {
   showForm();
   const current = async () => source ? source.value : (await api("/convert", "POST", { case: data })).source;
   const dryRun = !readOnly && await dryRunPanel(current, notice);
+  const runner = can("runner") && await runControls();
   // Karantina: yalnız yönetici; ayardan açılmadıysa panel görünmez.
   const q = test.quarantine;
   const quarantinePanel = () => {
@@ -339,7 +362,7 @@ async function editorPage(id) {
         render();
       }) }, "Onayla"),
       toggle, !readOnly && id !== "new" && h("button", { type: "button", onclick: copy }, "Kopyala"),
-      !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet")),
+      !readOnly && h("button", { class: "primary", onclick: save }, "Kaydet"), runner),
     notice, draft, body, dryRun, quarantinePanel(),
   ];
 }
@@ -412,6 +435,7 @@ async function draftPanel(apply, notice) {
     button.textContent = "Üretiliyor…";
     try {
       apply(await api("/drafts", "POST", { sentence: sentence.value, environment_id: Number(select.value) }));
+      notice.textContent = "Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.";
     } catch (error) { notice.textContent = error.message; }
     button.disabled = false;
     button.textContent = "Taslak üret";

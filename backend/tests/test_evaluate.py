@@ -36,7 +36,7 @@ def test_elements_on_page_and_later_pages_are_accepted():
 
 
 def test_prompt_is_versioned():
-    assert PROMPT_VERSION == "draft_v2" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
+    assert PROMPT_VERSION == "draft_v3" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 
 
 def test_golden_set_is_valid_and_scored():

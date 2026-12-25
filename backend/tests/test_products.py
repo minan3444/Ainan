@@ -4,9 +4,11 @@ from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from playwright.sync_api import expect, sync_playwright
 
 from app.adapters import execution, repository, worker
+from app.adapters.db import TestVersion
 from app.adapters.files import ROOT, load_config
 from app.adapters.runners.web import WebRunner
 from app.domain.model import Step, TestCase
@@ -171,3 +173,25 @@ def test_steps_are_shown_in_plain_words(server):  # noqa: F811
         shown = page.evaluate("items => items.map((s) => readableStep(s))", list(cases))
         browser.close()
     assert shown == list(cases.values())
+
+
+def test_run_from_the_test_page(server, db):  # noqa: F811
+    with db.begin() as session:
+        repository.save_test(session, SOURCE, "admin")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("link", name="Login başarılı").click()
+        page.get_by_role("button", name="Çalıştır").click()
+        expect(page).to_have_url(re.compile("#/runs/"))
+        assert not errors
+        browser.close()
+    with db.begin() as session:
+        assert session.scalars(select(TestVersion)).all().__len__() == 1  # değişiklik yoksa yeni sürüm yok

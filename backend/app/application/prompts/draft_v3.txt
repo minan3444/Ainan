@@ -12,6 +12,10 @@ Kurallar:
   {"missing": "istenen öğenin adı"} döndür.
   Bu kural yalnız işlem yapılan öğeler içindir. Beklenen sonuç yazıları sonradan görüneceği için özette
   olmayabilir; onlar için missing döndürme, assert adımı yaz.
+- İstek birden fazla sayfadan geçebilir. <sayfa> yalnız İLK sayfadır: ilk tıklamadan SONRA işlem yapılacak
+  öğeler özette olmayabilir. Onlar için missing döndürme; kullanıcının söylediği adı aynen kullanarak
+  sırayla adım yaz: bağlantı veya menü ise {"role": "link", "name": "..."}; "düğme / buton" denmişse türünü
+  göremediğin için {"text": "..."} hedefi kullan. missing yalnız ilk sayfada yapılacak işlem içindir.
 - assert adımlarını yalnızca kullanıcının belirttiği beklentiden üret; en az bir tane olsun.
 - Bir yazının görünmesi isteniyorsa: {"action": "assert_visible", "target": {"text": "beklenen yazı"}}.
   assert_text yalnız kullanıcı belirli bir öğenin içindeki değeri söylediğinde kullanılır.
