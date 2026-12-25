@@ -1,14 +1,16 @@
 """Öneri akışı: maskeli özet, onaylanmadan değişmeme, sonucun değişmemesi (model taklit edilir)."""
 from dataclasses import replace
 
+import pytest
+
 from app.adapters import repository, stats
 from app.adapters.db import AiDecision, RunStep
 from app.adapters.files import load_config
-from app.adapters.llm import OpenAICompatible
+from app.adapters.llm import LLMError, OpenAICompatible
 from app.adapters.vault import Vault
 from app.adapters.worker import run_one
 from app.api.main import create_app
-from app.application.evaluate import evaluate_healing
+from app.application.evaluate import evaluate_healing, patient
 from app.application.heal import propose
 from app.domain.model import Target
 from app.domain.page import interactive_summary
@@ -95,3 +97,19 @@ def test_alarm_needs_enough_runs_and_exceeds_limit(db):  # noqa: F811
         alarm = stats.dashboard(session, 14, None, None, False, 5)["healing_alarm"]
         assert alarm == {"percent": 10.0, "limit": 5, "runs": 2}
         assert stats.dashboard(session, 14, None, None, False, 15)["healing_alarm"] is None
+
+
+def test_evaluation_waits_on_rate_limit_only():
+    waits, replies = [], iter([LLMError("kota (HTTP 429)"), "tamam", LLMError("anahtar (HTTP 401)")])
+
+    def complete(system, user):
+        reply = next(replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    ask = patient(complete, LLMError, waits.append)
+    assert ask("s", "u") == "tamam" and waits == [20]
+    with pytest.raises(LLMError):
+        ask("s", "u")
+    assert waits == [20]

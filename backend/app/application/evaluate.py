@@ -1,4 +1,5 @@
 """Altın veri seti: cümleden üretilen taslağı beklenen adımlarla karşılaştırır (model kalitesi ölçümü)."""
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,6 +19,24 @@ def signature(step: Step) -> str:
     what = (target.name or target.label or target.text or target.test_id or target.css) if target else (
         step.value if step.action == "assert_url" else "")
     return f"{step.action} {what or ''}".strip().casefold()
+
+
+RATE_WAITS = (20, 40, 60)  # saniye
+
+
+def patient(complete: Callable[[str, str], str], busy: type[Exception],
+            sleep: Callable[[float], None] = time.sleep) -> Callable[[str, str], str]:
+    """Hız sınırına (429) takılan ölçüm isteği bekleyip yeniden denenir."""
+    def ask(system: str, user: str) -> str:
+        for wait in RATE_WAITS:
+            try:
+                return complete(system, user)
+            except busy as exc:
+                if "429" not in str(exc):
+                    raise
+                sleep(wait)
+        return complete(system, user)
+    return ask
 
 
 def evaluate(complete: Callable[[str, str], str], golden: Path = GOLDEN,
