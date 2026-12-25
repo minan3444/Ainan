@@ -32,6 +32,7 @@ Tek dosya. Durum: Kabul (uygulandı) / Önerildi (ilgili fazda onaylanacak).
 | 028 | Uzak koşum: ajan HTTPS ile iş çeker; veritabanına erişmez, port açmaz; gizli değerler ve izinli adresler ajanın kendi ayarında; anahtarın yalnız özeti saklanır | Merkez ele geçse bile ajan izinsiz adrese gitmez, sır merkeze taşınmaz | Kabul |
 | 029 | Ağa açmak yalnız TLS ile (`tap serve --host` sertifikasız reddedilir) | Parola ve anahtar açık gitmesin | Kabul |
 | 030 | Mobil: Appium (W3C WebDriver) httpx ile doğrudan; istemci kütüphanesi yok. Cihaz yalnız koşan makinenin ayarında tanımlı; cihaz başına tek koşum; platform test dosyasında | Yeni bağımlılık yok; test yazan sunucu adresi seçemez; Android ve iOS aynı senaryo biçimi | Kabul |
+| 031 | Uygulama içi kayıt: web kaydı sunucunun ekranında (yalnız yerel istek) veya `--record` ile izin veren ajanda; mobil kayıt cihaz ekran görüntüsüne tıklayarak, her adım koşum runner'ından geçer. Kayıtlar yalnız bellekte | Sunucu başka bilgisayarda pencere açamaz; yazılan değerler veritabanına girmez | Kabul |
 | 027 | LDAP: ara-sonra-bağlan, yalnız ldaps, rol/ekip gruptan; yerel hesap öncelikli (acil erişim) | Kurum hesabı; dizin çökünce yönetici girebilsin | Kabul |
 
 ## Tehdit modeli (ilk sürüm)

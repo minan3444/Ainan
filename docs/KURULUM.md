@@ -58,6 +58,20 @@ Arayüz: Yönetim > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekm
 listesinde olmalı, yönlendirme izlenmez, gövdeye gizli değer yazılamaz. Yalnız web senaryolarında.
 
 ## Kayıt ederek senaryo oluşturma
+**Uygulama içinden:** Testler → **Kayıt ile oluştur**. Kayıt bitince senaryo düzenleyicide açılır; inceleyip
+**Kaydet**'e basın. Tasarımcı yetkisi gerekir.
+
+- **Web:** "Bu bilgisayar" seçeneği yalnız uygulamayı sunucunun kendi ekranından kullanırken görünür
+  (`local_recording`). Kendi bilgisayarınızdan çalışıyorsanız orada `tap agent --server ... --record` çalıştırın ve
+  listeden makinenizi seçin. `--record` verilmeyen makinede tarayıcı açtırılamaz; verilen makinede **ekipteki her
+  tasarımcı** izinli bir adres için pencere açtırabilir, bu yüzden yalnız kendi makinenizde ve kayıt yapacakken açın.
+- **Android / iOS:** cihazı seçip **Cihazı bağla** deyin. Ekrana tıklayınca seçili işlem (Tıkla / Yaz / Doğrula)
+  cihazda uygulanır ve başarılıysa adım olur. Parola alanına değer yazılmaz; `secrets:` altında uygulamaya bağlı
+  (`mobile/<paket>`) bir gizli değer seçilir. Cihaz kayıt boyunca ayrılır; 5 dakika işlem yoksa bırakılır. Ekran
+  görüntüsü yalnız size gösterilir, saklanmaz. Cihaz, sunucunun ayarında tanımlı olmalıdır (`devices`); başka
+  makinedeyse Appium'a `https` ile bağlanılır.
+
+**Komut satırından:**
 `.\tap record https://test.kurum.local/giris --out tests\giris.yaml --name "Giriş"` bir tarayıcı açar. Ekranı
 normal kullanın; **Alt + tıklama** "bu görünür olmalı" doğrulaması ekler; bitince pencereyi kapatın. Dosyanın
 içeriğini web ekranında **Yeni test → YAML** alanına yapıştırabilirsiniz.

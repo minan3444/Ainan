@@ -161,7 +161,7 @@ def check_ldap(username: str | None) -> int:
     return 0
 
 
-def agent(server: str, slots: int, ca_file: str | None) -> int:
+def agent(server: str, slots: int, ca_file: str | None, recording: bool = False) -> int:
     token = os.environ.get("TAP_AGENT_TOKEN", "")
     if not token:
         print("HATA: TAP_AGENT_TOKEN tanımlı değil (.env dosyasına yazın)", file=sys.stderr)
@@ -170,7 +170,7 @@ def agent(server: str, slots: int, ca_file: str | None) -> int:
     setup_logging(ROOT / "logs")
     print(f"Ajan çalışıyor: {server}  ({slots} tarayıcı; durdurmak için Ctrl+C)")
     try:
-        agent_client.work(server, token, load_config(), threading.Event(), slots, ca_file)
+        agent_client.work(server, token, load_config(), threading.Event(), slots, ca_file, recording)
     except KeyboardInterrupt:
         pass
     return 0
@@ -283,6 +283,8 @@ def main(argv=None) -> int:
     agent_command.add_argument("--server", required=True)
     agent_command.add_argument("--slots", type=int, default=1, choices=range(1, 9))
     agent_command.add_argument("--ca")
+    agent_command.add_argument("--record", action="store_true",
+                               help="uygulamadan istenen kayıtlar bu bilgisayarda açılsın")
     args = parser.parse_args(argv)
     load_dotenv(ROOT / ".env")  # var olan ortam değişkenleri ezilmez
     database_commands = {"init": init, "db": check_database, "cleanup": cleanup,
@@ -295,7 +297,7 @@ def main(argv=None) -> int:
             return 2
     if args.command == "agent":
         try:
-            return agent(args.server, args.slots, args.ca)
+            return agent(args.server, args.slots, args.ca, args.record)
         except (OSError, ValueError) as exc:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2

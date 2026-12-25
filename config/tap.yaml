@@ -63,3 +63,6 @@ notify:
     to: []                  # ör. [qa@kurum.local]
     user:
     starttls: true
+
+local_recording: true        # "Kayıt ile oluştur" tarayıcıyı sunucunun ekranında açabilsin mi (yalnız o bilgisayardan istenince).
+                            # Sunucuda ekran yoksa veya önünde ters vekil varsa false; kullanıcılar "tap agent --record" kullanır.

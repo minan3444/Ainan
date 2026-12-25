@@ -22,7 +22,7 @@ from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
-from app.api import agents, manage, planning
+from app.api import agents, recording, manage, planning
 from app.api.throttle import LoginThrottle
 from app.application.generate import draft_test
 from tap_sdk import Registry
@@ -357,8 +357,10 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         data = case.model_dump(exclude_none=True, exclude_defaults=True)
         return {"source": to_yaml(data), "case": data}
 
+    app.state.recordings = recording.Store()
+    app.include_router(recording.router(db, require, config, artifacts, app.state.recordings))
     app.include_router(planning.router(db, require, run_summary))
-    app.include_router(agents.router(db, require, config, artifacts, registry))
+    app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
     app.include_router(manage.router(db, require, COOKIE))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
     return app

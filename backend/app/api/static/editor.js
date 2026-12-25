@@ -143,7 +143,8 @@ function platformSelect(data, readOnly) {
 
 async function editorPage(id) {
   const [test, blocks] = await Promise.all([
-    id === "new" ? { name: "Yeni test", case: NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
+    id === "new" ? { name: "Yeni test", case: recorded || NEW_CASE() } : api(`/tests/${id}`), api("/blocks")]);
+  if (id === "new") recorded = null; // kayıttan gelen senaryo bir kez açılır
   const readOnly = !can("designer");
   const notice = h("p", { class: "notice", role: "alert" });
   const body = h("div");

@@ -77,8 +77,8 @@ def check_target(db: Session, target: str) -> None:
 
 
 def take_job(db: Session, agent: Agent, config: Config,
-             platforms: list[str]) -> dict | None:
-    db.get(Agent, agent.id).platforms = ",".join(platforms)
+             platforms: list[str], record: bool = False) -> dict | None:
+    db.get(Agent, agent.id).platforms = ",".join(platforms + ["record"] * record)
     run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id,
                                 platforms=platforms)
     if not run:

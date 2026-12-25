@@ -31,7 +31,8 @@ Yanıtlar kısa, sade Türkçe; ne yapıldığını ve nasıl çalıştırılaca
     .\tap ldap [kullanıcı]          # LDAP ayarını dene
     .\tap plugins                   # eklenti özetleri (config/tap.yaml plugins)
     .\tap serve --host 0.0.0.0 --cert c.pem --key k.pem   # ağa açma (HTTPS zorunlu)
-    .\tap agent --server https://sunucu:8443              # uzak koşum makinesi (TAP_AGENT_TOKEN)
+    .\tap agent --server https://sunucu:8443              # uzak koşum makinesi (TAP_AGENT_TOKEN); --record: kayıt
+    .\tap record <adres> --out tests\x.yaml               # kayıtla senaryo
 Kurulum ve yedekleme: docs/KURULUM.md
 
 Migration tipleri taşınabilir olmalı (Unicode, Timestamp, Identity); test_database.py her veritabanı için betik üretir.

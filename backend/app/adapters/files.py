@@ -35,6 +35,7 @@ class Config:
     devices: tuple[Device, ...] = ()
     ldap: DirectorySettings | None = None
     retries: int = 0
+    local_recording: bool = True
     notify: NotifySettings | None = None
 
 
@@ -129,6 +130,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         server_names=tuple(data.get("server_names") or ()),
         plugins=dict(data.get("plugins") or {}),
         retries=max(0, min(int(data.get("retries") or 0), 3)),
+        local_recording=data.get("local_recording", True) is not False,
         notify=parse_notify(data.get("notify") or {}),
         devices=parse_devices(data.get("devices") or {}),
     )

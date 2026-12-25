@@ -16,6 +16,8 @@ import httpx
 
 from app.adapters import devices
 from app.adapters.execution import execute
+from app.adapters.logs import redact
+from app.adapters.recorder import record
 from app.adapters.files import Config
 
 log = logging.getLogger("tap")
@@ -33,10 +35,24 @@ def client(server: str, token: str, ca_file: str | None = None) -> httpx.Client:
                         headers={"Authorization": f"Bearer {token}", "X-Requested-With": "tap"})
 
 
-def run_next(api: httpx.Client, config: Config, work_dir: Path) -> bool:
+def record_for(api: httpx.Client, config: Config, work_dir: Path, wanted: dict) -> None:
+    """Uygulamadan istenen kaydı bu bilgisayarda açar; adres bu makinenin izin listesinden geçer."""
+    print(f"Kayıt istendi: {wanted['url'].split('?')[0]} — açılan tarayıcıyı bitince kapatın.")
+    try:
+        body = {"source": record(config, wanted["url"], "Kaydedilen senaryo", work_dir / "record")}
+    except Exception as exc:
+        log.exception("record_error")
+        body = {"error": redact((str(exc).splitlines() or [type(exc).__name__])[0])[:500]}
+    api.post(f"/api/agent/recordings/{wanted['id']}", json=body).raise_for_status()
+
+
+def run_next(api: httpx.Client, config: Config, work_dir: Path, recording: bool = False) -> bool:
     """Bir iş alıp koşar. İş yoksa False."""
-    offer = {"platforms": devices.free_platforms(config.devices)}
-    job = api.post("/api/agent/poll", json=offer).raise_for_status().json()["job"]
+    offer = {"platforms": devices.free_platforms(config.devices), "record": recording}
+    reply = api.post("/api/agent/poll", json=offer).raise_for_status().json()
+    if reply.get("record"):
+        record_for(api, config, work_dir, reply["record"])
+    job = reply["job"]
     if not job:
         return False
     base, folder = f"/api/agent/jobs/{job['id']}", work_dir / job["id"]
@@ -72,13 +88,13 @@ def run_next(api: httpx.Client, config: Config, work_dir: Path) -> bool:
 
 
 def work(server: str, token: str, config: Config, stop: threading.Event,
-         slots: int = 1, ca_file: str | None = None) -> None:
+         slots: int = 1, ca_file: str | None = None, recording: bool = False) -> None:
     """slots: aynı anda koşulacak tarayıcı sayısı."""
     def loop(work_dir: Path):
         with client(server, token, ca_file) as api:
             while not stop.is_set():
                 try:
-                    busy = run_next(api, config, work_dir)
+                    busy = run_next(api, config, work_dir, recording)
                 except (httpx.HTTPError, ValueError) as exc:
                     log.warning("agent_server_error", extra={"data": {"type": type(exc).__name__}})
                     busy = False

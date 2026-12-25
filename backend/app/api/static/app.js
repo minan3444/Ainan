@@ -207,6 +207,7 @@ async function testsPage() {
   filter();
   return [
     head("Testler", h("span", { class: "muted" }, "Ortam"), select, h("span", { class: "muted" }, "Makine"), target,
+      can("designer") && h("a", { href: "#/record" }, h("button", {}, "Kayıt ile oluştur")),
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
     h("div", { class: "actions" }, search, screen, count),
@@ -344,6 +345,7 @@ async function render() {
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);
+    else if (page === "record") content = await recordPage();
     else if (page === "blocks") content = await blocksPage(id);
     else if (page === "manage") content = await managePage();
     else if (page === "suites") content = await suitesPage(id);

@@ -4,6 +4,7 @@ Kullanıcı açılan tarayıcıda ekranı kullanır; tıklama, yazma, seçme ve 
 Alt + tıklama "görünür olmalı" doğrulaması ekler. Parola ve benzeri alanların değeri sayfadan hiç
 alınmaz; yerine {{secret:...}} yazılır.
 """
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from playwright.sync_api import Error, Page
 from app.adapters.files import Config
 from app.adapters.runners.web import WebRunner
 from app.domain.model import TestCase
+
+MAX_SECONDS = 1800  # açık unutulan kayıt penceresi kapanır
 
 SCRIPT = r"""
 (() => {
@@ -160,8 +163,9 @@ def record(config: Config, url: str, name: str, work_dir: Path,
             runner.page.wait_for_timeout(300)
             last_url = runner.page.url
         else:
+            deadline = time.monotonic() + MAX_SECONDS
             try:  # kullanıcı pencereyi kapatana kadar
-                while context.pages:
+                while context.pages and time.monotonic() < deadline:
                     last_url = context.pages[-1].url
                     context.pages[-1].wait_for_timeout(200)
             except Error:
@@ -171,4 +175,8 @@ def record(config: Config, url: str, name: str, work_dir: Path,
         steps.append({"action": "assert_url", "value": tail})
     case = {"name": name, "steps": steps}
     TestCase.model_validate(case)
+    return to_yaml(case)
+
+
+def to_yaml(case: dict) -> str:
     return yaml.safe_dump(case, allow_unicode=True, sort_keys=False)

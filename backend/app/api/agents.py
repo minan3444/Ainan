@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from app.adapters import agents, notify, planning, plugins, report, scope
 from app.adapters.db import Agent, Batch, Plan, Run, User
 from app.adapters.files import Config
+from app.api.recording import AgentResult, Store
 from app.domain.model import StepResult
 from tap_sdk import Registry
 
@@ -32,6 +33,7 @@ class AgentUpdate(BaseModel):
 
 class PollBody(BaseModel):
     platforms: list[Literal["web", "android", "ios"]] = Field(default=["web"], max_length=3)
+    record: bool = False  # ajan --record ile başlatıldı
 
 
 class StepBody(BaseModel):
@@ -56,7 +58,7 @@ class PipelineRun(BaseModel):
 
 
 def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
-           registry: Registry | None = None) -> APIRouter:
+           registry: Registry | None = None, recordings: Store | None = None) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     def bearer(kind: str):
@@ -115,8 +117,20 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
     # --- ajan ---
     @routes.post("/agent/poll")
     def poll(body: PollBody | None = None, agent: Agent = bearer(agents.AGENT)):
-        platforms = (body or PollBody()).platforms
-        return {"job": act(agents.take_job, agent, config, platforms)}
+        body = body or PollBody()
+        # Kayıt bekliyorsa aynı turda iş verilmez: kayıt uzun sürer, işin süresi dolardı.
+        if body.record and recordings and (found := recordings.next_for_agent(agent.name)):
+            key, wanted = found
+            return {"job": None, "record": {"id": key, "url": wanted.url}}
+        return {"job": act(agents.take_job, agent, config, body.platforms, body.record)}
+
+    @routes.post("/agent/recordings/{key}")
+    def recorded(key: str, body: AgentResult, agent: Agent = bearer(agents.AGENT)):
+        job = recordings.web.get(key) if recordings else None
+        if not job or job.target != agent.name:  # yalnız kendisine verilen kayıt
+            raise LookupError("kayıt bulunamadı")
+        recordings.finish_web(key, body.source, body.error)
+        return {"ok": True}
 
     @routes.post("/agent/jobs/{job}/heartbeat")
     def heartbeat(job: str, agent: Agent = bearer(agents.AGENT)):
