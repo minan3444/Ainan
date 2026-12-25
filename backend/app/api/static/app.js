@@ -378,7 +378,8 @@ async function runPage(id) {
   const run = await api(`/runs/${id}`);
   if (run.status === "queued" || run.status === "running") timer = setTimeout(render, 1500);
   return [
-    head(`${run.test} (v${run.version})`, badge(run.status)),
+    head(`${run.test} (v${run.version})`, badge(run.status),
+      h("a", { href: `/api/runs/${id}/report.html`, download: "" }, "Raporu indir")),
     h("p", { class: "muted" }, `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`),
     run.error && h("p", { class: "notice" }, run.error),
     run.cause && h("p", { class: "muted" }, `Olası neden (öneri): ${run.cause}`),

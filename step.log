@@ -42,3 +42,4 @@
 [25.12] 39 Genel bakış yeniden tasarlandı: tek ekran, tam genişlik, duyarlı menü, halka + kalma nedenleri + sekmeler; liste sayfalarında tablo kayar | tarayıcıda 4 boyut, yerleşim testi | bu commit
 [25.12] 40 Ekip kullanımı: set/plan/blok adı ekip içinde tekil (0017), set ve plan silme, testlerden seçerek set, listede arama, "Ekip" sütunu, ilk ekip seçili | ekip + tarayıcı testleri, veritabanı kopyasında geçiş | bu commit
 [25.12] 41 14.1 Genel bakışta "Değişenler": yeni kalan, hâlâ kalan, düzelen testler | istatistik testi | bu commit
+[25.12] 42 14.2 / 9.2 Denetim kanıt raporu: koşum ve toplu koşum için tek dosyalık HTML (onay, koşan, adımlar, görüntüler, zincir durumu) | test_report | bu commit

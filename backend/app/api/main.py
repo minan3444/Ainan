@@ -15,7 +15,7 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, repository, scope, security, stats
+from app.adapters import ai, audit, directory, planning as batches, report, repository, scope, security, stats
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
@@ -287,6 +287,20 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 or not Path(saved).is_file():
             raise LookupError("görüntü bulunamadı")
         return FileResponse(saved, media_type="image/png")
+
+    def report_file(user: User, **which):
+        with db.begin() as session:
+            content = report.evidence(session, user.username, artifacts, **which)
+        return Response(content, media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=ainan-rapor.html"})
+
+    @app.get("/api/runs/{job}/report.html")
+    def run_report(job: str, user: User = require("viewer")):
+        return report_file(user, run_id=job)
+
+    @app.get("/api/batches/{batch_id}/report.html")
+    def batch_report(batch_id: str, user: User = require("viewer")):
+        return report_file(user, batch_id=batch_id)
 
     @app.get("/api/audit")
     def audit_log(user: User = require("admin")):
