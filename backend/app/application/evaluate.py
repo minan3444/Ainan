@@ -4,8 +4,10 @@ from pathlib import Path
 
 import yaml
 
+from app.application import heal
 from app.application.generate import PROMPT_VERSION, draft_test
-from app.domain.model import Step
+from app.domain.model import Step, Target
+from app.domain.page import interactive_summary
 
 GOLDEN = Path(__file__).parent / "golden.yaml"
 
@@ -34,3 +36,18 @@ def evaluate(complete: Callable[[str, str], str], golden: Path = GOLDEN,
         progress(f"{number}/{len(data['cases'])} {'✓' if passed else '✗'} {case['sentence']}")
     return {"prompt": PROMPT_VERSION, "total": len(results),
             "passed": sum(r["passed"] for r in results), "cases": results}
+
+
+def evaluate_healing(complete: Callable[[str, str], str], golden: Path = GOLDEN) -> dict:
+    """Öneri doğruluğu: beklenen öğeyi (veya "uygun öğe yok"u) bulma oranı."""
+    data = yaml.safe_load(golden.read_text(encoding="utf-8"))
+    passed = 0
+    for case in data["healing"]:
+        expected = case["expect"] and Target.model_validate(case["expect"])
+        try:
+            found, _ = heal.propose(complete, case["action"], Target.model_validate(case["old"]),
+                                    interactive_summary(data["pages"][case["page"]]))
+        except ValueError:
+            continue
+        passed += (found and found.target) == expected
+    return {"prompt": heal.PROMPT_VERSION, "total": len(data["healing"]), "passed": passed}

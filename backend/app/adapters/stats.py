@@ -11,6 +11,7 @@ from app.domain.failure import likely_cause
 PERIODS = (7, 14, 30, 90)
 TOP = 5
 ONLINE = timedelta(seconds=60)  # ajan bu süre içinde ses vermediyse çevrimdışı
+ALARM_SAMPLE = 20  # daha az koşumda oran anlamsız
 
 
 def seconds(run) -> float | None:
@@ -79,8 +80,19 @@ def coverage(db: Session, environment: int | None, screen: str | None, moment: d
     return sorted(result, key=lambda c: (-c["never"], -(c["days_ago"] if c["days_ago"] is not None else 10**6), c["screen"]))
 
 
+def healing_alarm(db: Session, rows: list, start: datetime, limit: int) -> dict | None:
+    """Yedek seçiciyle geçen koşum oranı eşiği aşarsa uyarı: senaryolar eskiyor demektir."""
+    if not limit or len(rows) < ALARM_SAMPLE:
+        return None
+    ids = {row.id for row in rows}
+    healed = ids & set(db.scalars(select(RunStep.run_id).join(Run, RunStep.run_id == Run.id)
+                                  .where(Run.created_at >= start, RunStep.healed.is_not(None))))
+    percent = round(100 * len(healed) / len(ids), 1)
+    return {"percent": percent, "limit": limit, "runs": len(healed)} if percent > limit else None
+
+
 def dashboard(db: Session, days: int, environment: int | None, screen: str | None,
-              machines: bool) -> dict:
+              machines: bool, healing_limit: int = 0) -> dict:
     days = days if days in PERIODS else 14
     moment = now()
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
@@ -149,6 +161,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "passed": sum(row.status == "passed" for row in rows),
         "changes": changes(everything, start),
         "coverage": coverage(db, environment, screen, moment),
+        "healing_alarm": healing_alarm(db, rows, start, healing_limit),
         "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
         "queued": active.get("queued", 0), "running": active.get("running", 0),

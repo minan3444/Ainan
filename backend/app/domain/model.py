@@ -130,4 +130,6 @@ class StepResult(Strict):
     error: str | None = None
     screenshot: str | None = None
     healed: str | None = None  # asıl hedef bulunamadıysa kullanılan yedek seçici
+    target: dict | None = None  # öğe bulunamadıysa: aranan hedef ve maskeli sayfa özeti (öneri için)
+    page: str | None = Field(default=None, max_length=6000)
     evidence: str | None = None  # kalan adımda: sayfanın konsol ve ağ hataları

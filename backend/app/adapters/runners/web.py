@@ -11,6 +11,7 @@ from app.adapters.files import ROOT, Config
 from app.adapters.logs import log, redact, register_secret
 from app.adapters.runners import healing
 from app.domain.model import Step, StepResult, Target
+from app.domain.page import interactive_summary
 
 
 def _bare(url: str) -> str:
@@ -234,8 +235,20 @@ class WebRunner:
                 error = error.replace(step.value, "***")
             return StepResult(number=number, description=description, passed=False,
                               error=error, screenshot=self._screenshot(number),
-                              evidence=self._evidence())
+                              evidence=self._evidence(), **self._missing(step))
         return StepResult(number=number, description=description, passed=True, healed=healed)
+
+    def _missing(self, step: Step) -> dict:
+        """Üzerinde işlem yapılacak öğe hiç yoksa öneri için hedef ve maskeli sayfa özeti."""
+        if step.action not in ("click", "fill", "hover", "select", "press") or step.optional:
+            return {}
+        try:
+            if self._find(step.target).count():
+                return {}
+            page = interactive_summary(self.page.locator("body").aria_snapshot(), self.entered)
+        except Error:
+            return {}
+        return {"target": step.target.model_dump(exclude_none=True), "page": page} if page else {}
 
     def _check_location(self):
         """Yönlendirme veya tıklama izinsiz bir sayfaya götürdüyse durdur."""

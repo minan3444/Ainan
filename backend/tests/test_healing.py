@@ -1,57 +1,97 @@
-"""Yedek bulucu: yalnız güvenli durumda iyileştirir ve bunu açıkça bildirir."""
-import dataclasses
+"""Öneri akışı: maskeli özet, onaylanmadan değişmeme, sonucun değişmemesi (model taklit edilir)."""
+from dataclasses import replace
 
-import pytest
-
+from app.adapters import repository, stats
+from app.adapters.db import AiDecision, RunStep
 from app.adapters.files import load_config
-from app.adapters.runners.web import WebRunner
-from app.domain.model import Step
-from app.domain.policy import UrlPolicy
-
-PAGE = """<!doctype html><meta charset="utf-8"><title>{title}</title>
-<label for="u">Kullanıcı adı</label><input id="u">
-<button id="login-btn">{button}</button>{extra}
-<p id="ok" hidden>Tamam</p>
-<script>document.getElementById("login-btn").onclick = () => ok.hidden = false;</script>"""
-CLICK = Step(action="click", target={"role": "button", "name": "Giriş"})
-SEE = Step(action="assert_visible", target={"role": "button", "name": "Giriş"})
+from app.adapters.llm import OpenAICompatible
+from app.adapters.vault import Vault
+from app.adapters.worker import run_one
+from app.api.main import create_app
+from app.application.evaluate import evaluate_healing
+from app.application.heal import propose
+from app.domain.model import Target
+from app.domain.page import interactive_summary
+from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
 
 
-@pytest.fixture
-def play(tmp_path):
-    config = dataclasses.replace(load_config(), policy=UrlPolicy([], [tmp_path]), timeout_ms=800)
-
-    def run(step, known, title="Giriş ekranı", button="Giriş", extra="", settings=None):
-        page = tmp_path / "p.html"
-        page.write_text(PAGE.format(title=title, button=button, extra=extra), encoding="utf-8")
-        with WebRunner(settings or config, tmp_path / "art", known) as runner:
-            runner.execute(1, Step(action="goto", url=page.as_uri()))
-            return runner.execute(2, step), runner.learned
-
-    run.config = config
-    return run
+def test_summary_keeps_only_masked_element_names():
+    snapshot = '''- textbox "Şifre": cok-gizli
+- paragraph: Sayın Ayşe, bakiyeniz 1500
+- link "Hesap 1234 5678 9012"
+- button "Merhaba demo-kullanici"'''
+    assert interactive_summary(snapshot, {"demo-kullanici"}) == (
+        '- textbox "Şifre"\n- link "Hesap ***"\n- button "Merhaba ***"')
 
 
-def test_renamed_button_is_found_and_reported(play):
-    result, learned = play(CLICK, {})
-    assert result.passed and result.healed is None and learned
-    healed, relearned = play(CLICK, learned, button="Oturum aç")
-    assert healed.passed and healed.healed == 'button[id="login-btn"]'
-    assert relearned == {}  # yedekten gelen koşum kayıtlı bilgiyi değiştirmez
+def test_proposal_must_exist_on_page_and_is_retried():
+    replies = iter(['{"target":{"role":"button","name":"Sil"},"confidence":99,"reason":"x"}',
+                    '{"target":{"role":"button","name":"Oturum aç"},"confidence":80,"reason":"ad değişmiş"}'])
+    found, attempts = propose(lambda s, u: next(replies), "click", Target(role="button", name="Giriş"),
+                              '- button "Oturum aç"')
+    assert (found.target.name, found.confidence, attempts) == ("Oturum aç", 80, 2)
+    assert propose(lambda s, u: '{"target": null}', "click", Target(text="a"), "-")[0] is None
 
 
-def test_no_healing_when_unsafe(play):
-    _, learned = play(CLICK, {})
-    assert not play(CLICK, {}, button="Oturum aç")[0].passed                       # kayıt yok
-    assert not play(CLICK, learned, button="Oturum aç", title="Başka")[0].passed   # sayfa değişti
-    twice = '<button id="login-btn">Sil</button>'
-    assert not play(CLICK, learned, button="Oturum aç", extra=twice)[0].passed     # tek eşleşme değil
-    off = dataclasses.replace(play.config, healing=False)
-    assert not play(CLICK, learned, button="Oturum aç", settings=off)[0].passed
-    assert not play(SEE, learned, button="Oturum aç")[0].passed                    # assert asla
+def test_nothing_changes_until_a_person_approves(db, tmp_path, monkeypatch):  # noqa: F811
+    config = replace(load_config(), timeout_ms=1500, healing=False)
+    app = create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "k"))
+    admin = client(app, "admin")
+    broken = SOURCE.replace('name: "Giriş"}', 'name: "Devam"}')
+    assert broken != SOURCE
+    test = admin.post("/api/tests", json={"source": broken}).json()["id"]
+
+    def run():
+        job = admin.post("/api/runs", json={"test_id": test, "environment_id": 1}).json()["id"]
+        while run_one(db, config, tmp_path / "art"):
+            pass
+        return admin.get(f"/api/runs/{job}").json()
+
+    failed = run()
+    step = next(s for s in failed["steps"] if not s["passed"])
+    assert failed["status"] == "failed" and step["can_suggest"]
+    with db.begin() as session:
+        page = session.get(RunStep, (failed["id"], step["number"])).page
+    assert 'button "Giriş"' in page and "demo-only-pass" not in page and "Devam" not in page
+
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
+                                        "base_url": "http://localhost:11434/v1"})
+    asked = []
+    reply = '{"target":{"role":"button","name":"Giriş"},"confidence":90,"reason":"adı farklı"}'
+    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, s, u: asked.append(u) or reply)
+    url = f"/api/runs/{failed['id']}/steps/{step['number']}/proposal"
+    assert client(app, "viewer").post(url).status_code == 403
+    first = admin.post(url).json()["proposal"]
+    assert admin.post(url).json()["proposal"]["id"] == first["id"] and len(asked) == 1  # tekrar sorulmaz
+    assert admin.get(f"/api/tests/{test}").json()["version"] == 1          # henüz değişmedi
+    assert admin.get(f"/api/runs/{failed['id']}").json()["status"] == "failed"
+
+    assert client(app, "viewer").post(f"/api/proposals/{first['id']}/approve").status_code == 403
+    assert admin.post(f"/api/proposals/{first['id']}/approve").json()["status"] == "approved"
+    assert admin.post(f"/api/proposals/{first['id']}/reject").status_code == 422
+    assert admin.get(f"/api/tests/{test}").json()["version"] == 2
+    assert run()["status"] == "passed"
+    assert admin.get(f"/api/runs/{failed['id']}").json()["status"] == "failed"  # eski sonuç değişmez
+    with db.begin() as session:
+        saved = session.query(AiDecision).one()
+        assert (saved.kind, saved.outcome, saved.attempts, saved.prompt_version) == ("healing", "proposed", 1, "heal_v1")
 
 
-def test_secret_fill_is_never_learned_or_healed(play):
-    from app.adapters.runners import healing
-    secret = Step(action="fill", target={"label": "Kullanıcı adı"}, value="{{secret:x}}")
-    assert not healing.applies(secret)
+def test_accuracy_is_measured_on_golden_cases():
+    none = evaluate_healing(lambda s, u: '{"target": null}')
+    assert none == {"prompt": "heal_v1", "total": 6, "passed": 1}  # yalnız "uygun öğe yok" doğru
+    assert evaluate_healing(lambda s, u: "bozuk")["passed"] == 0
+
+
+def test_alarm_needs_enough_runs_and_exceeds_limit(db):  # noqa: F811
+    with db.begin() as session:
+        test = repository.save_test(session, SOURCE, "t").id
+        for number in range(20):
+            job = repository.enqueue(session, test, 1, "t")[0]
+            job.status = "passed"
+            session.add(RunStep(run_id=job.id, number=1, description="click x", passed=True,
+                                healed="css" if number < 2 else None))
+    with db.begin() as session:
+        alarm = stats.dashboard(session, 14, None, None, False, 5)["healing_alarm"]
+        assert alarm == {"percent": 10.0, "limit": 5, "runs": 2}
+        assert stats.dashboard(session, 14, None, None, False, 15)["healing_alarm"] is None

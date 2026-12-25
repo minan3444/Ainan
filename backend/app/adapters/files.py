@@ -30,6 +30,7 @@ class Config:
     four_eyes: bool = False
     retention_days: int = 0
     quarantine_days: int = 0
+    healing_alarm_percent: int = 5
     accounts: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)  # havuz -> (kullanıcı, sır adı)
     server_runs: bool = True
     server_names: tuple[str, ...] = ()
@@ -128,6 +129,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),
         quarantine_days=int(data.get("quarantine_days", 0)),
+        healing_alarm_percent=int(data.get("healing_alarm_percent", 5)),
         accounts={str(name): tuple((str(a["user"]), str(a["password"])) for a in entries or ())
                   for name, entries in (data.get("accounts") or {}).items()},
         ldap=_directory(data.get("ldap") or {}),

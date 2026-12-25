@@ -20,6 +20,7 @@ healing: true               # öğe bulunamazsa önceki koşumdan öğrenilen ye
 four_eyes: false            # true: testi değiştiren dışında biri onaylamadan koşmaz
 retention_days: 0           # >0 ise bu kadar günden eski ekran görüntüleri silinir (kayıtlar kalır)
 quarantine_days: 0         # >0: yönetici kararsız testi en çok bu kadar gün karantinaya alabilir (kalsa da pipeline geçer)
+healing_alarm_percent: 5   # yedek seçicili koşum oranı bunu aşarsa uyarı (0: kapalı)
 
 # LDAP / Active Directory girişi (url boşsa kapalı). Yalnız ldaps://.
 # Servis hesabının parolası dosyaya değil .env içine: TAP_LDAP_BIND_PASSWORD

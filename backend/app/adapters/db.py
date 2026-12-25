@@ -196,6 +196,40 @@ class RunStep(Base):
     screenshot: Mapped[str | None] = mapped_column(UnicodeText)
     healed: Mapped[str | None] = mapped_column(UnicodeText)
     evidence: Mapped[str | None] = mapped_column(UnicodeText)
+    target: Mapped[dict | None] = mapped_column(JsonText, nullable=True)
+    page: Mapped[str | None] = mapped_column(UnicodeText)
+
+
+class HealingProposal(Base):
+    """Yapay zekânın yeni hedef önerisi; insan onaylamadan hiçbir şey değişmez."""
+    __tablename__ = "healing_proposals"
+    id: Mapped[int] = key_column()
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"))
+    step_number: Mapped[int]
+    test_id: Mapped[int] = mapped_column(ForeignKey("tests.id"))
+    action: Mapped[str] = mapped_column(Unicode(32))
+    old_target: Mapped[dict] = mapped_column(JsonText)
+    new_target: Mapped[dict] = mapped_column(JsonText)
+    confidence: Mapped[int]
+    reason: Mapped[str] = mapped_column(Unicode(500))
+    status: Mapped[str] = mapped_column(Unicode(10), default="pending")
+    decided_by: Mapped[str | None] = mapped_column(Unicode(64))
+    decided_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    created_at: Mapped[datetime] = mapped_column(Timestamp, default=now)
+
+
+class AiDecision(Base):
+    """Her yapay zekâ çağrısının izi: kim, hangi model ve prompt, sonuç. İçerik saklanmaz."""
+    __tablename__ = "ai_decisions"
+    id: Mapped[int] = key_column()
+    at: Mapped[datetime] = mapped_column(Timestamp, default=now)
+    actor: Mapped[str] = mapped_column(Unicode(64))
+    kind: Mapped[str] = mapped_column(Unicode(16))
+    model: Mapped[str] = mapped_column(Unicode(100))
+    prompt_version: Mapped[str] = mapped_column(Unicode(32))
+    outcome: Mapped[str] = mapped_column(Unicode(16))
+    attempts: Mapped[int] = mapped_column(default=0)
 
 
 class AuditEntry(Base):
@@ -294,7 +328,7 @@ class Membership(Base):
 
 
 # Ekibe ait kayıtlar. Yeni bir tür eklenirse buraya yazılmalı.
-SCOPED = (Test, Block, Suite, Plan, Batch, Run)
+SCOPED = (Test, Block, Suite, Plan, Batch, Run, HealingProposal)
 
 
 @event.listens_for(Session, "do_orm_execute")

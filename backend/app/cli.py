@@ -156,6 +156,9 @@ def evaluate_ai() -> int:
             model = ai.load_provider(session, Vault(ROOT / "data" / "master.key"),
                                      config.llm_allowed_urls, config.llm_ca_file)
         report = evaluate.evaluate(model.complete, progress=print)
+        healing = evaluate.evaluate_healing(model.complete)
+        print(f"Öneri doğruluğu · {healing['prompt']}: {healing['passed']}/{healing['total']}")
+        report["healing"] = healing
     except LLMError as exc:
         print(f"HATA: {redact(str(exc))}", file=sys.stderr)
         return 2

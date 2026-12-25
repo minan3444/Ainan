@@ -48,3 +48,11 @@ cases:
   - {page: kredi, sentence: "Faiz oranı alanına 3 yaz ve Hesapla'ya bas", expect: "reject"}
   - {page: anasayfa, sentence: "Kayıt Ol düğmesine tıkla ve formu gör", expect: "reject"}
   - {page: giris, sentence: "Parmak izi ile giriş düğmesine bas", expect: "reject"}
+# Bulunamayan hedef için beklenen öneri (null: uygun öğe yok)
+healing:
+  - {page: giris, action: click, old: {role: button, name: "Oturum aç"}, expect: {role: button, name: "Giriş"}}
+  - {page: giris, action: fill, old: {label: "Parola"}, expect: {role: textbox, name: "Şifre"}}
+  - {page: kredi, action: click, old: {role: button, name: "Taksit hesapla"}, expect: {role: button, name: "Hesapla"}}
+  - {page: kredi, action: fill, old: {label: "Kredi tutarı"}, expect: {role: textbox, name: "Tutar"}}
+  - {page: anasayfa, action: click, old: {role: link, name: "Döviz kurları"}, expect: {role: link, name: "Döviz Çevirici"}}
+  - {page: anasayfa, action: click, old: {role: button, name: "Hesabı kapat"}, expect: null}

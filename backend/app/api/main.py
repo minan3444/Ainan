@@ -15,16 +15,16 @@ import yaml
 from playwright.sync_api import Error as BrowserError
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, report, repository, scope, security, stats
+from app.adapters import ai, audit, directory, planning as batches, proposals, report, repository, scope, security, stats
 from app.adapters.db import AuditEntry, Environment, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml
 from app.adapters.llm import LLMError
 from app.adapters.logs import log
 from app.adapters.runners.web import WebRunner
 from app.adapters.vault import Vault
-from app.api import agents, devices, recording, manage, planning
+from app.api import agents, devices, recording, manage, planning, healing
 from app.api.throttle import LoginThrottle
-from app.application.generate import draft_test
+from app.application.generate import PROMPT_VERSION, draft_test
 from app.domain.failure import likely_cause
 from tap_sdk import Registry
 
@@ -195,7 +195,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                   user: User = require("viewer")):
         with db.begin() as session:
             result = stats.dashboard(session, days, environment, screen,
-                                     machines=security.has_role(user, "runner"))
+                                     machines=security.has_role(user, "runner"),
+                                     healing_limit=config.healing_alarm_percent)
             ids = result.pop("recent_ids")
             found = {run.id: run for run in session.scalars(select(Run).where(Run.id.in_(ids)))}
             result["recent"] = [run_summary(found[key]) for key in ids]
@@ -292,7 +293,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             return {**run_summary(run), "error": run.error, "cause": cause, "steps": [
                 {"number": s.number, "description": s.description, "passed": s.passed,
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
-                 "evidence": s.evidence}
+                 "evidence": s.evidence, "can_suggest": bool(not s.passed and s.page and s.target)}
                 for s in run.steps]}
 
     @app.get("/api/runs/{job}/steps/{number}/screenshot")
@@ -368,7 +369,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
 
     @app.post("/api/drafts")
     def create_draft(body: DraftRequest, user: User = require("designer")):
-        model = provider()
+        model, case = provider(), None
         with db.begin() as session:
             environment = session.get(Environment, body.environment_id)
             if not environment:
@@ -386,14 +387,15 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
             raise HTTPException(422, str(exc)) from None
         finally:
             with db.begin() as session:
-                audit.record(session, user.username, "ai.draft_requested",
-                             model=model.model, sentence_length=len(body.sentence))
+                proposals.decision(session, user.username, "draft", model.model, PROMPT_VERSION,
+                                   "proposed" if case else "invalid")
         data = case.model_dump(exclude_none=True, exclude_defaults=True)
         return {"source": to_yaml(data), "case": data}
 
     app.state.recordings = recording.Store()
     app.include_router(recording.router(db, require, config, artifacts, app.state.recordings))
     app.include_router(planning.router(db, require, run_summary))
+    app.include_router(healing.router(db, require, provider))
     app.include_router(devices.router(db, require, config))
     app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
     app.include_router(manage.router(db, require, COOKIE))

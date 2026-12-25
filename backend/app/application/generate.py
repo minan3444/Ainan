@@ -1,10 +1,10 @@
 """Cümleden test taslağı. Taslak kaydedilmez ve koşulmaz; insan inceleyip kaydeder."""
 import json
-import re
 from collections.abc import Callable
 from pathlib import Path
 
 from app.domain.model import TestCase
+from app.domain.page import on_page
 from app.domain.values import SECRET
 
 ATTEMPTS = 3
@@ -16,24 +16,12 @@ CHANGES_PAGE = ("click", "press", "select", "back")  # bunlardan sonra sayfa bil
 NEEDS_ELEMENT = ("click", "hover", "fill", "select", "press", "upload")
 
 
-def _on_page(target, page: str) -> bool:
-    """Hedef, sayfanın erişilebilirlik özetinde var mı (büyük/küçük harf duyarsız, parça eşleşmesi)."""
-    lines = [line.strip().lstrip("- ").casefold() for line in page.splitlines()]
-    if target.role:
-        return any(line.startswith(target.role.casefold()) and target.name.casefold() in line for line in lines)
-    if label := target.label:
-        return any(label.casefold() in name for line in lines for name in re.findall(r'"([^"]*)"', line))
-    if target.text:
-        return any(target.text.casefold() in line for line in lines)
-    return False  # test_id ve css özetten doğrulanamaz
-
-
 def _check_elements(case: TestCase, sentence: str, page: str) -> None:
     """İlk sayfa değişimine kadar, üzerinde işlem yapılan her öğe sayfada olmalı."""
     if not page or len(page) >= SNAPSHOT_LIMIT:
         return
     for step in case.steps:
-        if step.action in NEEDS_ELEMENT and not _on_page(step.target, page):
+        if step.action in NEEDS_ELEMENT and not on_page(step.target, page):
             selector = step.target.test_id or step.target.css
             if not (selector and selector in sentence):
                 raise ValueError(f"sayfada olmayan öğe: {step.target.describe()}")

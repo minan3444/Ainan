@@ -18,7 +18,7 @@ def run_test(test: TestCase, runner: Runner,
     def execute(number: int, step: Step) -> bool:
         result = runner.execute(number, step)
         on_result(result)
-        log.info("step_finished", extra={"data": result.model_dump(exclude_none=True)})
+        log.info("step_finished", extra={"data": result.model_dump(exclude_none=True, exclude={"page"})})
         return result.passed
 
     try:
