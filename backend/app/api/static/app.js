@@ -382,6 +382,23 @@ async function settingsPage() {
   ];
 }
 
+// Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.
+function causeLine(id, run) {
+  if (!run.cause) return null;
+  const label = run.cause_by_user ? "Neden" : "Olası neden (öneri)";
+  if (!can("designer") || !["failed", "error"].includes(run.status)) return h("p", { class: "muted" }, `${label}: ${run.cause}`);
+  const notice = h("span", { class: "muted", role: "status" });
+  const picker = h("select", { "aria-label": "Kalma nedeni" },
+    h("option", { value: "" }, "Kural önerisine dön"),
+    run.causes.map((c) => h("option", { value: c }, c)), !run.causes.includes(run.cause) && h("option", { value: run.cause }, run.cause));
+  picker.value = run.cause;
+  picker.addEventListener("change", action(notice, async () => {
+    await api(`/runs/${id}/cause`, "PUT", { cause: picker.value });
+    render();
+  }));
+  return h("div", { class: "actions" }, h("span", { class: "muted" }, `${label}:`), picker, notice);
+}
+
 async function runPage(id) {
   const run = await api(`/runs/${id}`);
   if (run.status === "queued" || run.status === "running") timer = setTimeout(render, 1500);
@@ -390,7 +407,7 @@ async function runPage(id) {
       h("a", { href: `/api/runs/${id}/report.html`, download: "" }, "Raporu indir")),
     h("p", { class: "muted" }, `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`),
     run.error && h("p", { class: "notice" }, run.error),
-    run.cause && h("p", { class: "muted" }, `Olası neden (öneri): ${run.cause}`),
+    causeLine(id, run),
     run.status === "queued" && run.platform !== "web" && h("p", { class: "muted" },
       `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`),
     run.tries > 1 && h("p", { class: "muted" }, `Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`),

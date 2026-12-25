@@ -16,6 +16,10 @@ RULES = (
 )
 
 
+# Kullanıcının seçebileceği nedenler (kural listesi + kuralın üretemediği ikisi)
+CAUSES = ("Uygulama hatası", *(name for name, _ in RULES), "Kararsız test")
+
+
 def likely_cause(status: str, errors: list[str], tries: int = 1) -> str:
     if status == "passed":
         return "Kararsız test: ilk denemede kaldı, tekrarında geçti" if tries > 1 else ""

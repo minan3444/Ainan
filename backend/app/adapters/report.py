@@ -54,7 +54,9 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
         facts.append(("Karantina", "Bu koşum karantinadaydı; kalması kapıyı düşürmez"))
     if run.error:
         facts.append(("Hata", run.error))
-    if cause:
+    if run.cause:
+        facts.append(("Neden (kullanıcı belirledi)", run.cause))
+    elif cause:
         facts.append(("Olası neden (öneri)", cause))
     parts = [f'<section><h2 class="{run.status}">{escape(version.test.name)} — {STATUS[run.status]}</h2>', _table(facts), "<ol>"]
     for step in run.steps:

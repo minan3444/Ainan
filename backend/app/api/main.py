@@ -25,7 +25,7 @@ from app.adapters.vault import Vault
 from app.api import agents, devices, recording, manage, planning, healing
 from app.api.throttle import LoginThrottle
 from app.application.generate import PROMPT_VERSION, draft_test
-from app.domain.failure import likely_cause
+from app.domain.failure import CAUSES, likely_cause
 from tap_sdk import Registry
 
 STATIC = Path(__file__).parent / "static"
@@ -78,6 +78,10 @@ def approval(db_session, test: Test) -> str | None:
 class Quarantine(BaseModel):
     days: int = Field(ge=0, le=90)
     reason: str = Field(default="", max_length=200)
+
+
+class Cause(BaseModel):
+    cause: str = Field(default="", max_length=100)  # boş: kural önerisine dön
 
 
 class Conversion(BaseModel):
@@ -290,11 +294,26 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                 raise LookupError("koşum bulunamadı")
             cause = likely_cause(run.status, [run.error, *(s.error for s in run.steps if not s.passed)],
                                  run.tries)
-            return {**run_summary(run), "error": run.error, "cause": cause, "steps": [
+            return {**run_summary(run), "error": run.error, "cause": run.cause or cause,
+                    "cause_by_user": bool(run.cause), "causes": list(CAUSES), "steps": [
                 {"number": s.number, "description": s.description, "passed": s.passed,
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
                  "evidence": s.evidence, "can_suggest": bool(not s.passed and s.page and s.target)}
                 for s in run.steps]}
+
+    @app.put("/api/runs/{job}/cause")
+    def set_cause(job: str, body: Cause, user: User = require("designer")):
+        if body.cause and body.cause not in CAUSES:
+            raise HTTPException(422, "bilinmeyen neden")
+        with db.begin() as session:
+            run = session.get(Run, job)
+            if not run:
+                raise LookupError("koşum bulunamadı")
+            if run.status not in ("failed", "error"):
+                raise HTTPException(422, "yalnız kalan koşumun nedeni düzeltilebilir")
+            run.cause = body.cause or None
+            audit.record(session, user.username, "run.cause_set", run_id=job, cause=body.cause)
+        return {"ok": True}
 
     @app.get("/api/runs/{job}/steps/{number}/screenshot")
     def screenshot(job: str, number: int, user: User = require("viewer")):

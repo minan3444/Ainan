@@ -50,3 +50,4 @@
 [25.12] 47 14.5 Test kullanıcısı havuzu (account:, paralel koşumlar farklı kullanıcı, parola yalnız sır adı; 0019) | test_accounts | bu commit
 [25.12] 48 Genel bakış süzgeçlerine ekip seçimi (kullanıcı isteği) | test_recording_ui | bu commit
 [25.12] 49 4.4 / 8.1-8.4 / 14.6 Onaylı iyileştirme kuyruğu (istek üzerine öneri, maskeli özet, ai_decisions, alarm, doğruluk ölçümü; 0020); 2.5 kapatıldı | test_healing | bu commit
+[25.12] 50 11.5 Kalma nedenini kullanıcı düzeltebilir (0021); öneri akışının tarayıcı testi | test_review_ui | bu commit

@@ -98,7 +98,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
     query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
                     Run.data_row, Run.tries, Run.error, Run.environment_id, Run.version_id, Test.id.label("test_id"),
-                    Test.name, Test.screen)
+                    Test.name, Test.screen, Run.cause)
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
              .join(Test, TestVersion.test_id == Test.id)
              .where(Run.created_at >= start - timedelta(days=days))  # önceki dönem dahil
@@ -145,7 +145,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
                                     .where(Run.created_at >= start, Run.status.in_(("failed", "error")),
                                            RunStep.passed.is_(False))):
         errors.setdefault(run_id, []).append(error)
-    causes = Counter(likely_cause(row.status, [row.error, *errors.get(row.id, [])])
+    causes = Counter(row.cause or likely_cause(row.status, [row.error, *errors.get(row.id, [])])
                      for row in rows if _bad(row))
 
     durations = [s for s in map(seconds, rows) if s is not None]
