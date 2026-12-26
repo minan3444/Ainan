@@ -1,12 +1,12 @@
 /* Uzay teması (koyu, varsayılan) ve aydınlık tema. Yıldızlar stars.svg (kendi çizimimiz); dış bağlantı, font veya kütüphane yok. */
 :root {
   color-scheme: dark;
-  --bg: #060914; --panel: #101630e0; --line: #2a3563; --text: #eaeefc; --muted: #9ca7cc;
-  --accent: #7c93ff; --accent-2: #b07cf8; --soft: #1b2450; --track: #232d55;
+  --bg: #04100f; --panel: #0a1c1be0; --line: #1c4440; --text: #eaeefc; --muted: #9dbcb7;
+  --accent: #4db6ac; --accent-2: #4aa8c4; --soft: #10332f; --track: #163936;
   --ok: #4fdc9a; --bad: #ff8189; --wait: #f0bb5a; --good-fill: #0aac23; --bad-fill: #dc3c3d;
-  --side: #090d1ee6; --shadow: 0 8px 28px #0006, inset 0 1px 0 #ffffff0d;
+  --side: #051514e6; --shadow: 0 8px 28px #0006, inset 0 1px 0 #ffffff0d;
   --stars: url("stars.svg");
-  --head-bg: #101630; --glow-1: #5b3fd64d; --glow-2: #1f6fd13d;
+  --head-bg: #0a1c1b; --glow-1: #00897b40; --glow-2: #1f6fd12e;
   --side-text: #aab5d0; --side-muted: #6f7aa0; --side-strong: #fff; --side-hover: #ffffff12; --side-chip: #ffffff14; --side-line: #ffffff24;
 }
 :root[data-theme="light"] {
@@ -158,16 +158,16 @@ body::before { background:
   radial-gradient(800px 600px at 0% 100%, var(--glow-2), transparent 70%); }
 body::after { background-image: var(--stars); opacity: .4; }
 .side { backdrop-filter: blur(10px); border-right: 1px solid var(--line); }
-.card .icon { box-shadow: 0 0 18px #7c93ff55; }
-button.primary { box-shadow: 0 0 18px #8a78ff66; }
+.card .icon { box-shadow: 0 0 18px #4db6ac55; }
+button.primary { box-shadow: 0 0 18px #26a69a66; }
 button.primary:hover { filter: brightness(1.12); }
 
 .login-page { position: relative; overflow: hidden; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .sky { position: absolute; inset: -900px 0 0 0; background-image: var(--stars); animation: drift 220s linear infinite; }
 .planet { position: absolute; width: 520px; height: 520px; border-radius: 50%; right: -170px; bottom: -230px;
-  background: radial-gradient(circle at 32% 28%, #9db1ff, #5b46c9 38%, #1d1650 70%, #0a0a24);
-  box-shadow: 0 0 90px #6f5cff66, inset -40px -30px 80px #0009; }
-.orbit { position: absolute; width: 760px; height: 220px; right: -290px; bottom: -80px; border: 1px solid #9db1ff40; border-radius: 50%; transform: rotate(-18deg); }
+  background: radial-gradient(circle at 32% 28%, #80d8c8, #00796b 38%, #06372f 70%, #041512);
+  box-shadow: 0 0 90px #00bfa566, inset -40px -30px 80px #0009; }
+.orbit { position: absolute; width: 760px; height: 220px; right: -290px; bottom: -80px; border: 1px solid #80cbc440; border-radius: 50%; transform: rotate(-18deg); }
 .login { position: relative; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; padding: 36px 32px; text-align: center; backdrop-filter: blur(14px); border-radius: 20px; }
 .login h1 { font-size: 0; margin: -20px 0 -8px; }
 /* Logonun koyu zemini kenarlara doğru eriyerek karta karışır */
