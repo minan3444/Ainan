@@ -25,10 +25,13 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [removed, setRemoved] = useState(0); // silince liste yeniden istenir
+  const [chosen, setChosen] = useState(new Set());
   const [error, attempt] = useAttempt();
+  const [deleteError, attemptDelete] = useAttempt();
 
   useEffect(() => {
     let stale = false; // daha yeni bir süzme istendiyse eski cevap yazılmaz
+    setChosen(new Set()); // görünmeyen satır seçili kalıp silinmesin
     attempt(async () => {
       const query = new URLSearchParams({ result, days: period || "0", page });
       if (single) query.set("q", search);
@@ -45,9 +48,24 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
     await remove(kind, item.id);
     setRemoved((n) => n + 1);
   });
+  const mark = (keys, on) => setChosen((old) => {
+    const next = new Set(old);
+    keys.forEach((key) => (on ? next.add(key) : next.delete(key)));
+    return next;
+  });
+  // Tek tek silinir: biri reddedilirse (ör. süren koşum) durulur ve liste yenilenir.
+  const eraseChosen = attemptDelete(async () => {
+    if (!await window.AinanUI.confirm(`Seçilen ${chosen.size} kayıt silinsin mi? Sonuçları ve ekran görüntüleri de silinir; bu işlem geri alınamaz.`)) return;
+    try {
+      for (const id of chosen) await remove(data.single ? "runs" : "batches", id);
+    } finally {
+      setRemoved((n) => n + 1);
+    }
+  });
   const action = (kind, item, name) => remove && <Button size="small" color="error" aria-label={`${name} koşumunu sil`} onClick={erase(kind, item, name)}>Sil</Button>;
   const rows = !data ? [] : data.items.map((item) => (data.single ? {
     key: item.id,
+    label: `${item.code} ${item.test}`,
     actions: action("runs", item, `${item.code} ${item.test}`),
     cells: [
       { text: statusText(item.status), node: <><StatusChip status={item.status} />{item.precondition && <Chip size="small" color="warning" variant="outlined" label="ön koşul" sx={{ ml: 0.5 }} />}</> },
@@ -57,6 +75,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
     ],
   } : {
     key: item.id,
+    label: item.title,
     actions: action("batches", item, item.title),
     cells: [
       { text: item.title, node: <Link href={`#/batches/${item.id}`} underline="hover">{item.title}</Link> },
@@ -68,6 +87,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
     <>
       <Header title="Koşum geçmişi" />
       {error}
+      {deleteError}
       <Paper sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 320 }}>
         <Tabs value={single ? 1 : 0} onChange={(_, value) => { setSingle(value === 1); setPage(1); }} sx={{ borderBottom: 1, borderColor: "divider", flex: "none" }}>
           <Tab label="Plan ve set koşumları" />
@@ -80,11 +100,12 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
           ) : <Choice label="Plan süzgeci" value={plan} onChange={filter(setPlan)} empty="Tüm planlar ve setler" options={plans.map((p) => [String(p.id), p.name])} />}
           <Choice label="Sonuç süzgeci" value={result} onChange={filter(setResult)} empty="Tüm sonuçlar" options={RESULTS} />
           <Choice label="Tarih süzgeci" value={period} onChange={filter(setPeriod)} empty="Tüm tarihler" options={PERIODS} />
+          {chosen.size > 0 && <Button size="small" variant="contained" color="error" onClick={eraseChosen}>{`Seçilenleri sil (${chosen.size})`}</Button>}
         </Box>
         {data && (
           <DataTable key={String(data.single)} id={data.single ? "history-runs" : "history-batches"} sorting={sorting} compare={compare}
             columns={data.single ? ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre", "Rapor"] : ["Plan / set", "Sonuç", "Başlatan", "Zaman", "Rapor"]}
-            actions={Boolean(remove)} rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
+            actions={Boolean(remove)} select={remove && { chosen, mark }} rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
         )}
         {data && (
           <Box sx={{ ...bar, mt: "auto" }}>

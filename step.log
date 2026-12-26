@@ -121,3 +121,4 @@
 [26.12] 117 Örnek senaryo examples/ klasörüne; CLAUDE.md, README, KURULUM yapıya göre güncellendi | tam paket 309 geçti | Claude
 [26.12] 118 api/main.py ve cli.py konuya gore bolundu (api: auth, cases, runs, monitoring, ai_settings, views; cli paketi: admin, execution, server, assistant, common); davranis ayni | 309 test gecti, ruff temiz, 25 uc nokta eskisiyle birebir | Claude
 [26.12] 119 Ekran denemesi hatalari: basarili adim notu bilgi kutusunda; acilamayan sayfanin nedeni yaziliyor (400+ sayfadan taslak uretilmez); birden cok eslesen hedef iletisi Turkce | 311 test gecti, ruff temiz | Claude
+[26.12] 120 Kosum gecmisinde coklu silme: secim kutulari, tumunu sec, secilenleri sil | 312 test gecti | Claude

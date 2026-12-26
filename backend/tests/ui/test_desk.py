@@ -53,3 +53,24 @@ def test_history_filters_and_tabs(app):  # noqa: F811
         page.get_by_role("button", name=re.compile("Geçmiş testi koşumunu sil")).click()
         page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
         expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()
+
+
+def test_history_deletes_chosen_runs_together(app):  # noqa: F811
+    admin = client(app, "admin")
+    test_id = admin.post("/api/tests", json={"source": fake_record(None, "", "Toplu silme", None)}).json()["id"]
+    environment = admin.get("/api/environments").json()[0]["id"]
+    for _ in range(3):
+        admin.post("/api/runs", json={"test_id": test_id, "environment_id": environment})
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Koşum geçmişi").click()
+        page.get_by_role("tab", name="Test koşumları").click()
+        boxes = page.get_by_role("checkbox", name=re.compile("^Seç: "))
+        expect(boxes).to_have_count(3)
+        boxes.first.check()
+        page.get_by_role("button", name="Seçilenleri sil (1)").click()
+        page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
+        expect(boxes).to_have_count(2)
+        page.get_by_role("checkbox", name="Tümünü seç").check()
+        page.get_by_role("button", name="Seçilenleri sil (2)").click()
+        page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
+        expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()

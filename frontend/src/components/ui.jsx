@@ -59,7 +59,7 @@ export function useProjectFilter(filters, projects, rows) {
 }
 
 // columns: başlık adları; rows: { key, cells: [{ text, node }] }. Sıralama seçimi sayfa yenilense de kalır.
-export function DataTable({ id, columns, rows, empty, sorting, compare, actions }) {
+export function DataTable({ id, columns, rows, empty, sorting, compare, actions, select }) {
   const [, redraw] = useState(0);
   const order = sorting.get(id);
   const column = order ? columns.indexOf(order.column) : -1;
@@ -74,6 +74,14 @@ export function DataTable({ id, columns, rows, empty, sorting, compare, actions 
       <Table size="small" stickyHeader>
         <TableHead>
           <TableRow>
+            {select && (
+              <TableCell padding="checkbox">
+                <Checkbox size="small" checked={rows.every((r) => select.chosen.has(r.key))}
+                  indeterminate={rows.some((r) => select.chosen.has(r.key)) && !rows.every((r) => select.chosen.has(r.key))}
+                  onChange={(e) => select.mark(rows.map((r) => r.key), e.target.checked)}
+                  slotProps={{ input: { "aria-label": "Tümünü seç" } }} />
+              </TableCell>
+            )}
             {columns.map((name) => (
               <TableCell key={name} sx={{ whiteSpace: "nowrap" }}
                 aria-sort={order?.column === name ? (order.direction > 0 ? "ascending" : "descending") : undefined}>
@@ -85,7 +93,13 @@ export function DataTable({ id, columns, rows, empty, sorting, compare, actions 
         </TableHead>
         <TableBody>
           {sorted.map((row) => (
-            <TableRow key={row.key} hover>
+            <TableRow key={row.key} hover selected={Boolean(select?.chosen.has(row.key))}>
+              {select && (
+                <TableCell padding="checkbox">
+                  <Checkbox size="small" checked={select.chosen.has(row.key)} onChange={(e) => select.mark([row.key], e.target.checked)}
+                    slotProps={{ input: { "aria-label": `Seç: ${row.label}` } }} />
+                </TableCell>
+              )}
               {row.cells.map((cell, index) => <TableCell key={columns[index]}>{cell.node ?? cell.text}</TableCell>)}
               {actions && <TableCell align="right" sx={{ position: "sticky", right: 0 }}>{row.actions}</TableCell>}
             </TableRow>
