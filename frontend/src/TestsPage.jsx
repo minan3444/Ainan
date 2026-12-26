@@ -129,9 +129,9 @@ export default function TestsPage({ tests, environments, projects, plans, target
         </Paper>
       )}
       <Paper sx={{ flex: 1, minHeight: 240, display: "flex", flexDirection: "column" }}>
-        {!rows.length ? <Typography color="text.secondary" sx={{ p: 2 }}>Test bulunamadı.</Typography> : (
+        {!rows.length ? <Typography color="text.secondary" sx={{ p: 2 }}>{tests.length ? "Test bulunamadı." : "Henüz test yok. Sağ üstteki “Yeni test” veya “Kayıt ile oluştur” ile başlayın."}</Typography> : (
           <TableContainer sx={{ flex: 1, minHeight: 0 }}>
-            <Table size="small" stickyHeader>
+            <Table size="small" stickyHeader sx={{ "& .MuiTableCell-root:not(.MuiTableCell-paddingCheckbox)": { px: 0.75 } }}>
               <TableHead>
                 <TableRow>
                   {canDesign && (
@@ -159,7 +159,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
                       </TableCell>
                     )}
                     {columns.map(([name, value]) => (
-                      <TableCell key={name} sx={{ whiteSpace: ["ID", "Tarih"].includes(name) ? "nowrap" : undefined, minWidth: name === "Test" ? 220 : undefined }}>
+                      <TableCell key={name} sx={{ whiteSpace: ["ID", "Tarih"].includes(name) ? "nowrap" : undefined, minWidth: name === "Test" ? 140 : undefined }}>
                         {name === "Test" ? (
                           <>
                             <Link href={`#/tests/${t.id}`} underline="hover">{t.name}</Link>

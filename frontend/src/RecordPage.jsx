@@ -127,13 +127,16 @@ export default function RecordPage({ environments, agents, local, devices, secre
           <Choice label="Tarayıcının açılacağı makine" value={machine} onChange={setMachine} options={machines} />
           <Button variant="contained" disabled={!machines.length} onClick={startWeb}>Tarayıcıyı aç ve kaydet</Button>
         </Box>
+        {url.includes("{{base_url}}") && <Muted>{"{{base_url}} yukarıda seçili ortamın adresidir; olduğu gibi bırakabilirsiniz."}</Muted>}
         {!machines.length && <Muted>Sunucudan başka bir bilgisayardasınız. Kendi bilgisayarınızda `tap agent --record` çalıştırın.</Muted>}
       </Card>
       <Card title="Android / iOS">
-        <Box sx={bar}>
-          <Choice label="Cihaz" value={device} onChange={setDevice} options={devices.map((d) => [d.name, deviceNames[d.name]])} />
-          <Button variant="contained" disabled={!devices.length || connecting} onClick={connect}>Cihazı bağla</Button>
-        </Box>
+        {devices.length > 0 && (
+          <Box sx={bar}>
+            <Choice label="Cihaz" value={device} onChange={setDevice} options={devices.map((d) => [d.name, deviceNames[d.name]])} />
+            <Button variant="contained" disabled={connecting} onClick={connect}>Cihazı bağla</Button>
+          </Box>
+        )}
         {!devices.length && (
           <div>
             <Typography>Henüz cihaz yok. {canAdmin ? <Link href="#/devices">Cihaz ekle</Link> : "Yöneticiden cihaz eklemesini isteyin."}</Typography>

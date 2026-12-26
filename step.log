@@ -114,3 +114,4 @@
 [26.12] 110 Koşum geçmişinde silme (yalnız yönetici, onaylı, denetim kaydına yazılır) | 68 test geçti, ruff temiz | Claude
 [26.12] 111 Kalan düz parçalar Material UI: raporlar panosu, koşum sonucu, onay penceresi, dosya seçme, cihaz adımları | tam paket 309 geçti, ruff temiz | Claude
 [26.12] 112 Faz takip dosyası ve progress.md güncellendi; fonksiyonel test F-112 | görev sayıları dosyadan okundu | Claude
+[26.12] 113 Kullanım turu (6.6): boş ekran yönlendirmeleri, kesik tarih sütunu, kayıt adresi açıklaması, sıradaki koşumda rapor düğmesi gizli | ekran testleri geçti | Claude

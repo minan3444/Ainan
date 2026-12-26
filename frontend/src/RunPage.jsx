@@ -90,7 +90,7 @@ export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, re
     <>
       <Header title={`${run.test} (v${run.version})`}>
         <StatusChip status={run.status} className="badge" />
-        <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>
+        {!["queued", "running"].includes(run.status) && <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>}
       </Header>
       <Typography color="text.secondary">{meta}</Typography>
       {run.error && <Alert severity="error">{run.error}</Alert>}

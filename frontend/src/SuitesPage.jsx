@@ -60,7 +60,8 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
             <Choice visible label="Ekrandaki tüm testler" value={screen} onChange={setScreen} empty="—" options={unique(tests.map((t) => t.screen)).map((s) => [s, s])} />
             <Choice visible label="Etiketi taşıyan testler" value={tag} onChange={setTag} empty="—" options={unique(tests.flatMap((t) => t.tags)).map((t) => [t, t])} />
             <Typography variant="body2" color="text.secondary">Ayrıca elle ekle:</Typography>
-            <Checklist items={tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")])} chosen={picks} onChange={setPicks} />
+            {tests.length ? <Checklist items={tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")])} chosen={picks} onChange={setPicks} />
+              : <Typography variant="body2">Henüz test yok. Önce Testler sayfasında test oluşturun.</Typography>}
           </>
         )}
         submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Seti kaydet</Button>}

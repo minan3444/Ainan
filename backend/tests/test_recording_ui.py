@@ -314,7 +314,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
     with signed_in_browser(app) as page:
         page.get_by_role("link", name="Testler").click()
         expect(page.get_by_label("Ekip", exact=True)).to_have_value("2")  # adı ilk gelen ekip seçili
-        expect(page.get_by_text("Test bulunamadı.")).to_be_visible()      # öbür ekibinkiler görünmez
+        expect(page.get_by_text("Henüz test yok.")).to_be_visible()      # öbür ekibinkiler görünmez
         page.get_by_label("Ekip", exact=True).select_option(label="Varsayılan")
         expect(page.locator("th", has_text="Ekip")).to_have_count(0)
         expect(page.get_by_role("cell", name="Kart limiti", exact=True)).to_be_visible()  # yeni liste geldi
