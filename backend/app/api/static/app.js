@@ -330,21 +330,10 @@ function shell(page, content) {
 function showLogin() {
   me = null;
   clearTimeout(timer);
-  const user = h("input", { name: "username", autocomplete: "username", placeholder: "Kullanıcı adı", required: "" });
-  const password = h("input", { type: "password", autocomplete: "current-password", placeholder: "Parola", required: "" });
-  const notice = h("p", { class: "notice", role: "alert" });
-  const submit = async (event) => {
-    event.preventDefault();
-    try {
-      await api("/login", "POST", { username: user.value, password: password.value });
-      render();
-    } catch (error) { notice.textContent = error.message; }
-  };
   applyTheme("dark"); // logo ve uzay sahnesi koyu zemin için çizildi
   const scenery = ["sky", "orbit", "planet"].map((part) => h("div", { class: part, "aria-hidden": "true" }));
-  root.replaceChildren(h("div", { class: "login-page" }, scenery, h("form", { class: "login panel", onsubmit: submit },
-    h("h1", {}, h("img", { src: "logo.jpg", alt: "Ainan: Automation in Adaptive Navigation" })), h("p", { class: "muted" }, "Test otomasyon platformu"),
-    user, password, h("button", { class: "primary" }, "Giriş yap"), notice)));
+  const form = window.AinanUI.show("login", { api, onSignedIn: () => render() }, ++generation);
+  root.replaceChildren(h("div", { class: "login-page" }, scenery, form));
 }
 
 let generation = 0;

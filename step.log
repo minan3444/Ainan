@@ -109,3 +109,4 @@
 [26.12] 105 Kayıt ekranı Material UI; mobil kayıtta adımlar solda, cihaz sağda | 61 ekran testi geçti | Claude
 [26.12] 106 Test düzenleyici ekranı Material UI (adım formu, yapay zekâ taslağı, kuru koşum, karantina) | 61 ekran testi geçti | Claude
 [26.12] 107 Kullanılmayan eski tablo ve form kodu ile stiller silindi; kart sıkışması giderildi | tam paket 308 geçti, ruff temiz | Claude
+[26.12] 108 Giriş formu Material UI; bütün ekranlar taşındı (yan menü ve üst çubuk eski bileşenlerle) | 61 ekran testi geçti | Claude

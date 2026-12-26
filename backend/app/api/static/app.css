@@ -162,7 +162,6 @@ button.primary:hover { filter: brightness(1.12); }
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 7%, #000 94%, transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
 .login p { margin: 0; }
-.login .primary { padding: 10px; }
 @keyframes drift { to { transform: translateY(900px); } }
 @media (prefers-reduced-motion: reduce) { .sky { animation: none; } }
 
