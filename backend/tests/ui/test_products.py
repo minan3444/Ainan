@@ -15,7 +15,7 @@ from app.adapters.ops.files import ROOT, load_config
 from app.adapters.running.runners.web import WebRunner
 from app.domain.model import Step, TestCase
 from test_dashboard import server  # noqa: F401
-from test_platform import PASSWORD, SOURCE, app, db  # noqa: F401  (fixtures)
+from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 HEADERS = {"X-Requested-With": "tap"}
 
@@ -296,4 +296,34 @@ def test_dark_theme_survives_reload_and_messages_are_popups(server, db):  # noqa
         page.get_by_role("button", name="Yeni test").click()
         expect(page.get_by_label("Ortam", exact=True)).to_have_count(1)  # tek ortam kutusu
         expect(page.get_by_label("Senaryo adı")).to_have_count(1)
+        browser.close()
+
+
+def test_long_lists_are_paged_and_searchable(server, app, db):  # noqa: F811
+    admin = client(app, "admin")
+    for number in range(30):
+        source = SOURCE.replace("Login başarılı", f"Senaryo {number:02}")
+        assert admin.post("/api/tests", json={"source": source}).status_code == 201
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="msedge")
+        page = browser.new_page(viewport={"width": 1400, "height": 800})
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        # Testler: kendi süzgeçleri var; yalnız sayfalama eklendi
+        page.get_by_role("link", name="Testler").click()
+        rows = page.locator("tbody tr")
+        expect(rows).to_have_count(25)
+        page.get_by_role("button", name="Sonraki sayfa").click()
+        expect(rows).to_have_count(5)
+        page.get_by_label("Test ara").fill("Senaryo 07")  # süzgeç ilk sayfaya döndürür
+        expect(rows).to_have_count(1)
+        # ortak tablo (denetim kaydı): arama ve sayfalama birlikte
+        page.get_by_role("link", name="Denetim kaydı").click()
+        expect(rows).to_have_count(25)
+        page.get_by_label("Tabloda ara").fill("böyle bir kayıt yok")
+        expect(page.get_by_text("Aramaya uyan kayıt yok.")).to_be_visible()
+        page.get_by_label("Tabloda ara").fill("")
+        expect(rows).to_have_count(25)
         browser.close()

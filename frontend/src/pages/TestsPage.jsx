@@ -17,7 +17,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, bar } from "../components/ui.jsx";
+import { Choice, bar, usePages } from "../components/ui.jsx";
 import { Message } from "../components/messages.jsx";
 
 const KINDS = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
@@ -61,6 +61,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
     sorting.set("tests", { column, direction: order?.column === column ? -order.direction : 1 });
     redraw((n) => n + 1);
   };
+  const [visible, pager] = usePages(rows, [search, priority, filters.kind, project, screen].join("|"));
   const mark = (ids, on) => setChosen((old) => {
     const next = new Set(old);
     ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
@@ -150,7 +151,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((t) => (
+                {visible.map((t) => (
                   <TableRow key={t.id} hover selected={chosen.has(t.id)}>
                     {canDesign && (
                       <TableCell padding="checkbox">
@@ -181,6 +182,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
             </Table>
           </TableContainer>
         )}
+        {pager}
       </Paper>
     </Box>
   );

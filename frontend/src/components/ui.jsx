@@ -9,6 +9,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
+import TablePagination from "@mui/material/TablePagination";
 import TableRow from "@mui/material/TableRow";
 import TableSortLabel from "@mui/material/TableSortLabel";
 import TextField from "@mui/material/TextField";
@@ -58,27 +59,54 @@ export function useProjectFilter(filters, projects, rows) {
   return { matches, controls };
 }
 
+const PAGE_ROWS = 25;
+const SEARCH_FROM = 10; // bundan kısa listede arama kutusu yer kaplamasın
+
+// Tarayıcıdaki sayfalama; "of" (süzgeç) değişince ilk sayfaya döner.
+export function usePages(rows, of = "") {
+  const [at, setAt] = useState({ of, page: 0 });
+  const page = Math.min(at.of === of ? at.page : 0, Math.max(0, Math.ceil(rows.length / PAGE_ROWS) - 1));
+  const pager = rows.length > PAGE_ROWS && (
+    <TablePagination component="div" count={rows.length} page={page} rowsPerPage={PAGE_ROWS} rowsPerPageOptions={[]}
+      onPageChange={(_, next) => setAt({ of, page: next })} labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}`}
+      getItemAriaLabel={(type) => (type === "next" ? "Sonraki sayfa" : "Önceki sayfa")} sx={{ flexShrink: 0 }} />
+  );
+  return [rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS), pager];
+}
+
 // columns: başlık adları; rows: { key, cells: [{ text, node }] }. Sıralama seçimi sayfa yenilense de kalır.
-export function DataTable({ id, columns, rows, empty, sorting, compare, actions, select }) {
+// search={false}: sayfanın kendi arama kutusu varsa.
+export function DataTable({ id, columns, rows, empty, sorting, compare, actions, select, search = true }) {
   const [, redraw] = useState(0);
+  const [wanted, setWanted] = useState("");
   const order = sorting.get(id);
   const column = order ? columns.indexOf(order.column) : -1;
-  const sorted = column < 0 ? rows : [...rows].sort((a, b) => order.direction * compare(String(a.cells[column].text), String(b.cells[column].text)));
+  const searchable = search && rows.length > SEARCH_FROM;
+  const found = searchable && wanted.trim()
+    ? rows.filter((r) => lower(r.cells.map((c) => c.text).join(" ")).includes(lower(wanted.trim()))) : rows;
+  const sorted = column < 0 ? found : [...found].sort((a, b) => order.direction * compare(String(a.cells[column].text), String(b.cells[column].text)));
   const sortBy = (name) => {
     sorting.set(id, { column: name, direction: order?.column === name ? -order.direction : 1 });
     redraw((n) => n + 1);
   };
+  const [shown, pager] = usePages(sorted, wanted);
   if (!rows.length) return <Typography color="text.secondary" sx={{ p: 1 }}>{empty}</Typography>;
   return (
+    <>
+    {searchable && (
+      <TextField size="small" value={wanted} onChange={(e) => setWanted(e.target.value)} placeholder="Tabloda ara"
+        slotProps={{ htmlInput: { "aria-label": "Tabloda ara" } }} sx={{ flexShrink: 0 }} />
+    )}
+    {!found.length && <Typography color="text.secondary" sx={{ p: 1 }}>Aramaya uyan kayıt yok.</Typography>}
     <TableContainer sx={{ flex: 1, minHeight: 0 }}>
       <Table size="small" stickyHeader>
         <TableHead>
           <TableRow>
             {select && (
               <TableCell padding="checkbox">
-                <Checkbox size="small" checked={rows.every((r) => select.chosen.has(r.key))}
-                  indeterminate={rows.some((r) => select.chosen.has(r.key)) && !rows.every((r) => select.chosen.has(r.key))}
-                  onChange={(e) => select.mark(rows.map((r) => r.key), e.target.checked)}
+                <Checkbox size="small" checked={found.length > 0 && found.every((r) => select.chosen.has(r.key))}
+                  indeterminate={found.some((r) => select.chosen.has(r.key)) && !found.every((r) => select.chosen.has(r.key))}
+                  onChange={(e) => select.mark(found.map((r) => r.key), e.target.checked)}
                   slotProps={{ input: { "aria-label": "Tümünü seç" } }} />
               </TableCell>
             )}
@@ -92,7 +120,7 @@ export function DataTable({ id, columns, rows, empty, sorting, compare, actions,
           </TableRow>
         </TableHead>
         <TableBody>
-          {sorted.map((row) => (
+          {shown.map((row) => (
             <TableRow key={row.key} hover selected={Boolean(select?.chosen.has(row.key))}>
               {select && (
                 <TableCell padding="checkbox">
@@ -107,6 +135,8 @@ export function DataTable({ id, columns, rows, empty, sorting, compare, actions,
         </TableBody>
       </Table>
     </TableContainer>
+    {pager}
+    </>
   );
 }
 

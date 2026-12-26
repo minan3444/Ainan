@@ -128,3 +128,4 @@
 [26.12] 124 Projeler formunda ekip secimi ve ekran adlari (products.screens) | 326 test gecti | Claude
 [26.12] 125 Test bilgileri taslagin ustunde, tek ortam kutusu, Projeler formu acilir panelde, koyu tema yenileme hatasi, mesajlar tek bilesenden (messages.jsx) | 327 test gecti | Claude
 [26.12] 126 Robot denetimi sayfasi (202) gercek sayfa sayilmiyor; modele yazilan talimat kullaniciya gosterilmiyor (Amazon taslak hatasi) | 327 test gecti | Claude
+[26.12] 127 Tablolarda sayfalama (25) ve arama; Testler listesinde sayfalama. Data Grid guvenlik politikasi yuzunden kullanilmadi | tam paket | Claude

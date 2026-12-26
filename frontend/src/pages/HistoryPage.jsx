@@ -103,7 +103,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
           {chosen.size > 0 && <Button size="small" variant="contained" color="error" onClick={eraseChosen}>{`Seçilenleri sil (${chosen.size})`}</Button>}
         </Box>
         {data && (
-          <DataTable key={String(data.single)} id={data.single ? "history-runs" : "history-batches"} sorting={sorting} compare={compare}
+          <DataTable key={String(data.single)} search={false} id={data.single ? "history-runs" : "history-batches"} sorting={sorting} compare={compare}
             columns={data.single ? ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre", "Rapor"] : ["Plan / set", "Sonuç", "Başlatan", "Zaman", "Rapor"]}
             actions={Boolean(remove)} select={remove && { chosen, mark }} rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
         )}

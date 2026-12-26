@@ -64,7 +64,7 @@ export default function ProjectsPage({ projects, current, teamColumn, sorting, c
         <Paper component="section" className="panel">
           <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Proje adı ile ara"
             slotProps={{ htmlInput: { "aria-label": "Proje ara" } }} />
-          <DataTable id="projects" columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar"]} rows={rows} actions
+          <DataTable id="projects" search={false} columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar"]} rows={rows} actions
             sorting={sorting} compare={compare} empty="Proje bulunamadı." />
         </Paper>
       </div>
