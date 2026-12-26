@@ -3,6 +3,7 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { createRoot } from "react-dom/client";
 import AuditPage from "./AuditPage.jsx";
 import BatchPage from "./BatchPage.jsx";
+import BlocksPage from "./BlocksPage.jsx";
 import Desk from "./Desk.jsx";
 import DevicesPage from "./DevicesPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
@@ -32,7 +33,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
-  settings: SettingsPage, integrations: IntegrationsPage };
+  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage };
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.

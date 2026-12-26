@@ -482,20 +482,9 @@ async function blocksPage(id) {
   const blocks = await api("/blocks");
   const current = blocks.find((b) => String(b.id) === id);
   const steps = current ? structuredClone(current.steps) : [];
-  const notice = h("p", { class: "notice", role: "alert" });
-  const name = h("input", { value: current?.name, placeholder: "ör. Giriş yap" });
-  const save = action(notice, async () => {
-    await api(current ? `/blocks/${current.id}` : "/blocks", current ? "PUT" : "POST", { name: name.value, steps });
-    if (location.hash === "#/blocks") render(); else location.hash = "#/blocks";
+  return mountPage("blocks", {
+    blocks: blocks.map((b) => ({ ...b, team: teamName(b.team_id) })), current,
+    editor: can("designer") && stepsEditor(steps, [], false),
+    onSave: (name) => saveItem("blocks", current)({ name, steps }),
   });
-  return [
-    head("Ortak adımlar"),
-    h("p", { class: "muted" }, "Sık tekrarlanan adımları bir kez yazın; senaryolarda \"Ortak adım kullan\" ile çağırın. Bloğu değiştirince kullanan tüm senaryolar güncellenir."),
-    notice,
-    panel(null, table(["Blok", ...teamHead(), "Adım sayısı"],
-      blocks.map((b) => [h("a", { href: `#/blocks/${b.id}` }, b.name), ...teamCell(b.team_id), b.steps.length]), "Henüz blok yok.")),
-    can("designer") && panel(current ? `Bloğu düzenle: ${current.name}` : "Yeni blok",
-      field("Blok adı", name), stepsEditor(steps, [], false),
-      h("p", {}, h("button", { class: "primary", onclick: save }, "Bloğu kaydet"))),
-  ];
 }

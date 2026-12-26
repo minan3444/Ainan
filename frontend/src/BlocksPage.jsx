@@ -1,0 +1,41 @@
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Link from "@mui/material/Link";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { useState } from "react";
+import { Card } from "./sections.jsx";
+import { DataTable, Dom, Header, useAttempt } from "./ui.jsx";
+
+// Adım düzenleyicisi test düzenleyiciyle ortaktır; app.js hazır öğe olarak verir.
+export default function BlocksPage({ blocks, current, editor, teamColumn, sorting, compare, canDesign, onSave }) {
+  const [name, setName] = useState(current?.name || "");
+  const [error, attempt] = useAttempt();
+  const rows = blocks.map((b) => ({
+    key: b.id,
+    cells: [
+      { text: b.name, node: <Link href={`#/blocks/${b.id}`} underline="hover">{b.name}</Link> },
+      ...(teamColumn ? [{ text: b.team }] : []),
+      { text: b.steps.length },
+    ],
+  }));
+  return (
+    <>
+      <Header title="Ortak adımlar" />
+      <Typography color="text.secondary">
+        Sık tekrarlanan adımları bir kez yazın; senaryolarda "Ortak adım kullan" ile çağırın. Bloğu değiştirince kullanan tüm senaryolar güncellenir.
+      </Typography>
+      {error}
+      <Card title="Bloklar">
+        <DataTable id="blocks" columns={["Blok", ...(teamColumn ? ["Ekip"] : []), "Adım sayısı"]} rows={rows} sorting={sorting} compare={compare} empty="Henüz blok yok." />
+      </Card>
+      {canDesign && (
+        <Card title={current ? `Bloğu düzenle: ${current.name}` : "Yeni blok"}>
+          <TextField size="small" label="Blok adı" placeholder="ör. Giriş yap" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <Dom node={editor} />
+          <Box><Button variant="contained" onClick={attempt(() => onSave(name))}>Bloğu kaydet</Button></Box>
+        </Card>
+      )}
+    </>
+  );
+}

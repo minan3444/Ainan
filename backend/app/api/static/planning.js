@@ -4,31 +4,6 @@ const unique = (values) => [...new Set(values)].filter(Boolean).sort((a, b) => a
 const options = (items, empty) => [empty != null && h("option", { value: "" }, empty),
   ...items.map(([value, label]) => h("option", { value }, label))];
 
-function checklist(items, selected) {
-  const boxes = items.map(([id, label]) => {
-    const box = h("input", { type: "checkbox", value: id });
-    box.checked = selected.includes(id);
-    return { id, box, row: h("label", { class: "check" }, box, label) };
-  });
-  const list = h("div", { class: "checklist" }, boxes.map((b) => b.row));
-  let node = list;
-  if (items.length > 8) { // uzun listelerde arama ve toplu seçim
-    const search = h("input", { "aria-label": "Listede ara", placeholder: "Listede ara" });
-    search.addEventListener("input", () => {
-      const words = search.value.toLocaleLowerCase("tr");
-      boxes.forEach((b) => { b.row.hidden = !b.row.textContent.toLocaleLowerCase("tr").includes(words); });
-    });
-    const mark = (value) => () => boxes.filter((b) => !b.row.hidden).forEach((b) => { b.box.checked = value; });
-    node = h("div", { class: "picker" }, h("div", { class: "actions" }, search,
-      h("button", { type: "button", onclick: mark(true) }, "Görünenleri seç"),
-      h("button", { type: "button", onclick: mark(false) }, "Görünenleri bırak")), list);
-  }
-  return {
-    node,
-    values: () => boxes.filter((b) => b.box.checked).map((b) => b.id),
-  };
-}
-
 // Kaydet / çalıştır düğmelerinin ortak hata gösterimi
 function action(notice, task) {
   return async () => {
