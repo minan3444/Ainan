@@ -237,3 +237,27 @@ def test_selected_tests_run_from_the_list_in_one_step(server, db):  # noqa: F811
         expect(page.get_by_text("Kuru koşum (değiştirmeden dene)")).to_be_hidden()
         assert not errors
         browser.close()
+
+
+def test_type_tabs_separate_web_api_and_mobile(server, db):  # noqa: F811
+    with db.begin() as session:
+        repository.save_test(session, SOURCE, "admin")
+        repository.save_test(session, "name: Servis\nplatform: api\nsteps:\n- action: assert_response\n  url: http://a/x\n", "admin")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.goto(f"{server}/#/tests")
+        expect(page.get_by_role("tab", name="Tümü (2)")).to_have_attribute("aria-selected", "true")
+        page.get_by_role("tab", name="API (1)").click()
+        expect(page.get_by_role("link", name="Servis")).to_be_visible()
+        expect(page.get_by_role("link", name="Login başarılı")).to_be_hidden()
+        page.get_by_role("tab", name="Mobil (0)").click()
+        expect(page.get_by_text("Test bulunamadı.")).to_be_visible()
+        assert not errors
+        browser.close()

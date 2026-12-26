@@ -128,7 +128,7 @@ function meter(percent) {
 }
 
 const filters = { days: "14", environment: "", screen: "" };
-const listFilters = { project: "", screen: "" }; // testler, setler ve planlar aynı seçimi kullanır
+const listFilters = { project: "", screen: "", kind: "" }; // testler, setler ve planlar aynı seçimi kullanır
 
 // Uzun dönemlerde sütunlar okunabilsin diye günler haftalara toplanır.
 function buckets(trend) {
@@ -343,8 +343,12 @@ async function testsPage() {
   };
   const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, proje, ekran veya etiket" });
   const priority = h("select", { "aria-label": "Öncelik süzgeci" }, options([["P1", "P1"], ["P2", "P2"], ["P3", "P3"]], "Tüm öncelikler"));
-  const kind = h("select", { "aria-label": "Tür süzgeci" }, options([["web", "Web"], ["api", "API"], ["mobile", "Mobil"]], "Tüm türler"));
-  [priority, kind].forEach((box) => box.addEventListener("change", () => filter()));
+  priority.addEventListener("change", () => filter());
+  // Tür sekmeleri: web, API ve mobil aynı ekranda ama ayrı listelerde.
+  const family = (test) => ["android", "ios"].includes(test.platform) ? "mobile" : test.platform;
+  const kinds = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
+  const tabs = kinds.map(([value, label]) => h("button", { type: "button", role: "tab", onclick: () => { listFilters.kind = value; filter(); } },
+    `${label} (${tests.filter((t) => !value || family(t) === value).length})`));
   const by = projectFilter(projects, tests.map((t) => ({ project_ids: t.project_id ? [t.project_id] : [], screens: [t.screen] })), () => filter());
   const count = h("span", { class: "muted" });
   const list = h("div");
@@ -383,8 +387,9 @@ async function testsPage() {
     const words = search.value.toLocaleLowerCase("tr");
     const shown = tests.filter((t) => by.matches(t.project_id ? [t.project_id] : [], [t.screen])
       && (!priority.value || t.priority === priority.value)
-      && (!kind.value || (["android", "ios"].includes(t.platform) ? "mobile" : t.platform) === kind.value)
+      && (!listFilters.kind || family(t) === listFilters.kind)
       && [t.code, t.name, t.project, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
+    tabs.forEach((tab, i) => tab.setAttribute("aria-selected", String(kinds[i][0] === listFilters.kind)));
     count.textContent = `${shown.length} / ${tests.length} test`;
     const every = h("input", { type: "checkbox", "aria-label": "Görünen testlerin hepsini seç" });
     every.checked = shown.length > 0 && shown.every((t) => chosen.has(t.id));
@@ -408,7 +413,8 @@ async function testsPage() {
       can("designer") && h("a", { href: "#/record" }, h("button", {}, "Kayıt ile oluştur")),
       can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
     notice,
-    h("div", { class: "actions" }, search, by.project, by.screen, priority, kind, count),
+    h("div", { class: "tabs", role: "tablist", "aria-label": "Test türü" }, tabs),
+    h("div", { class: "actions" }, search, by.project, by.screen, priority, count),
     designer && h("p", { class: "muted" }, "Birlikte koşmak istediğiniz testleri işaretleyin: set, plan ve koşum tek düğmeyle yapılır."),
     selection,
     panel(null, list),
