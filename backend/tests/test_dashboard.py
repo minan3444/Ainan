@@ -7,11 +7,11 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
-from app.adapters import repository
-from app.adapters.files import load_config
-from app.adapters.llm import OpenAICompatible
-from app.adapters.vault import Vault
-from app.adapters.worker import work
+from app.adapters.persistence import repository
+from app.adapters.ops.files import load_config
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import work
 from app.api.main import create_app
 from test_platform import PASSWORD, SOURCE, db  # noqa: F401  (db fixture)
 

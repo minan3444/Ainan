@@ -6,8 +6,9 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import library, security
-from app.adapters.db import Block, Environment, Project, User
+from app.adapters.access import security
+from app.adapters.persistence import library
+from app.adapters.persistence.db import Block, Environment, Project, User
 
 
 class EnvironmentBody(BaseModel):

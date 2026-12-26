@@ -3,12 +3,12 @@ from dataclasses import replace
 
 import pytest
 
-from app.adapters import repository, stats
-from app.adapters.db import AiDecision, RunStep
-from app.adapters.files import load_config
-from app.adapters.llm import LLMError, OpenAICompatible
-from app.adapters.vault import Vault
-from app.adapters.worker import run_one
+from app.adapters.persistence import repository, stats
+from app.adapters.persistence.db import AiDecision, RunStep
+from app.adapters.ops.files import load_config
+from app.adapters.assistant.llm import LLMError, OpenAICompatible
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import run_one
 from app.api.main import create_app
 from app.application.evaluate import evaluate_healing, patient
 from app.application.heal import propose

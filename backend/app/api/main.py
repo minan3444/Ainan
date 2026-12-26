@@ -14,19 +14,22 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, report, repository, retention, scope, security, stats
-from app.adapters.db import AuditEntry, Batch, LlmSettings, Project, Run, Test, User
-from app.adapters.files import Config, load_yaml, to_yaml
-from app.adapters.llm import LLMError
-from app.adapters.runners import checks
-from app.adapters.logs import log
-from app.adapters.vault import Vault
+from app.adapters.access import audit, directory, scope, security
+from app.adapters.assistant import ai
+from app.adapters.ops import report
+from app.adapters.persistence import planning as batches, repository, retention, stats
+from app.adapters.persistence.db import AuditEntry, Batch, LlmSettings, Project, Run, Test, User
+from app.adapters.ops.files import Config, load_yaml, to_yaml
+from app.adapters.assistant.llm import LLMError
+from app.adapters.running.runners import checks
+from app.adapters.ops.logs import log
+from app.adapters.access.vault import Vault
 from app.api import allowlist, integrations, agents, devices, recording, manage, planning, drafting, healing
 from app.api.throttle import LoginThrottle
 from app.domain.failure import CAUSES, likely_cause
 from app.domain.features import blocked
 from app.domain.model import test_code
-from app.adapters import integrations as integrations_store
+from app.adapters.connectors import integrations as integrations_store
 from app.application.run_test import PRECONDITION
 from tap_sdk import Registry
 

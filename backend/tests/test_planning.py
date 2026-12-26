@@ -1,6 +1,6 @@
 """Set, plan ve toplu koşum testleri."""
-from app.adapters.files import load_config
-from app.adapters.worker import run_one
+from app.adapters.ops.files import load_config
+from app.adapters.running.worker import run_one
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 

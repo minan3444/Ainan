@@ -9,10 +9,10 @@ import pytest
 from playwright.sync_api import expect, sync_playwright
 from sqlalchemy import select
 
-from app.adapters import integrations, notify
-from app.adapters.db import AuditEntry, Integration
-from app.adapters.files import load_config
-from app.adapters.vault import Vault
+from app.adapters.connectors import integrations, notify
+from app.adapters.persistence.db import AuditEntry, Integration
+from app.adapters.ops.files import load_config
+from app.adapters.access.vault import Vault
 from tap_sdk import Registry, RunFinished
 from test_dashboard import server  # noqa: F401
 from test_platform import PASSWORD, app, db  # noqa: F401  (fixtures)

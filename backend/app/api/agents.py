@@ -11,9 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
-from app.adapters import agents, notify, planning, plugins, report, scope
-from app.adapters.db import Agent, Batch, Plan, Run, User
-from app.adapters.files import Config
+from app.adapters.access import scope
+from app.adapters.connectors import notify, plugins
+from app.adapters.ops import report
+from app.adapters.persistence import planning
+from app.adapters.running import agents
+from app.adapters.persistence.db import Agent, Batch, Plan, Run, User
+from app.adapters.ops.files import Config
 from app.api import mcp
 from app.api.recording import AgentResult, Store
 from app.domain.model import StepResult

@@ -3,9 +3,9 @@ from dataclasses import replace
 
 from playwright.sync_api import expect
 
-from app.adapters.files import load_config
-from app.adapters.llm import OpenAICompatible
-from app.adapters.vault import Vault
+from app.adapters.ops.files import load_config
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.access.vault import Vault
 from app.api.main import create_app
 from app.application.generate import SPLIT, split_requirements
 from test_platform import client, db  # noqa: F401  (fixtures)

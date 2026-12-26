@@ -6,7 +6,7 @@ from contextlib import closing
 import pytest
 from sqlalchemy.engine import URL
 
-from app.adapters import backup
+from app.adapters.ops import backup
 from app.application.generate import _parse
 from app.domain.failure import likely_cause
 

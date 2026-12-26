@@ -4,7 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-from app.adapters import repository, security
+from app.adapters.access import security
+from app.adapters.persistence import repository
 from test_dashboard import server  # noqa: F401  (fixture: gerçek uvicorn sunucusu)
 from test_platform import PASSWORD, SOURCE, db  # noqa: F401
 

@@ -7,11 +7,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import inventory
-from app.adapters.db import Device, User
-from app.adapters.files import Config
-from app.adapters.logs import redact
-from app.adapters.runners.mobile import DriverError
+from app.adapters.persistence import inventory
+from app.adapters.persistence.db import Device, User
+from app.adapters.ops.files import Config
+from app.adapters.ops.logs import redact
+from app.adapters.running.runners.mobile import DriverError
 
 
 class DeviceBody(BaseModel):

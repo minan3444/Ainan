@@ -6,11 +6,12 @@ from playwright.sync_api import Error as BrowserError
 from pydantic import BaseModel, Field
 from yaml import YAMLError
 
-from app.adapters import audit, library, proposals
-from app.adapters.db import Environment, User
-from app.adapters.files import Config, parse_test, to_yaml
-from app.adapters.llm import LLMError
-from app.adapters.runners.web import WebRunner
+from app.adapters.access import audit
+from app.adapters.persistence import library, proposals
+from app.adapters.persistence.db import Environment, User
+from app.adapters.ops.files import Config, parse_test, to_yaml
+from app.adapters.assistant.llm import LLMError
+from app.adapters.running.runners.web import WebRunner
 from app.application.generate import MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
 
 

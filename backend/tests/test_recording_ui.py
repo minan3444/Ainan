@@ -12,11 +12,12 @@ import pytest
 import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
-from app.adapters import agent as agent_client, devices, inventory, recorder
-from app.adapters.worker import run_one
-from app.adapters.files import load_config, parse_test
-from app.adapters.mobile_recorder import elements, target_at
-from app.adapters.runners.mobile import DriverError
+from app.adapters.persistence import inventory
+from app.adapters.running import agent as agent_client, devices, recorder
+from app.adapters.running.worker import run_one
+from app.adapters.ops.files import load_config, parse_test
+from app.adapters.running.mobile_recorder import elements, target_at
+from app.adapters.running.runners.mobile import DriverError
 from app.api import recording
 from app.api.main import create_app
 from test_mobile import MOBILE, FakeAppium, appium, phone  # noqa: F401  (fixtures)
@@ -63,7 +64,7 @@ def device_app(app, db, tmp_path, monkeypatch):  # noqa: F811
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
     config = dataclasses.replace(load_config(), devices=phone(url), timeout_ms=1000)
-    from app.adapters.vault import Vault
+    from app.adapters.access.vault import Vault
     built = create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "master.key"))
     yield built, config
     built.state.recordings.close()

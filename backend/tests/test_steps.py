@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.files import load_config
-from app.adapters.runners.web import WebRunner
+from app.adapters.ops.files import load_config
+from app.adapters.running.runners.web import WebRunner
 from app.domain.model import Step
 
 FIXTURES = Path(__file__).parent / "fixtures"

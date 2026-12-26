@@ -30,7 +30,7 @@ def uses(found: set[str], prefixes) -> set[str]:
 
 def test_llm_sdk_is_imported_only_by_its_adapter():
     users = {p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if uses(imports(p), LLM_SDKS)}
-    assert users == {"adapters/llm.py"}
+    assert users == {"adapters/assistant/llm.py"}
 
 
 @pytest.mark.parametrize("layer,forbidden", [

@@ -7,10 +7,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from playwright.sync_api import expect, sync_playwright
 
-from app.adapters import execution, repository, worker
-from app.adapters.db import TestVersion
-from app.adapters.files import ROOT, load_config
-from app.adapters.runners.web import WebRunner
+from app.adapters.persistence import repository
+from app.adapters.running import execution, worker
+from app.adapters.persistence.db import TestVersion
+from app.adapters.ops.files import ROOT, load_config
+from app.adapters.running.runners.web import WebRunner
 from app.domain.model import Step, TestCase
 from test_dashboard import server  # noqa: F401
 from test_platform import PASSWORD, SOURCE, app, db  # noqa: F401  (fixtures)

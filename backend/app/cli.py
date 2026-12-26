@@ -34,18 +34,22 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.adapters import agent as agent_client
-from app.adapters import ai, audit, backup, database, directory, integrations, planning, plugins, report, repository, retention, security
-from app.adapters.db import Plan, Run, connect, migrate
-from app.adapters.llm import LLMError
-from app.adapters.recorder import record
-from app.adapters.execution import open_runner
-from app.adapters.files import ROOT, load_config, load_test
-from app.adapters.logs import log, redact, register_secret, run_id, setup_logging
-from app.adapters.vault import Vault
-from app.adapters.worker import run_one, start_workers
+from app.adapters.running import agent as agent_client
+from app.adapters.access import audit, directory, security
+from app.adapters.assistant import ai
+from app.adapters.connectors import integrations, plugins
+from app.adapters.ops import backup, report
+from app.adapters.persistence import database, planning, repository, retention
+from app.adapters.persistence.db import Plan, Run, connect, migrate
+from app.adapters.assistant.llm import LLMError
+from app.adapters.running.recorder import record
+from app.adapters.running.execution import open_runner
+from app.adapters.ops.files import ROOT, load_config, load_test
+from app.adapters.ops.logs import log, redact, register_secret, run_id, setup_logging
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import run_one, start_workers
 from app.api.main import create_app
-from app.adapters import license
+from app.adapters.access import license
 from app.application import evaluate
 from app.domain import features
 from app.application.run_test import run_test

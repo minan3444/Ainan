@@ -1,8 +1,8 @@
 """Genel bakış: süzgeçler, önceki dönem, kararsız / kalan / yavaş testler, süre."""
 from datetime import timedelta
 
-from app.adapters import repository, stats
-from app.adapters.db import Agent, now
+from app.adapters.persistence import repository, stats
+from app.adapters.persistence.db import Agent, now
 from test_platform import SOURCE, client, db, app  # noqa: F401  (fixtures)
 
 

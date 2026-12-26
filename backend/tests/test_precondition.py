@@ -1,6 +1,6 @@
 """Ön koşul: kalırsa test adımları koşmaz, temizlik yine çalışır, sonuç "hata"dır."""
-from app.adapters.execution import execute
-from app.adapters.files import load_config, parse_test
+from app.adapters.running.execution import execute
+from app.adapters.ops.files import load_config, parse_test
 from app.application.run_test import PRECONDITION, PreconditionFailed, run_test
 from app.domain.model import StepResult
 
@@ -56,7 +56,7 @@ def test_run_result_is_error_with_reason(tmp_path, monkeypatch):
 
     runner = Fake("Giris")
     runner.learned = {}
-    monkeypatch.setattr("app.adapters.execution.open_runner", contextmanager(lambda *args: (yield runner)))
+    monkeypatch.setattr("app.adapters.running.execution.open_runner", contextmanager(lambda *args: (yield runner)))
     job = {"source": CASE, "variables": {}, "blocks": {}, "row": 0, "known": {}}
     status, error, _, tries = execute(job, load_config(), tmp_path, lambda r: None)
     assert (status, tries) == ("error", 1)

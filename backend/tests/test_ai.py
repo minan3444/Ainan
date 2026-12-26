@@ -12,11 +12,11 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from app.adapters import ai
-from app.adapters.db import AuditEntry, LlmSettings
-from app.adapters.llm import Claude, Gemini, LLMError, OpenAICompatible
-from app.adapters.runners.web import WebRunner
-from app.adapters.vault import Vault
+from app.adapters.assistant import ai
+from app.adapters.persistence.db import AuditEntry, LlmSettings
+from app.adapters.assistant.llm import Claude, Gemini, LLMError, OpenAICompatible
+from app.adapters.running.runners.web import WebRunner
+from app.adapters.access.vault import Vault
 from app.application.generate import ATTEMPTS, draft_test
 from test_platform import app, client, db  # noqa: F401  (fixtures)
 

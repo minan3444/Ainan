@@ -10,13 +10,14 @@ from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
 
 from app import cli
-from app.adapters import audit, repository, security
-from app.adapters.db import AuditEntry, Base, Run, connect, migrate, now
-from app.adapters.files import load_config, load_yaml
-from app.adapters.vault import Vault
-from app.adapters.worker import run_one
+from app.adapters.access import audit, security
+from app.adapters.persistence import repository
+from app.adapters.persistence.db import AuditEntry, Base, Run, connect, migrate, now
+from app.adapters.ops.files import load_config, load_yaml
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import run_one
 from app.api.main import create_app
-from app.adapters.logs import redact
+from app.adapters.ops.logs import redact
 from test_run import ROOT
 
 PASSWORD = "test-only-password"

@@ -3,14 +3,14 @@ import dataclasses
 from datetime import datetime
 from xml.etree import ElementTree
 
-from app.adapters import planning
-from app.adapters.db import Plan
-from app.adapters.files import load_config
-from app.adapters.worker import run_one
+from app.adapters.persistence import planning
+from app.adapters.persistence.db import Plan
+from app.adapters.ops.files import load_config
+from app.adapters.running.worker import run_one
 from app.cli import main
 from test_platform import app, client, db  # noqa: F401  (fixtures)
 from sqlalchemy import select
-from app.adapters.db import TestVersion
+from app.adapters.persistence.db import TestVersion
 
 SOURCE = """name: veriyle
 screen: Giriş

@@ -7,8 +7,8 @@ from collections.abc import Callable
 
 from sqlalchemy import select
 
-from app.adapters import planning
-from app.adapters.db import Plan, Test
+from app.adapters.persistence import planning
+from app.adapters.persistence.db import Plan, Test
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 

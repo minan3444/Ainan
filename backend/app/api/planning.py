@@ -9,9 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import exists, false, func, not_, select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import planning, report
-from app.adapters import library
-from app.adapters.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
+from app.adapters.ops import report
+from app.adapters.persistence import planning
+from app.adapters.persistence import library
+from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
 from app.domain.model import test_code
 
 PAGE_SIZE = 25

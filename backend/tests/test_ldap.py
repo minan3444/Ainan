@@ -4,11 +4,11 @@ import dataclasses
 import pytest
 from ldap3 import MOCK_SYNC, Connection, Server
 
-from app.adapters import directory, security
-from app.adapters.directory import DirectorySettings
-from app.adapters.files import load_config
-from app.adapters.vault import Vault
-from app.adapters.worker import recheck_directory
+from app.adapters.access import directory, security
+from app.adapters.access.directory import DirectorySettings
+from app.adapters.ops.files import load_config
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import recheck_directory
 from app.api.main import create_app
 from test_platform import PASSWORD, client, db  # noqa: F401  (db fixture)
 

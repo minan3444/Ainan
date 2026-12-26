@@ -6,10 +6,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import integrations
-from app.adapters.db import User
-from app.adapters.files import Config
-from app.adapters.vault import Vault
+from app.adapters.connectors import integrations
+from app.adapters.persistence.db import User
+from app.adapters.ops.files import Config
+from app.adapters.access.vault import Vault
 
 
 class IntegrationBody(BaseModel):

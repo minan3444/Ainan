@@ -1,0 +1,139 @@
+"""Ortam, adım bloğu ve kullanıcı kayıtları (denetim izi ile)."""
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.adapters.access import audit, scope, security
+from app.adapters.persistence.db import Batch, Block, Environment, Plan, Product, Project, Run, Test, User
+from app.domain.model import Step
+
+
+def _named(db: Session, model, item_id: int | None, name: str):
+    item = model() if item_id is None else db.get(model, item_id)
+    if not item:
+        raise LookupError("kayıt bulunamadı")
+    # Ekibe ait kayıtlarda ad ekip içinde, diğerlerinde (ortam) genelde tekildir.
+    query = select(model).where(model.name == name).execution_options(all_teams=True)
+    if hasattr(model, "project_id"):
+        if item_id is None:
+            item.project_id = new_item_team(db)
+        query = query.where(model.project_id == item.project_id)
+    other = db.scalar(query)
+    if other and other.id != item_id:
+        raise ValueError("bu ad zaten kullanılıyor")
+    item.name = name
+    return item
+
+
+def new_item_team(db: Session) -> int:
+    """Yeni kaydın ekibi: seçili ekip; kapsam yoksa (CLI) ilk ekip."""
+    if team := scope.writing.get():
+        return team
+    teams = db.scalars(select(Project.id).order_by(Project.id).limit(2)).all()
+    if len(teams) == 1 or not scope.in_request.get():
+        return teams[0]
+    raise ValueError("önce bir ekip seçin")
+
+
+def save_team(db: Session, actor: str, name: str) -> Project:
+    if db.scalar(select(Project).where(Project.name == name.strip())):
+        raise ValueError("bu ekip zaten var")
+    team = Project(name=name.strip())
+    db.add(team)
+    db.flush()
+    audit.record(db, actor, "team.created", team_id=team.id, name=team.name)
+    return team
+
+
+def save_environment(db: Session, actor: str, environment_id: int | None, name: str,
+                     variables: dict[str, str]) -> Environment:
+    if not variables.get("base_url", "").startswith(("http://", "https://", "file://")):
+        raise ValueError("base_url http(s) adresi olmalı")
+    environment = _named(db, Environment, environment_id, name.strip())
+    environment.variables = variables
+    db.add(environment)
+    db.flush()
+    audit.record(db, actor, "environment.saved", environment_id=environment.id,
+                 base_url=variables["base_url"])
+    return environment
+
+
+def delete_environment(db: Session, actor: str, environment_id: int) -> None:
+    """Koşum veya plan kaydı olan ortam silinmez: geçmiş ve raporlar bozulmasın."""
+    environment = db.get(Environment, environment_id)
+    if not environment:
+        raise LookupError("ortam bulunamadı")
+    token = scope.visible.set(None)  # seçili ekipten bağımsız: başka ekibin kaydı da engeller
+    try:
+        for model, label in ((Plan, "plan"), (Batch, "toplu koşum"), (Run, "koşum")):
+            if db.scalar(select(model.id).where(model.environment_id == environment_id).limit(1)):
+                raise ValueError(f"bu ortamda {label} kaydı var; geçmiş korunduğu için silinemez")
+    finally:
+        scope.visible.reset(token)
+    if db.scalar(select(func.count()).select_from(Environment)) == 1:
+        raise ValueError("son ortam silinemez")
+    audit.record(db, actor, "environment.deleted", environment_id=environment.id, name=environment.name)
+    db.delete(environment)
+
+
+def save_block(db: Session, actor: str, block_id: int | None, name: str,
+               steps: list[dict]) -> Block:
+    parsed = [Step.model_validate(step) for step in steps]
+    if any(step.action == "use" for step in parsed):
+        raise ValueError("blok içinde başka blok kullanılamaz")
+    existing = db.get(Block, block_id) if block_id is not None else None
+    if existing and existing.name != name.strip():
+        raise ValueError("blok adı değiştirilemez (senaryolar bu adla çağırır)")
+    block = _named(db, Block, block_id, name.strip())
+    block.steps = [step.model_dump(exclude_none=True) for step in parsed]
+    db.add(block)
+    db.flush()
+    audit.record(db, actor, "block.saved", block_id=block.id, steps=len(parsed))
+    return block
+
+
+def save_product(db: Session, actor: str, product_id: int | None, name: str) -> Product:
+    if not name.strip():
+        raise ValueError("proje adı boş olamaz")
+    product = _named(db, Product, product_id, name.strip())
+    db.add(product)
+    db.flush()
+    audit.record(db, actor, "project.saved", project_id=product.id, name=product.name)
+    return product
+
+
+def delete_product(db: Session, actor: str, product_id: int) -> Product:
+    """Testler silinmez; yalnız proje bağlantıları kalkar."""
+    product = db.get(Product, product_id)
+    if not product:
+        raise LookupError("proje bulunamadı")
+    for test in db.scalars(select(Test).where(Test.product_id == product_id)):
+        test.product = None
+    audit.record(db, actor, "project.deleted", project_id=product.id, name=product.name)
+    db.delete(product)
+    return product
+
+
+def assign_product(db: Session, actor: str, test: Test, name: str) -> None:
+    """Boş ad bağlantıyı kaldırır; ekipte olmayan ad yeni proje olarak eklenir."""
+    name = name.strip()
+    found = name and db.scalar(select(Product).where(Product.project_id == test.project_id,
+                                                     Product.name == name))
+    if name and not found:
+        found = Product(project_id=test.project_id, name=name[:100])
+        db.add(found)
+        db.flush()
+        audit.record(db, actor, "project.saved", project_id=found.id, name=found.name)
+    test.product = found or None
+
+
+def add_user(db: Session, actor: str, username: str, password: str, role: str,
+             teams: list[int] | None = None) -> User:
+    user = security.create_user(db, username, password, role, teams)
+    db.flush()
+    audit.record(db, actor, "user.created", username=username, role=role)
+    return user
+
+
+def block_steps(db: Session, team: int) -> dict[str, list]:
+    return {block.name: block.steps
+            for block in db.scalars(select(Block).where(Block.project_id == team))}

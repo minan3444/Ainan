@@ -20,13 +20,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from yaml import YAMLError
 
-from app.adapters import audit, inventory
-from app.adapters.db import Agent, Environment, User
-from app.adapters.files import Config, load_yaml
-from app.adapters.logs import log, redact
-from app.adapters.mobile_recorder import MobileRecording
-from app.adapters.recorder import record, to_yaml
-from app.adapters.runners.mobile import DriverError
+from app.adapters.access import audit
+from app.adapters.persistence import inventory
+from app.adapters.persistence.db import Agent, Environment, User
+from app.adapters.ops.files import Config, load_yaml
+from app.adapters.ops.logs import log, redact
+from app.adapters.running.mobile_recorder import MobileRecording
+from app.adapters.running.recorder import record, to_yaml
+from app.adapters.running.runners.mobile import DriverError
 from app.domain.model import TestCase
 
 IDLE_SECONDS = 300          # mobil kayıtta işlem yoksa cihaz bırakılır

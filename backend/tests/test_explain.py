@@ -3,11 +3,11 @@ from dataclasses import replace
 
 from playwright.sync_api import expect
 
-from app.adapters.db import AiDecision
-from app.adapters.files import load_config
-from app.adapters.llm import OpenAICompatible
-from app.adapters.vault import Vault
-from app.adapters.worker import run_one
+from app.adapters.persistence.db import AiDecision
+from app.adapters.ops.files import load_config
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.access.vault import Vault
+from app.adapters.running.worker import run_one
 from app.api.main import create_app
 from app.application.explain import facts
 from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)

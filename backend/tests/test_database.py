@@ -7,8 +7,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from app.adapters import database
-from app.adapters.db import connect
+from app.adapters.persistence import database
+from app.adapters.persistence.db import connect
 from app.cli import main
 from test_run import ROOT
 
@@ -66,7 +66,7 @@ def test_schema_script_for_each_database(target, expected, capsys):
     if not find_spec(target.split("+")[1]) and target.startswith("postgresql"):
         pytest.skip("sürücü yok")
     config = Config(output_buffer=None)
-    config.set_main_option("script_location", str(ROOT / "backend/app/adapters/migrations"))
+    config.set_main_option("script_location", str(ROOT / "backend/app/adapters/persistence/migrations"))
     config.set_main_option("sqlalchemy.url", f"{target}://u:p@h/tap")
     command.upgrade(config, "head", sql=True)
     script = capsys.readouterr().out

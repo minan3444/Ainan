@@ -1,0 +1,182 @@
+"""Test kaydetme ve koşum kuyruğu."""
+import uuid
+from datetime import date, timedelta
+
+import yaml
+from sqlalchemy import delete, or_, select, update
+from sqlalchemy.orm import Session
+
+from app.adapters.access import audit
+from app.adapters.persistence import library
+from app.adapters.persistence.db import AuditLock, Environment, Project, Run, RunStep, Test, TestVersion, now
+from app.adapters.ops.files import expand, load_yaml, parse_test
+from app.domain.values import VARIABLE
+
+LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
+
+
+def seed(db: Session, demo_url: str) -> None:
+    if not db.scalar(select(Project).limit(1)):
+        db.add(Project(name="Varsayılan"))
+        db.flush()
+    if not db.scalar(select(Environment).limit(1)):
+        db.add(Environment(name="demo", variables={"base_url": demo_url}))
+
+
+def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
+              project: str | None = None) -> Test:
+    """Yapıyı doğrular ve yeni sürüm ekler. Değişkenler koşum anında çözülür."""
+    current = db.get(Test, test_id) if test_id is not None else None
+    if test_id is not None and not current:
+        raise LookupError("test bulunamadı")
+    team = current.project_id if current else library.new_item_team(db)
+    blocks = library.block_steps(db, team)
+    used = str(expand(load_yaml(source), blocks))
+    placeholders = {name: "x" for name in VARIABLE.findall(used)}
+    case = parse_test(source, placeholders, blocks=blocks)
+    if test_id is None:
+        test = Test(project_id=team, name=case.name)
+        db.add(test)
+    else:
+        test = current
+        test.name = case.name
+    test.screen = case.screen.strip()
+    test.priority, test.platform = case.priority, case.platform
+    test.tags = sorted({tag.strip() for tag in case.tags if tag.strip()})
+    test.requirements = sorted({r.strip().upper() for r in case.requirements if r.strip()})
+    if project is not None:  # None: dokunma
+        library.assign_product(db, actor, test, project)
+    number = test.versions[-1].number + 1 if test.versions else 1
+    test.versions.append(TestVersion(number=number, source=source, created_by=actor))
+    db.flush()
+    audit.record(db, actor, "test.saved", test_id=test.id, version=number)
+    return test
+
+
+def runnable(db: Session, test: Test) -> TestVersion | None:
+    """Çift onay açıksa en son ONAYLI sürüm, değilse en son sürüm."""
+    if not db.info.get("four_eyes"):
+        return test.versions[-1]
+    return next((v for v in reversed(test.versions) if v.approved_by), None)
+
+
+def source_of(db: Session, version: TestVersion) -> str:
+    return version.approved_source if db.info.get("four_eyes") else version.source
+
+
+def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
+    """Son sürümü onaylar. Yazan kendisi onaylayamaz; bloklar o anki haliyle sabitlenir."""
+    test = db.get(Test, test_id)
+    if not test:
+        raise LookupError("test bulunamadı")
+    version = test.versions[-1]
+    if version.number != number:
+        raise ValueError("test bu arada değişti; son sürümü inceleyin")
+    if version.created_by == actor:
+        raise ValueError("kendi değişikliğinizi onaylayamazsınız")
+    expanded = expand(load_yaml(version.source), library.block_steps(db, test.project_id))
+    version.approved_by = actor
+    version.approved_source = yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
+    audit.record(db, actor, "test.approved", test_id=test_id, version=number)
+    return test
+
+
+def quarantined(test: Test) -> bool:
+    return bool(test.quarantine_until and test.quarantine_until >= date.today().isoformat())
+
+
+def quarantine(db: Session, actor: str, test_id: int, days: int, reason: str, limit: int) -> Test:
+    """days=0 karantinayı kaldırır. Süre dolunca kendiliğinden biter."""
+    test = db.get(Test, test_id)
+    if not test:
+        raise LookupError("test bulunamadı")
+    if days and not limit:
+        raise ValueError("karantina kapalı (config/tap.yaml: quarantine_days)")
+    if days > limit:
+        raise ValueError(f"en çok {limit} gün verilebilir")
+    if days and len(reason.strip()) < 5:
+        raise ValueError("gerekçe yazın (en az 5 karakter)")
+    test.quarantine_until = (date.today() + timedelta(days=days - 1)).isoformat() if days else None
+    test.quarantine_reason = reason.strip() if days else None
+    audit.record(db, actor, "test.quarantined" if days else "test.released", test_id=test_id,
+                 until=test.quarantine_until, reason=test.quarantine_reason)
+    return test
+
+
+def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[Run]:
+    """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
+    test = db.get(Test, test_id)
+    if not test or not db.get(Environment, environment_id):
+        raise LookupError("test veya ortam bulunamadı")
+    version = runnable(db, test)
+    if not version:
+        raise ValueError(f"onaylı sürüm yok: {test.name}")
+    definition = load_yaml(source_of(db, version))
+    rows = len(definition.get("data") or [])
+    runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
+                project_id=test.project_id, quarantined=quarantined(test),
+                account_pool=definition.get("account") or None,
+                requested_by=actor, data_row=row, platform=definition.get("platform", "web")) for row in (range(rows) if rows else [None])]
+    db.add_all(runs)
+    for run in runs:
+        audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
+    return runs
+
+
+def account_of(run: Run, accounts: dict) -> dict | None:
+    """Koşuma ayrılan kullanıcı: ad ve parolanın SIR ADI (parola değil)."""
+    return next(({"user": user, "password": secret} for user, secret in accounts.get(run.account_pool, ())
+                 if user == run.account), None)
+
+
+def claim_next(db: Session, targets: tuple[str, ...] = ("",),
+               agent_id: int | None = None,
+               platforms: list[str] | None = None,
+               accounts: dict | None = None) -> Run | None:
+    """Yarım kalan işleri geri alır, sıradakini işaretler."""
+    stale = select(Run).where(Run.status == "running", Run.lease_until < now())
+    for run in db.scalars(stale):
+        if run.attempts < MAX_ATTEMPTS:
+            run.status, run.agent_id = "queued", None
+            run.steps.clear()
+        else:
+            run.status, run.finished_at = "error", now()
+            run.error = "koşum iki kez yarım kaldı"
+    db.flush()
+    # Koşullu güncelleme: aynı işi iki worker alamaz (her veritabanında çalışır).
+    wanted = Run.target.in_([t for t in targets if t])
+    if "" in targets:  # Oracle boş metni NULL saklar
+        wanted = or_(wanted, Run.target.is_(None), Run.target == "")
+    accounts, busy = accounts or {}, {}
+    if accounts:
+        # Satır kilidi: iki worker aynı test kullanıcısını ayıramaz (işlem bitene kadar sürer).
+        db.execute(update(AuditLock).where(AuditLock.id == 1).values(writes=AuditLock.writes + 1))
+        for pool, user in db.execute(select(Run.account_pool, Run.account).where(
+                Run.status == "running", Run.account.is_not(None))):
+            busy.setdefault(pool, set()).add(user)
+    full = [pool for pool, entries in accounts.items()
+            if entries and {user for user, _ in entries} <= busy.get(pool, set())]
+    platforms = list(platforms or ["web"])
+    if "web" in platforms:  # API testi için tarayıcı bile gerekmez; web koşan herkes alır
+        platforms.append("api")
+    queued = select(Run.id).where(or_(Run.account_pool.is_(None), Run.account_pool.not_in(full)),
+                                  Run.status == "queued", wanted, Run.platform.in_(platforms)).order_by(
+        Run.created_at).limit(5)
+    for run_id in db.scalars(queued).all():
+        taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(
+            status="running", attempts=Run.attempts + 1, lease_until=now() + LEASE,
+            started_at=now(),
+            agent_id=agent_id))
+        if taken.rowcount == 1:
+            run = db.get(Run, run_id, populate_existing=True)
+            run.account = next((user for user, _ in accounts.get(run.account_pool, ())
+                                if user not in busy.get(run.account_pool, set())), None)
+            return run
+    return None
+
+
+def save_step(db: Session, run_id: str, fields: dict) -> None:
+    """İlk adım yeniden geldiyse test baştan deneniyor: eski adımlar silinir."""
+    if fields["number"] == 1:
+        db.execute(delete(RunStep).where(RunStep.run_id == run_id))
+    db.merge(RunStep(run_id=run_id, **fields))

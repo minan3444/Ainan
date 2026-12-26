@@ -1,10 +1,10 @@
 """Adım blokları, ortam ve kullanıcı yönetimi."""
 from sqlalchemy import select
 
-from app.adapters import repository
-from app.adapters.db import Environment
-from app.adapters.files import load_config
-from app.adapters.worker import run_one
+from app.adapters.persistence import repository
+from app.adapters.persistence.db import Environment
+from app.adapters.ops.files import load_config
+from app.adapters.running.worker import run_one
 from test_platform import SOURCE as PLAIN
 from test_platform import PASSWORD, app, client, db  # noqa: F401  (fixtures)
 

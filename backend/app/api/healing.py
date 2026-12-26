@@ -2,8 +2,8 @@
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from app.adapters import proposals
-from app.adapters.db import HealingProposal, Run, Test, User
+from app.adapters.persistence import proposals
+from app.adapters.persistence.db import HealingProposal, Run, Test, User
 from app.application import explain
 from app.application.heal import ATTEMPTS, PROMPT_VERSION, propose
 from app.domain.failure import likely_cause

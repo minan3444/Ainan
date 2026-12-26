@@ -1,9 +1,9 @@
 """Uzak ajan ve pipeline kapısı: gerçek HTTP yerine test istemcisi, tarayıcı gerçek."""
 import pytest
 
-from app.adapters import agent as agent_client
-from app.adapters.files import load_config
-from app.adapters.worker import run_one
+from app.adapters.running import agent as agent_client
+from app.adapters.ops.files import load_config
+from app.adapters.running.worker import run_one
 from test_data_reports import SOURCE, make_plan
 from test_platform import app, client, db  # noqa: F401  (fixtures)
 

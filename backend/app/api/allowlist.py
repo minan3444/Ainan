@@ -6,9 +6,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.adapters import allowlist
-from app.adapters.db import AllowedHost, User
-from app.adapters.files import Config
+from app.adapters.access import allowlist
+from app.adapters.persistence.db import AllowedHost, User
+from app.adapters.ops.files import Config
 
 
 class Addresses(BaseModel):

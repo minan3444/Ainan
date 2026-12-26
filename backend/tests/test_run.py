@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.files import ROOT, load_config, load_test
-from app.adapters.runners.web import WebRunner
+from app.adapters.ops.files import ROOT, load_config, load_test
+from app.adapters.running.runners.web import WebRunner
 from app.application.run_test import run_test
 from app.cli import main
 from app.domain.policy import UrlPolicy

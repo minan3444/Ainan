@@ -3,7 +3,7 @@ import json
 
 import httpx
 
-from app.adapters.integrations import jira_report
+from app.adapters.connectors.integrations import jira_report
 from tap_sdk import RunFinished
 
 
