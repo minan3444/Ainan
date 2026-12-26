@@ -10,7 +10,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v3"
+PROMPT_VERSION = "draft_v4"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v2"
@@ -18,8 +18,11 @@ SPLIT = (Path(__file__).parent / "prompts" / f"{SPLIT_VERSION}.txt").read_text(e
 SCENARIOS = 8
 # Bilerek geniş: geçersiz adlı (ör. tireli) uydurma ifadeler de yakalanır.
 SECRET_REF = re.compile(r"\{\{\s*secret:[^}]*\}\}")
-CHANGES_PAGE = ("click", "press", "select", "back")  # bunlardan sonra sayfa bilinmez
-NEEDS_ELEMENT = ("click", "hover", "fill", "select", "press", "upload")
+# bunlardan sonra sayfa bilinmez
+CHANGES_PAGE = ("click", "double_click", "right_click", "drag", "check", "uncheck", "press", "select", "back",
+                "forward", "reload", "switch_window", "switch_frame", "close_window")
+NEEDS_ELEMENT = ("click", "double_click", "right_click", "drag", "check", "uncheck", "scroll_to", "hover",
+                 "fill", "select", "press", "upload")
 
 
 class MissingElement(ValueError):

@@ -47,6 +47,7 @@ Copy-Item .env.example .env
 .\tap init
 .\tap user yonetici --role admin
 .\tap serve
+# Sunucuyu yeniden başlatmak için: yeniden-baslat.cmd dosyasına çift tıklayın
 ```
 Tarayıcıda `http://127.0.0.1:8000`. Test edilecek adresler `config/tap.yaml` içindeki `allowed_hosts` listesine
 yazılmalıdır; liste varsayılan olarak boştur.

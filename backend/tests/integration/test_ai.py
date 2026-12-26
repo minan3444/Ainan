@@ -243,3 +243,16 @@ def test_page_is_read_once_and_busy_provider_is_retried(app, monkeypatch):  # no
     for _ in range(2):
         assert admin.post("/api/drafts", json={"sentence": "giriş görünsün", "environment_id": 1}).status_code == 200
     assert len(reads) == 1 and len(calls) == 3
+
+
+def test_failed_draft_is_logged_without_the_sentence(app, monkeypatch):  # noqa: F811
+    logged = []
+    monkeypatch.setattr("app.api.drafting.log.warning", lambda event, extra: logged.append((event, extra["data"])))
+    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, s, u: '{"missing": "Şube düğmesi"}')
+    admin = client(app, "admin")
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
+                                        "base_url": "http://localhost:11434/v1"})
+    reply = admin.post("/api/drafts", json={"sentence": "12345678901 yaz", "environment_id": 1})
+    assert reply.status_code == 422 and "CSS seçici" in reply.json()["detail"]
+    assert logged[0][0] == "draft_failed" and "Şube düğmesi" in logged[0][1]["missing"]
+    assert "12345678901" not in str(logged)

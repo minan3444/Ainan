@@ -74,3 +74,23 @@ def test_history_deletes_chosen_runs_together(app):  # noqa: F811
         page.get_by_role("button", name="Seçilenleri sil (2)").click()
         page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
         expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()
+
+
+def test_new_step_types_can_be_written_in_the_form(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Eylem 2", exact=True).select_option("switch_window")
+        expect(page.get_by_label("Değer 2", exact=True)).to_have_value("new")
+        page.get_by_label("Eylem 2", exact=True).select_option("assert_dialog")
+        page.get_by_label("Değer 2", exact=True).fill("Parola girin")
+        page.get_by_role("button", name="+ Adım ekle").nth(1).click()
+        page.get_by_label("Eylem 3", exact=True).select_option("dialog_answer")
+        expect(page.get_by_label("Cevap 3", exact=True)).to_have_value("accept")
+        page.get_by_label("Eylem 3", exact=True).select_option("close_window")
+        expect(page.get_by_label("Öğe 3", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="YAML görünümü").click()
+        expect(page.get_by_role("textbox").last).to_contain_text("assert_dialog")
+        assert not errors

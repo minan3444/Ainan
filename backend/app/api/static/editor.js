@@ -1,7 +1,27 @@
 // Senaryo ve adım bloğu editörü: YAML bilmeden form ile adım yazılır.
-const ACTIONS = { goto: "Sayfaya git", fill: "Alana yaz", click: "Tıkla", select: "Listeden seç", press: "Tuşa bas",
-  hover: "Üzerine gel", upload: "Dosya yükle", assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli",
-  assert_text: "Metni içermeli", assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı", assert_accessible: "Erişilebilirlik uygun olmalı", back: "Geri git", swipe: "Kaydır", use: "Ortak adım kullan" };
+const ACTIONS = {
+  // gezinme ve pencere
+  goto: "Sayfaya git", back: "Geri git", forward: "İleri git", reload: "Sayfayı yenile",
+  switch_window: "Pencereye geç", close_window: "Pencereyi kapat", switch_frame: "Çerçeveye (iframe) geç",
+  // işlemler
+  click: "Tıkla", double_click: "Çift tıkla", right_click: "Sağ tıkla", hover: "Üzerine gel", fill: "Alana yaz",
+  select: "Listeden seç", check: "İşaretle", uncheck: "İşareti kaldır", press: "Tuşa bas", upload: "Dosya yükle",
+  drag: "Sürükle bırak", scroll_to: "Öğeye kaydır", swipe: "Kaydır", wait: "Bekle (saniye)",
+  dialog_answer: "Sıradaki uyarı kutusunu yanıtla",
+  // doğrulamalar
+  assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli", assert_text: "Metni içermeli",
+  assert_not_text: "Metni içermemeli", assert_value: "Alanın değeri olmalı", assert_count: "Öğe sayısı olmalı",
+  assert_enabled: "Etkin olmalı", assert_disabled: "Pasif olmalı", assert_checked: "İşaretli olmalı",
+  assert_unchecked: "İşaretsiz olmalı", assert_dialog: "Uyarı kutusunda yazmalı", assert_title: "Sayfa başlığı içermeli",
+  assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı",
+  assert_accessible: "Erişilebilirlik uygun olmalı", use: "Ortak adım kullan" };
+// yalnız değer isteyen / hiçbir alan istemeyen adımlar
+const VALUE_ONLY = { wait: "Kaç saniye (1-30)", switch_window: "new (yeni), main (ilk) veya adresin / başlığın parçası",
+  switch_frame: "iframe CSS seçicisi veya main", assert_dialog: "Uyarı kutusundaki yazı", assert_title: "Başlığın içereceği metin",
+  assert_url: "Adresin içereceği metin" };
+const NO_FIELD = ["back", "forward", "reload", "close_window"];
+const DIALOG_ANSWERS = [["accept", "Tamam"], ["dismiss", "İptal"]];
+const VALUE_NAMES = { new: "yeni pencere", main: "ilk pencere", accept: "Tamam", dismiss: "İptal" };
 const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
@@ -24,10 +44,11 @@ function readableStep(step) {
     what = TARGET_NOUN[kind] ? `“${name}” ${TARGET_NOUN[kind]}` : `${kind}: ${name}`;
     if (target.nth != null && target.nth !== "") what += ` (sıra ${target.nth})`;
   }
-  const extra = url || value || "";
+  const extra = url || (["switch_window", "switch_frame", "dialog_answer"].includes(action) && VALUE_NAMES[value]) || value || "";
   return [ACTIONS[action] || action, [what, extra].filter(Boolean).join(" → ")].filter(Boolean).join(": ");
 }
-const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)" };
+const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
+  drag: "Bırakılacak yerin yazısı", assert_value: "Değer", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
 const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 
 function targetKind(target = {}) {
@@ -38,12 +59,14 @@ function targetKind(target = {}) {
 function newStep(action, blocks) {
   if (action === "goto") return { action, url: "{{base_url}}" };
   if (action === "use") return { action, value: blocks[0].name };
-  if (action === "assert_url" || action === "assert_screenshot") return { action, value: "" };
+  if (action in VALUE_ONLY || action === "assert_screenshot") return { action, value: action === "switch_window" ? "new" : "" };
   if (action === "assert_accessible") return { action, value: "serious" };
-  if (action === "back") return { action };
+  if (NO_FIELD.includes(action)) return { action };
+  if (action === "dialog_answer") return { action, value: "accept" };
   if (action === "assert_response") return { action, url: "{{base_url}}" };
   if (action === "swipe") return { action, value: "up" };
-  const step = { action, target: ["fill", "select", "upload"].includes(action) ? { label: "" } : { role: "button" } };
+  const labelled = ["fill", "select", "upload", "check", "uncheck", "assert_value", "assert_checked", "assert_unchecked"];
+  const step = { action, target: labelled.includes(action) ? { label: "" } : { role: "button" } };
   if (action === "press") step.value = "Enter";
   else if (action in VALUE_HINT) step.value = "";
   return step;
@@ -53,7 +76,7 @@ const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
   steps: [{ action: "goto", url: "{{base_url}}" }, { action: "assert_visible", target: { text: "Giriş" } }] });
 
 // Ekranlar frontend/src/EditorPage.jsx ve BlocksPage.jsx ile çizilir; veriyi burası verir.
-const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, VALUE_HINT, targetKind, newStep };
+const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, VALUE_HINT, VALUE_ONLY, NO_FIELD, DIALOG_ANSWERS, targetKind, newStep };
 
 async function editorPage(id) {
   const [test, blocks, projects, environments] = await Promise.all([

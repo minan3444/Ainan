@@ -11,6 +11,7 @@ from app.adapters.access import audit
 from app.adapters.persistence import library, proposals
 from app.adapters.persistence.db import Environment, User
 from app.adapters.ops.files import Config, parse_test, to_yaml
+from app.adapters.ops.logs import log
 from app.adapters.assistant.llm import LLMError
 from app.adapters.running.runners.web import WebRunner
 from app.application.generate import MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
@@ -94,6 +95,12 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             return (f"Yalnız seçili ortamın sayfasına bakıldı ({environment.name}: {url}). Başka bir site için "
                     "o adresle bir ortam seçin.")
 
+    def failed(exc: ValueError, page: str):
+        """Cümle ve girilen değerler yazılmaz; doğrulama iletisi değer taşıyabildiği için yalnız eksik öğe adı."""
+        missing = re.sub(r"\d{4,}", "***", str(exc)) if isinstance(exc, MissingElement) else None
+        log.warning("draft_failed", extra={"data": {"reason": type(exc).__name__, "missing": missing,
+                                                     "page_chars": len(page), "page_cut": len(page) >= 8000}})
+
     @routes.post("")
     def create_draft(body: DraftRequest, user: User = require("designer")):
         model, found = provider(), None
@@ -101,8 +108,11 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         try:
             found = draft(model, body.sentence, page)
         except MissingElement as exc:
-            raise HTTPException(422, f"{exc}. {where(body.environment_id)}") from None
+            failed(exc, page)
+            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Düğme yazı yerine resimse adı "
+                                     "okunamaz; o adımı formdan \"CSS seçici\" ile yazın.") from None
         except ValueError as exc:
+            failed(exc, page)
             raise HTTPException(422, str(exc)) from None
         finally:
             record(user, model.model, PROMPT_VERSION, bool(found))
@@ -125,6 +135,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                 found = draft(model, sentence, page)
                 results.append({"sentence": sentence, **found})
             except ValueError as exc:
+                failed(exc, page)
                 results.append({"sentence": sentence, "error": str(exc)})
             finally:
                 record(user, model.model, PROMPT_VERSION, bool(found))

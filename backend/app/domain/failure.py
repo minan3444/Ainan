@@ -10,7 +10,7 @@ RULES = (
                        "appium", "connection")),
     ("Seçici belirsiz", ("strict mode violation", "öğe eşleşti")),
     ("Beklenen sonuç farklı", ("to have url", "to contain text", "to be hidden", "beklenen durum",
-                               "beklenen metin")),
+                               "beklenen metin", "uyarı kutusu")),
     ("Öğe bulunamadı (arayüz değişmiş veya açılır pencere olabilir)",
      ("to be visible", "waiting for", "timeout")),
 )

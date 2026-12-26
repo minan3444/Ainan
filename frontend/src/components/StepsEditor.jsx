@@ -43,6 +43,8 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pic
   const set = (key) => (v) => { step[key] = v; };
 
   const fields = () => {
+    if (kit.NO_FIELD.includes(step.action)) return null;
+    if (step.action in kit.VALUE_ONLY) return input("Değer", step.value, set("value"), kit.VALUE_ONLY[step.action]);
     switch (step.action) {
       case "goto":
         return (<>{input("Adres", step.url, set("url"), "Adres")}
@@ -50,7 +52,9 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pic
             (on) => { if (on) step.close_popups = true; else delete step.close_popups; })}</>);
       case "assert_screenshot": return input("Referans adı", step.value, set("value"), "Referans görüntü adı (ör. ana-sayfa)");
       case "assert_accessible": return choose("Düzey", LEVELS, step.value, set("value"));
-      case "assert_url": return input("Değer", step.value, set("value"), "Adresin içereceği metin");
+      case "dialog_answer": // soru kutusuna yazılacak metin YAML'dan verilebilir; listede korunur
+        return choose("Cevap", kit.DIALOG_ANSWERS.some(([v]) => v === step.value) ? kit.DIALOG_ANSWERS
+          : [...kit.DIALOG_ANSWERS, [step.value, step.value]], step.value, set("value"));
       case "assert_response":
         return (<>{choose("Yöntem", METHODS, step.method || "GET", set("method"))}
           {input("Adres", step.url, set("url"), "Adres")}
@@ -61,7 +65,6 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pic
             slotProps={{ htmlInput: { "aria-label": `Başlıklar ${n}`, spellCheck: false, readOnly } }} />
           {optional("status", "Durum kodu", "200", Number)}
           {optional("value", "Yanıtta geçmeli", "Yanıtta geçmeli")}</>);
-      case "back": return <Muted>önceki ekrana döner</Muted>;
       case "swipe": return choose("Yön", kit.SWIPES, step.value, set("value"));
       case "use": return choose("Blok", blocks.map((b) => [b.name, b.name]), step.value, set("value"));
       default: {

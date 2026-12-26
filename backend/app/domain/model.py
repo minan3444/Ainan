@@ -37,14 +37,24 @@ FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"t
           "select": {"target", "value"}, "press": {"target", "value"}, "upload": {"target", "value"},
           "assert_visible": {"target"}, "assert_hidden": {"target"}, "assert_text": {"target", "value"},
           "assert_url": {"value"}, "assert_screenshot": {"value"}, "assert_accessible": {"value"},
-          "assert_response": {"url"}, "back": set(), "swipe": {"value"}, "use": {"value"}}  # use: adım bloğu adı
+          "assert_response": {"url"}, "back": set(), "swipe": {"value"}, "use": {"value"},  # use: adım bloğu adı
+          "double_click": {"target"}, "right_click": {"target"}, "check": {"target"}, "uncheck": {"target"},
+          "scroll_to": {"target"}, "drag": {"target", "value"},  # value: bırakılacak öğenin yazısı
+          "forward": set(), "reload": set(), "wait": {"value"},
+          "switch_window": {"value"}, "close_window": set(), "switch_frame": {"value"},
+          "dialog_answer": {"value"}, "assert_dialog": {"value"},
+          "assert_enabled": {"target"}, "assert_disabled": {"target"}, "assert_checked": {"target"},
+          "assert_unchecked": {"target"}, "assert_value": {"target", "value"},
+          "assert_not_text": {"target", "value"}, "assert_count": {"target", "value"}, "assert_title": {"value"}}
+MAX_WAIT_SECONDS = 30
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
 
 
 SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
-WEB_ONLY = {"hover", "select", "upload", "assert_url", "assert_response", "assert_screenshot", "assert_accessible"}
+WEB_ONLY = set(FIELDS) - {"goto", "click", "fill", "press", "back", "swipe", "use",
+                          "assert_visible", "assert_hidden", "assert_text"}
 IMPACTS = ("minor", "moderate", "serious", "critical")  # erişilebilirlik ihlal düzeyi
 HTTP_ONLY = ("method", "body", "headers", "status")  # yalnız assert_response
 HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -95,6 +105,10 @@ class Step(Strict):
             raise ValueError(f"assert_accessible: düzey şunlardan biri olmalı: {', '.join(IMPACTS)}")
         if self.action == "swipe" and self.value not in SWIPES:
             raise ValueError(f"swipe: yön şunlardan biri olmalı: {', '.join(SWIPES)}")
+        if self.action == "wait" and not (self.value.isdecimal() and 1 <= int(self.value) <= MAX_WAIT_SECONDS):
+            raise ValueError(f"wait: 1 ile {MAX_WAIT_SECONDS} arasında saniye yazın")
+        if self.action == "assert_count" and not self.value.isdecimal():
+            raise ValueError("assert_count: değer 0 veya daha büyük bir sayı olmalı")
         if self.action == "press" and self.value not in KEYS:
             raise ValueError(f"press: tuş şunlardan biri olmalı: {', '.join(KEYS)}")
         return self
