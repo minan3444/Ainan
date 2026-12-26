@@ -332,4 +332,8 @@ textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace,
   .desk-page { height: calc(100vh - 92px); }
   .desk { flex: 1; }
 }
-.desk th, .desk td:last-child { background: var(--panel); }
+.desk th { background: var(--panel); }
+/* Sabit son sütun satırın rengini alır (üzerine gelince ve seçiliyken de). */
+.desk tbody tr { background: var(--panel); }
+.desk tbody tr:hover, .desk tbody tr.Mui-selected { background: var(--soft); }
+.desk td:last-child { background: inherit; }

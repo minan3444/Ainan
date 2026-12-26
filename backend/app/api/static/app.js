@@ -233,7 +233,7 @@ async function deskPage() {
     ...suites.map((s) => ({ key: `s${s.id}`, name: s.name, note: `Test seti · ${s.count} senaryo`, path: `/suites/${s.id}/runs`,
       body: { environment_id: Number(filters.environment) || d.environments[0]?.id, target: "" } })),
   ];
-  const host = window.AinanDesk.render({
+  const host = window.AinanUI.show("desk", {
     failing: d.changes.filter((c) => c.kind !== "fixed").map((c) => ({ test: c.test, row: c.row, runId: c.last_run,
       cause: c.cause, isNew: c.kind === "new", environment: environmentName(c.environment_id) })),
     flaky: d.flaky.map((t) => ({ test: t.test, passed: t.passed, failed: t.failed, runId: t.last_run })),
@@ -365,99 +365,29 @@ async function reportsPage() {
 
 const PLATFORMS = { web: "Web", api: "API", android: "Mobil (Android)", ios: "Mobil (iOS)" };
 
+// Testler ekranı Material UI ile çizilir (frontend/src/TestsPage.jsx); veriyi ve işlemleri burası verir.
 async function testsPage() {
-  const [tests, environments, projects, plans] = await Promise.all(
-    [api("/tests"), api("/environments"), api("/projects"), api("/plans")]);
-  const select = h("select", { "aria-label": "Ortam" }, environments.map((e) => h("option", { value: e.id }, e.name)));
-  const target = await targetSelect();
-  const notice = h("p", { class: "notice", role: "alert" });
-  const show = h("input", { type: "checkbox" });
-  show.checked = localStorage.getItem("showBrowser") === "1";
-  show.addEventListener("change", () => localStorage.setItem("showBrowser", show.checked ? "1" : "0"));
-  const start = (test) => async () => {
-    try {
-      const run = await api("/runs", "POST", { test_id: test.id, environment_id: Number(select.value), target: target.value, show_browser: show.checked });
+  const [tests, environments, projects, plans, targets] = await Promise.all(
+    [api("/tests"), api("/environments"), api("/projects"), api("/plans"), api("/targets")]);
+  const teams = allTeams();
+  const openBatch = (batch) => { location.hash = `#/batches/${batch.id}`; };
+  return [h("div", { class: "desk-page" }, window.AinanUI.show("tests", {
+    tests: tests.map((t) => ({ ...t, kind: PLATFORMS[t.platform], updated: when(t.updated_at),
+      team: teams ? me.teams.find((team) => team.id === t.team_id)?.name || "—" : "" })),
+    environments, projects, plans, targets, teamColumn: teams, filters: listFilters, sorting, compare: compareCells,
+    canDesign: can("designer"), canRun: can("runner"),
+    showBrowser: localStorage.getItem("showBrowser") === "1",
+    onShowBrowser: (on) => localStorage.setItem("showBrowser", on ? "1" : "0"),
+    onRun: async (body) => {
+      const run = await api("/runs", "POST", body);
       location.hash = run.batch_id ? `#/batches/${run.batch_id}` : `#/runs/${run.id}`;
-    } catch (error) { notice.textContent = error.message; }
-  };
-  const search = h("input", { class: "grow", "aria-label": "Test ara", placeholder: "Ara: ad, proje, ekran veya etiket" });
-  const priority = h("select", { "aria-label": "Öncelik süzgeci" }, options([["P1", "P1"], ["P2", "P2"], ["P3", "P3"]], "Tüm öncelikler"));
-  priority.addEventListener("change", () => filter());
-  // Tür sekmeleri: web, API ve mobil aynı ekranda ama ayrı listelerde.
-  const family = (test) => ["android", "ios"].includes(test.platform) ? "mobile" : test.platform;
-  const kinds = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
-  const tabs = kinds.map(([value, label]) => h("button", { type: "button", role: "tab", onclick: () => { listFilters.kind = value; filter(); } },
-    `${label} (${tests.filter((t) => !value || family(t) === value).length})`));
-  const by = projectFilter(projects, tests.map((t) => ({ project_ids: t.project_id ? [t.project_id] : [], screens: [t.screen] })), () => filter());
-  const count = h("span", { class: "muted" });
-  const list = h("div");
-  const designer = can("designer");
-  const chosen = new Set(); // süzgeç değişse de seçim korunur
-  const chosenCount = h("b", {}, "0 seçili");
-  const setName = h("input", { "aria-label": "Yeni set adı", placeholder: "Set adı (ör. Regresyon)" });
-  const picked = () => { chosenCount.textContent = `${chosen.size} seçili`; selection.hidden = !chosen.size; };
-  const createSet = action(notice, async () => {
-    await api("/suites", "POST", { name: setName.value, test_ids: [...chosen] });
-    location.hash = "#/suites";
-  });
-  const planBox = h("select", { "aria-label": "Plan" },
-    h("option", { value: "" }, "Yeni plan (set adıyla)"), plans.map((p) => h("option", { value: p.id }, `Plan: ${p.name}`)));
-  const planNote = h("span", { class: "muted" });
-  planBox.addEventListener("change", () => {
-    const plan = plans.find((p) => String(p.id) === planBox.value);
-    const environment = plan && environments.find((e) => e.id === plan.environment_id);
-    planNote.textContent = environment ? `Planın ortamında koşar: ${environment.name}` : "";
-  });
-  const quickRun = action(notice, async () => {
-    const batch = await api("/quick-runs", "POST", { name: setName.value, test_ids: [...chosen],
-      environment_id: Number(select.value), plan_id: Number(planBox.value) || null, target: target.value });
-    location.hash = `#/batches/${batch.id}`;
-  });
-  const selection = h("div", { class: "actions selection", hidden: "" }, chosenCount, setName,
-    h("button", { onclick: createSet }, "Seçilenlerden set oluştur"),
-    can("runner") && [planBox, h("button", { class: "primary", onclick: quickRun }, "Sete ekle ve koş"), planNote]);
-  const pick = (test) => {
-    const box = h("input", { type: "checkbox", "aria-label": `${test.name} seç` });
-    box.checked = chosen.has(test.id);
-    box.addEventListener("change", () => { chosen[box.checked ? "add" : "delete"](test.id); picked(); });
-    return box;
-  };
-  const filter = () => {
-    const words = search.value.toLocaleLowerCase("tr");
-    const shown = tests.filter((t) => by.matches(t.project_id ? [t.project_id] : [], [t.screen])
-      && (!priority.value || t.priority === priority.value)
-      && (!listFilters.kind || family(t) === listFilters.kind)
-      && [t.code, t.name, t.project, t.screen, ...t.tags].join(" ").toLocaleLowerCase("tr").includes(words));
-    tabs.forEach((tab, i) => tab.setAttribute("aria-selected", String(kinds[i][0] === listFilters.kind)));
-    count.textContent = `${shown.length} / ${tests.length} test`;
-    const every = h("input", { type: "checkbox", "aria-label": "Görünen testlerin hepsini seç" });
-    every.checked = shown.length > 0 && shown.every((t) => chosen.has(t.id));
-    every.addEventListener("change", () => {
-      shown.forEach((t) => chosen[every.checked ? "add" : "delete"](t.id));
-      picked();
-      filter();
-    });
-    list.replaceChildren(table([...(designer ? [every] : []), "ID", "Test", "Öncelik", "Tür", ...teamHead(), "Proje", "Ekran", "Etiketler", "Sürüm", "Son değiştiren", "Tarih", ""],
-      shown.map((t) => [...(designer ? [pick(t)] : []), h("span", { class: "nowrap" }, t.code), h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), " ",
-        t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor"), t.quarantined && h("span", { class: "badge queued" }, "Karantinada")), t.priority, PLATFORMS[t.platform], ...teamCell(t.team_id), t.project, t.screen, t.tags.join(", "),
-        `v${t.version}`, t.updated_by, when(t.updated_at),
-        can("runner") && h("button", { onclick: start(t) }, "Çalıştır")]),
-      "Test bulunamadı."));
-  };
-  search.addEventListener("input", filter);
-  filter();
-  return [
-    head("Testler", h("span", { class: "muted" }, "Ortam"), select, h("span", { class: "muted" }, "Makine"), target,
-      can("runner") && h("label", { class: "check", title: "Pencere, testi koşan bilgisayarın ekranında açılır" }, show, "Tarayıcıyı göster"),
-      can("designer") && h("a", { href: "#/record" }, h("button", {}, "Kayıt ile oluştur")),
-      can("designer") && h("a", { href: "#/tests/new" }, h("button", { class: "primary" }, "Yeni test"))),
-    notice,
-    h("div", { class: "tabs", role: "tablist", "aria-label": "Test türü" }, tabs),
-    h("div", { class: "actions" }, search, by.project, by.screen, priority, count),
-    designer && h("p", { class: "muted" }, "Birlikte koşmak istediğiniz testleri işaretleyin: set, plan ve koşum tek düğmeyle yapılır."),
-    selection,
-    panel(null, list),
-  ];
+    },
+    onCreateSet: async (name, ids) => {
+      await api("/suites", "POST", { name, test_ids: ids });
+      location.hash = "#/suites";
+    },
+    onQuickRun: async (body) => openBatch(await api("/quick-runs", "POST", body)),
+  }, generation))];
 }
 
 // Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.

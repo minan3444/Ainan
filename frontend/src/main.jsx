@@ -3,6 +3,7 @@ import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { createRoot } from "react-dom/client";
 import Desk from "./Desk.jsx";
 import { createStyleCache } from "./styles.js";
+import TestsPage from "./TestsPage.jsx";
 
 const cache = createStyleCache();
 const theme = (mode) => createTheme({
@@ -15,17 +16,23 @@ const theme = (mode) => createTheme({
   typography: { fontFamily: '"Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif', button: { textTransform: "none", fontWeight: 600 } },
 });
 
-const host = document.createElement("div");
-host.className = "desk";
-const root = createRoot(host);
+const PAGES = { desk: Desk, tests: TestsPage };
+const mounted = {}; // sayfa adı -> { host, root }
 
-// Klasik sayfalar (app.js) bu öğeyi yerleştirir; veriyi ve işlemleri o verir.
-window.AinanDesk = {
-  render(props) {
+// Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.
+window.AinanUI = {
+  show(name, props, key) {
+    if (!mounted[name]) {
+      const host = document.createElement("div");
+      host.className = "desk";
+      mounted[name] = { host, root: createRoot(host) };
+    }
+    const { host, root } = mounted[name];
+    const Page = PAGES[name];
     root.render(
       <CacheProvider value={cache}>
         <ThemeProvider theme={theme(document.documentElement.dataset.theme === "dark" ? "dark" : "light")}>
-          <Desk {...props} />
+          <Page key={key} {...props} />
         </ThemeProvider>
       </CacheProvider>,
     );
