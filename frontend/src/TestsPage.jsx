@@ -18,21 +18,11 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { Choice, bar } from "./ui.jsx";
 
 const KINDS = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
 const family = (test) => (["android", "ios"].includes(test.platform) ? "mobile" : test.platform);
 const lower = (text) => text.toLocaleLowerCase("tr");
-
-// Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
-function Choice({ label, value, onChange, options, empty }) {
-  return (
-    <TextField select size="small" value={value} onChange={(e) => onChange(e.target.value)}
-      slotProps={{ select: { native: true }, htmlInput: { "aria-label": label } }} sx={{ minWidth: 140 }}>
-      {empty != null && <option value="">{empty}</option>}
-      {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-    </TextField>
-  );
-}
 
 export default function TestsPage({ tests, environments, projects, plans, targets, teamColumn, filters, sorting, compare,
   canDesign, canRun, showBrowser, onShowBrowser, onRun, onCreateSet, onQuickRun }) {
@@ -87,7 +77,6 @@ export default function TestsPage({ tests, environments, projects, plans, target
   const planned = plans.find((p) => String(p.id) === plan);
   const plannedOn = planned && environments.find((e) => e.id === planned.environment_id);
   const every = shown.length > 0 && shown.every((t) => chosen.has(t.id));
-  const bar = { display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 0 }}>

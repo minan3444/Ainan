@@ -337,3 +337,9 @@ textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace,
 .desk tbody tr { background: var(--panel); }
 .desk tbody tr:hover, .desk tbody tr.Mui-selected { background: var(--soft); }
 .desk td:last-child { background: inherit; }
+/* Material sayfalarında iki sütunlu yerleşim kalan yüksekliği doldurur. */
+.desk-page .split { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.desk .split > .panel { overflow: hidden; min-height: 0; }
+.desk .split .scroll { overflow: auto; flex: 1; min-height: 0; }
+.desk .split .preview-list { max-height: 220px; overflow: auto; }
+@media (max-width: 1099px) { .desk-page .split { flex: none; grid-template-rows: none; } }

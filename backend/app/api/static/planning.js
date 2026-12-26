@@ -132,129 +132,54 @@ const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const schedule = (p) => (p.run_time ? `${p.run_days.map((d) => DAYS[d]).join(", ")} ${p.run_time}` : "elle");
 const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
 
+// Setler ve planlar Material UI ile çizilir (frontend/src); veriyi ve işlemleri burası verir.
+const teamName = (id) => me.teams.find((t) => t.id === id)?.name || "—";
+
+async function removeItem(path, name) {
+  if (!window.confirm(`"${name}" silinsin mi? Geçmiş koşumlar kalır.`)) return;
+  await api(path, "DELETE");
+  if (location.hash.split("/")[2]) location.hash = `#/${location.hash.split("/")[1]}`; else render();
+}
+
+// Kaydedilince liste sayfasına döner; zaten oradaysa yeniden çizer.
+const saveItem = (page, current) => async (body) => {
+  await api(current ? `/${page}/${current.id}` : `/${page}`, current ? "PUT" : "POST", body);
+  if (location.hash === `#/${page}`) render(); else location.hash = `#/${page}`;
+};
+
+const openRun = async (path, body) => {
+  const batch = await api(path, "POST", body);
+  location.hash = `#/batches/${batch.id}`;
+};
+
+const mountPage = (name, props) => [h("div", { class: "desk-page" }, window.AinanUI.show(name, {
+  ...props, teamColumn: allTeams(), filters: listFilters, sorting, compare: compareCells,
+  canDesign: can("designer"), canRun: can("runner"),
+}, generation))];
+
 async function suitesPage(id) {
-  const [suites, tests, environments, projects] = await Promise.all(
-    [api("/suites"), api("/tests"), api("/environments"), api("/projects")]);
+  const [suites, tests, environments, projects, targets] = await Promise.all(
+    [api("/suites"), api("/tests"), api("/environments"), api("/projects"), api("/targets")]);
   const current = suites.find((s) => String(s.id) === id);
-  const target = await targetSelect();
-  const notice = h("p", { class: "notice", role: "alert" });
-  const environment = h("select", { "aria-label": "Ortam" }, options(environments.map((e) => [e.id, e.name])));
-  const name = h("input", { value: current?.name });
-  const screen = h("select", {}, options(unique(tests.map((t) => t.screen)).map((s) => [s, s]), "—"));
-  const tag = h("select", {}, options(unique(tests.flatMap((t) => t.tags)).map((t) => [t, t]), "—"));
-  screen.value = current?.screen || "";
-  tag.value = current?.tag || "";
-  const picks = checklist(tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")]), current?.test_ids || []);
-  const body = () => ({ name: name.value, screen: screen.value, tag: tag.value, test_ids: picks.values() });
-  const save = action(notice, async () => {
-    await api(current ? `/suites/${current.id}` : "/suites", current ? "PUT" : "POST", body());
-    if (location.hash === "#/suites") render(); else location.hash = "#/suites";
+  return mountPage("suites", {
+    suites: suites.map((s) => ({ ...s, team: teamName(s.team_id) })), tests, environments, projects, targets, current,
+    onSave: saveItem("suites", current),
+    onRun: (suite, environment, target) => openRun(`/suites/${suite}/runs`, { environment_id: environment, target }),
+    onRemove: (suite) => removeItem(`/suites/${suite.id}`, suite.name),
   });
-  const run = (suite) => action(notice, async () => {
-    const batch = await api(`/suites/${suite.id}/runs`, "POST", { environment_id: Number(environment.value), target: target.value });
-    location.hash = `#/batches/${batch.id}`;
-  });
-  const list = h("div", { class: "scroll" });
-  const by = projectFilter(projects, suites, () => fill());
-  const fill = () => list.replaceChildren(table(["Set", ...teamHead(), "Kural", "Test", ""],
-    suites.filter((s) => by.matches(s.project_ids, s.screens)).map((s) => [h("a", { href: `#/suites/${s.id}` }, s.name), ...teamCell(s.team_id),
-      [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim",
-      s.count, h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(s) }, "Çalıştır"),
-        removeButton(notice, `/suites/${s.id}`, s.name))]),
-    suites.length ? "Süzgece uyan set yok." : "Henüz set yok."));
-  fill();
-  const form = h("div", { class: "form" }, field("Set adı", name),
-    field("Ekrandaki tüm testler", screen), field("Etiketi taşıyan testler", tag),
-    h("span", { class: "muted" }, "Ayrıca elle ekle:"), picks.node);
-  return [
-    head("Setler", h("span", { class: "muted" }, "Ortam"), environment, h("span", { class: "muted" }, "Makine"), target,
-      current && h("a", { href: "#/suites" }, h("button", {}, "Yeni set"))),
-    notice,
-    split(h("section", { class: "panel" }, h("div", { class: "actions" }, by.project, by.screen), list),
-      can("designer") && sidePanel(current ? `Seti düzenle: ${current.name}` : "Yeni set",
-        form, saveButton(form, body, save, "Seti kaydet"))),
-  ];
 }
 
 async function plansPage(id) {
-  const [plans, suites, environments, batches, projects, tests] = await Promise.all(
-    [api("/plans"), api("/suites"), api("/environments"), api("/batches"), api("/projects"), api("/tests")]);
+  const [plans, suites, environments, batches, projects, tests, targets] = await Promise.all(
+    [api("/plans"), api("/suites"), api("/environments"), api("/batches"), api("/projects"), api("/tests"), api("/targets")]);
   const current = plans.find((p) => String(p.id) === id);
-  const target = await targetSelect(current?.target);
-  const notice = h("p", { class: "notice", role: "alert" });
-  const name = h("input", { value: current?.name });
-  const environment = h("select", {}, options(environments.map((e) => [e.id, e.name])));
-  if (current) environment.value = current.environment_id;
-  const picks = checklist(suites.map((s) => [s.id, `${s.name} (${s.count} test)`]), current?.suite_ids || []);
-  const priorities = checklist([["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]], current?.priorities?.split(",") || []);
-  const preview = h("div", { class: "preview" });
-  const showPreview = () => {
-    const ids = new Set(suites.filter((s) => picks.values().includes(s.id)).flatMap((s) => s.member_ids));
-    const members = tests.filter((t) => ids.has(t.id));
-    const wanted = priorities.values();
-    const shown = members.filter((t) => !wanted.length || wanted.includes(t.priority))
-      .sort((a, b) => a.priority.localeCompare(b.priority) || a.id - b.id);
-    const counts = ["P1", "P2", "P3"].map((p) => [p, shown.filter((t) => t.priority === p).length])
-      .filter(([, n]) => n).map(([p, n]) => `${p}: ${n}`).join(", ");
-    const left = members.length - shown.length;
-    preview.replaceChildren(
-      h("p", { role: "status" }, h("b", {}, `Koşulacak testler: ${shown.length}`), counts && ` (${counts})`,
-        left > 0 && h("span", { class: "muted" }, ` · öncelik seçimi dışında: ${left}`)),
-      !ids.size ? h("p", { class: "muted" }, "Listeyi görmek için set seçin.")
-        : h("div", { class: "preview-list" }, table(["ID", "Test", "Öncelik"],
-          shown.map((t) => [h("span", { class: "nowrap" }, t.code),
-            h("span", {}, h("a", { href: `#/tests/${t.id}` }, t.name), t.approval === "pending" && h("span", { class: "badge queued" }, "Onay bekliyor")), t.priority]),
-          "Seçilen önceliklerde test yok.")));
-  };
-  const runTime = h("input", { type: "time", value: current?.run_time });
-  const runDays = checklist(DAYS.map((d, i) => [i, d]), current?.run_days.length ? current.run_days : [0, 1, 2, 3, 4]);
-  const body = () => ({ name: name.value, environment_id: Number(environment.value), suite_ids: picks.values(),
-    run_time: runTime.value, run_days: runDays.values(), target: target.value, priorities: priorities.values().sort().join(",") });
-  const save = action(notice, async () => {
-    await api(current ? `/plans/${current.id}` : "/plans", current ? "PUT" : "POST", body());
-    if (location.hash === "#/plans") render(); else location.hash = "#/plans";
+  return mountPage("plans", {
+    plans: plans.map((p) => ({ ...p, team: teamName(p.team_id) })), suites, environments, projects, tests, targets, current,
+    batches: batches.map((b) => ({ ...b, result: batchLine(b), when: when(b.created_at) })),
+    onSave: saveItem("plans", current),
+    onRun: (plan) => openRun(`/plans/${plan}/runs`),
+    onRemove: (plan) => removeItem(`/plans/${plan.id}`, plan.name),
   });
-  const run = (plan) => action(notice, async () => {
-    const batch = await api(`/plans/${plan.id}/runs`, "POST");
-    location.hash = `#/batches/${batch.id}`;
-  });
-  const names = (ids) => suites.filter((s) => ids.includes(s.id)).map((s) => s.name).join(", ");
-  const list = h("div", { class: "scroll" });
-  const by = projectFilter(projects, plans, () => fill());
-  let shownBatches = false;
-  const tab = (label, value) => h("button", { type: "button", role: "tab", onclick: () => { shownBatches = value; fill(); } }, label);
-  const buttons = [tab("Planlar", false), tab("Son toplu koşumlar", true)];
-  const filtersRow = h("div", { class: "actions" }, by.project, by.screen);
-  const fill = () => {
-    buttons.forEach((b, i) => b.setAttribute("aria-selected", String((i === 1) === shownBatches)));
-    filtersRow.hidden = shownBatches;
-    list.replaceChildren(shownBatches
-      ? table(["Başlık", "Sonuç", "Başlatan", "Zaman"],
-        batches.map((b) => [h("a", { href: `#/batches/${b.id}` }, b.title), batchLine(b), b.requested_by, when(b.created_at)]),
-        "Henüz toplu koşum yok.")
-      : table(["Plan", ...teamHead(), "Setler", "Ortam", "Zamanlama", ""],
-        plans.filter((p) => by.matches(p.project_ids, p.screens)).map((p) => [h("a", { href: `#/plans/${p.id}` }, p.name), ...teamCell(p.team_id), names(p.suite_ids),
-          environments.find((e) => e.id === p.environment_id)?.name, schedule(p),
-          h("div", { class: "actions" }, can("runner") && h("button", { onclick: run(p) }, "Planı çalıştır"),
-            h("a", { href: `#/history/${p.id}` }, h("button", {}, "Geçmiş")),
-            removeButton(notice, `/plans/${p.id}`, p.name))]),
-        plans.length ? "Süzgece uyan plan yok." : "Henüz plan yok."));
-  };
-  fill();
-  [picks.node, priorities.node].forEach((node) => node.addEventListener("change", showPreview));
-  showPreview();
-  const form = h("div", { class: "form" }, field("Plan adı", name), field("Plan ortamı", environment), picks.node,
-    h("div", {}, h("span", { class: "muted" }, "Öncelik (hiçbiri işaretli değilse hepsi koşar)"), h("div", { class: "days" }, priorities.node)),
-    preview,
-    field("Makine", target), field("Otomatik koşum saati (boş: yalnız elle)", runTime),
-    h("div", { class: "days" }, runDays.node));
-  return [
-    head("Planlar", current && h("a", { href: "#/plans" }, h("button", {}, "Yeni plan"))),
-    notice,
-    split(h("section", { class: "panel" }, h("div", { class: "tabs", role: "tablist" }, buttons), filtersRow, list),
-      can("designer") && sidePanel(current ? `Planı düzenle: ${current.name}` : "Yeni plan",
-        form, saveButton(form, body, save, "Planı kaydet"))),
-  ];
 }
 
 async function batchPage(id) {
