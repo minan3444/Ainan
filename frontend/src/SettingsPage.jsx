@@ -1,3 +1,4 @@
+import Typography from "@mui/material/Typography";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -64,7 +65,7 @@ function Environment({ environment: e, api, act, refresh }) {
     await api(`/environments/${e.id}`, "PUT", { name: e.name, variables });
   }, "Ortam kaydedildi");
   const remove = act(async () => {
-    if (!window.confirm(`"${e.name}" ortamı silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (!await window.AinanUI.confirm(`"${e.name}" ortamı silinsin mi? Bu işlem geri alınamaz.`)) return;
     await api(`/environments/${e.id}`, "DELETE");
     refresh();
   });
@@ -122,8 +123,8 @@ function Allowlist({ allowlist, api }) {
       setData(await api("/allowlist"));
     } catch (error) { setNotice(error.message); }
   };
-  const remove = (item) => () => {
-    if (!window.confirm(`${item.host} listeden silinsin mi?`)) return;
+  const remove = (item) => async () => {
+    if (!await window.AinanUI.confirm(`${item.host} listeden silinsin mi?`)) return;
     attempt(async () => { await api(`/allowlist/${item.id}`, "DELETE"); return `${item.host} silindi`; })();
   };
   const add = attempt(async () => {
@@ -287,7 +288,7 @@ function Machines({ machines, teams, api, act }) {
       </Box>
       {created && (
         <div role="status">
-          <p>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</p>
+          <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
           <pre>{created}</pre>
         </div>
       )}

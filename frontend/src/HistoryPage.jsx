@@ -41,7 +41,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
 
   const filter = (set) => (value) => { set(value); setPage(1); };
   const erase = (kind, item, name) => attempt(async () => {
-    if (!window.confirm(`"${name}" koşumu silinsin mi? Sonuçları ve ekran görüntüleri de silinir; bu işlem geri alınamaz.`)) return;
+    if (!await window.AinanUI.confirm(`"${name}" koşumu silinsin mi? Sonuçları ve ekran görüntüleri de silinir; bu işlem geri alınamaz.`)) return;
     await remove(kind, item.id);
     setRemoved((n) => n + 1);
   });

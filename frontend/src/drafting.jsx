@@ -5,6 +5,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import TextField from "@mui/material/TextField";
 import { useEffect, useState } from "react";
+import { FilePick, Fold } from "./parts.jsx";
 import { Card, Muted } from "./sections.jsx";
 import { Choice, DataTable, bar, useAttempt } from "./ui.jsx";
 
@@ -20,16 +21,15 @@ function Draft({ draft, readable, api }) {
   const [error, attempt] = useAttempt();
   if (draft.error) return <Alert severity="error">{`${draft.sentence} — üretilemedi: ${draft.error}`}</Alert>;
   return (
-    <details>
-      <summary>{draft.sentence}</summary>
+    <Fold title={draft.sentence}>
       <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
-      <details><summary>YAML</summary><pre>{draft.source}</pre></details>
+      <Fold title="YAML"><pre>{draft.source}</pre></Fold>
       <Box sx={bar}>
         <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source }); setSaved(true); })}>Kaydet</Button>
         {saved && <Muted>Kaydedildi</Muted>}
       </Box>
       {error}
-    </details>
+    </Fold>
   );
 }
 
@@ -45,19 +45,16 @@ function RequirementDrafts({ environment, readable, api }) {
     setBusy(false);
   };
   return (
-    <details>
-      <summary>Gereksinim metninden birden fazla taslak</summary>
-      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, mt: 1 }}>
+    <Fold title="Gereksinim metninden birden fazla taslak">
         <TextField multiline minRows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Gereksinimi veya kontrol listesini yapıştırın"
           slotProps={{ htmlInput: { "aria-label": "Gereksinim metni" } }} />
         <Box sx={bar}>
-          <input type="file" accept=".txt,.md,.csv" aria-label="Gereksinim dosyası" onChange={load} />
+          <FilePick label="Gereksinim dosyası" accept=".txt,.md,.csv" onChange={load}>Dosyadan yükle</FilePick>
           <Button variant="outlined" disabled={busy} onClick={produce}>{busy ? "Üretiliyor…" : "Metinden taslaklar üret"}</Button>
         </Box>
         {error}
         {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} readable={readable} api={api} />)}
-      </Box>
-    </details>
+    </Fold>
   );
 }
 

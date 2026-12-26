@@ -1,15 +1,5 @@
 // Set, plan ve toplu koşum sayfaları. Ortak yardımcılar app.js içindedir.
 
-// Kaydet / çalıştır düğmelerinin ortak hata gösterimi
-function action(notice, task) {
-  return async () => {
-    notice.textContent = "";
-    try { await task(); } catch (error) {
-      notice.textContent = error.message;
-      notice.scrollIntoView({ block: "nearest" });  // sayfa kaydırılmışsa hata gözden kaçmasın
-    }
-  };
-}
 
 async function projectsPage(id) {
   const projects = await api("/projects");
@@ -27,7 +17,7 @@ const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error}
 const teamName = (id) => me.teams.find((t) => t.id === id)?.name || "—";
 
 async function removeItem(path, name) {
-  if (!window.confirm(`"${name}" silinsin mi? Geçmiş koşumlar kalır.`)) return;
+  if (!await window.AinanUI.confirm(`"${name}" silinsin mi? Geçmiş koşumlar kalır.`)) return;
   await api(path, "DELETE");
   if (location.hash.split("/")[2]) location.hash = `#/${location.hash.split("/")[1]}`; else render();
 }

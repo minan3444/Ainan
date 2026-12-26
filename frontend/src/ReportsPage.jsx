@@ -4,12 +4,18 @@ import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import Paper from "@mui/material/Paper";
+import Stack from "@mui/material/Stack";
+import SvgIcon from "@mui/material/SvgIcon";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { Fold } from "./parts.jsx";
 import { StatusChip, statusText } from "./status.jsx";
 import { Choice, DataTable, Header } from "./ui.jsx";
 
@@ -20,19 +26,26 @@ const runLink = (id, text) => <Link href={`#/runs/${id}`} underline="hover">{tex
 const tag = (label, color = "warning") => <Chip key={label} size="small" variant="outlined" color={color} label={label} sx={{ ml: 0.5 }} />;
 const number = (value, color) => ({ text: value, node: <Box component="span" sx={{ color }}>{value}</Box> });
 const card = { borderRadius: "12px" };
+const Title = ({ children }) => <Typography component="h2" sx={{ fontSize: 14, fontWeight: 650, m: 0, mb: 1 }}>{children}</Typography>;
+const Meter = ({ value, color = "success", title }) => <LinearProgress variant="determinate" value={value} color={color} title={title} aria-label={title} sx={{ height: 6, borderRadius: 3, minWidth: 80 }} />;
+const Note = ({ color = "text.secondary", children }) => <Typography variant="caption" sx={{ display: "block", color }}>{children}</Typography>;
 
 function Change({ now, before, unit = "", lessIsBetter }) {
-  if (now == null || before == null) return <small className="muted">önceki dönem yok</small>;
+  if (now == null || before == null) return <Note>önceki dönem yok</Note>;
   const diff = now - before;
-  if (!diff) return <small className="muted">değişmedi</small>;
+  if (!diff) return <Note>değişmedi</Note>;
   const good = lessIsBetter ? diff < 0 : diff > 0;
-  return <small className={good ? "passed" : "failed"}>{`${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit} önceki döneme göre`}</small>;
+  return <Note color={good ? "success.main" : "error.main"}>{`${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit} önceki döneme göre`}</Note>;
 }
 
 const Card = ({ icon, label, value, tone, children }) => (
   <Paper className={`card ${tone || ""}`} sx={card}>
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
-    <div><span>{label}</span><b>{value}</b>{children}</div>
+    <SvgIcon className="icon"><path d={icon} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></SvgIcon>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Typography variant="caption" noWrap sx={{ display: "block" }}>{label}</Typography>
+      <Typography component="b" sx={{ display: "block", fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}>{value}</Typography>
+      {children}
+    </Box>
   </Paper>
 );
 
@@ -70,7 +83,7 @@ function Recent({ runs, onlyFailed, setOnlyFailed, sorting, compare }) {
   return (
     <Paper component="section" className="panel recent" sx={card}>
       <div className="panel-head">
-        <h2>Son koşumlar</h2>
+        <Title>Son koşumlar</Title>
         <FormControlLabel label="Yalnız kalanlar" sx={{ m: 0 }} control={<Checkbox size="small" sx={{ py: 0 }} checked={failed}
           onChange={(e) => { setFailed(e.target.checked); setOnlyFailed(e.target.checked); }} />} />
       </div>
@@ -95,7 +108,7 @@ function lists(d, sorting, compare) {
     })), "Bu dönemde yeni kalan, kalmaya devam eden veya düzelen test yok.")],
     ["Ekranlar", table("screens", ["Ekran", "Başarı", "Geçti", "Kaldı"], d.screens.map((s) => ({
       key: s.screen,
-      cells: [{ text: s.screen }, { text: share(s), node: <div className="meter" title={`%${share(s)} geçti`}><i style={{ width: `${share(s)}%` }} /></div> },
+      cells: [{ text: s.screen }, { text: share(s), node: <Meter value={share(s)} title={`%${share(s)} geçti`} /> },
         { text: s.passed }, number(s.failed, s.failed ? "error.main" : undefined)],
     })), "Koşum olunca ekran bazlı sonuçlar burada görünür.")],
     ["Kapsam", table("coverage", ["Ekran", "Test", "Hiç koşmayan", "Son koşum"], d.coverage.map((c) => ({
@@ -165,7 +178,7 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
       <div className="insights">
         <Paper component="section" className="panel trend" sx={card}>
           <div className="panel-head">
-            <h2>{`Koşum eğilimi · son ${d.days} gün`}</h2>
+            <Title>{`Koşum eğilimi · son ${d.days} gün`}</Title>
             <div className="legend"><span>Geçti</span><span className="bad">Kaldı / hata</span></div>
           </div>
           <div className="plot">
@@ -179,36 +192,34 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
               ))}
             </div>
           </div>
-          <details>
-            <summary>Tablo olarak göster</summary>
+          <Fold title="Tablo olarak göster">
             <DataTable id="trend" columns={["Dönem", "Geçti", "Kaldı"]} sorting={sorting} compare={compare}
               rows={trend.map((t) => ({ key: t.name, cells: [{ text: t.name }, { text: t.passed }, { text: t.failed }] }))} />
-          </details>
+          </Fold>
         </Paper>
         <Paper component="section" className="panel" sx={card}>
-          <h2>Sonuç dağılımı</h2>
+          <Title>Sonuç dağılımı</Title>
           <div className="ring">
             <Donut parts={[{ kind: "passed", value: d.passed }, { kind: "failed", value: d.failed }, { kind: "queued", value: other }]}
               centre={d.pass_rate == null ? "—" : `%${d.pass_rate}`} />
-            <ul className="keys">
-              <li className="passed"><span>Geçti</span><b>{d.passed}</b></li>
-              <li className="failed"><span>Kaldı / hata</span><b>{d.failed}</b></li>
-              <li className="queued"><span>Bekleyen</span><b>{other}</b></li>
-              <li className="queued"><span>Kararsız test</span><b>{d.flaky.length}</b></li>
-            </ul>
+            <List dense className="keys" disablePadding>
+              {[["passed", "Geçti", d.passed], ["failed", "Kaldı / hata", d.failed], ["queued", "Bekleyen", other], ["queued", "Kararsız test", d.flaky.length]].map(([kind, label, value]) => (
+                <ListItem key={label} className={kind} disableGutters sx={{ py: 0, justifyContent: "space-between", gap: 2 }}><span>{label}</span><b>{value}</b></ListItem>
+              ))}
+            </List>
           </div>
         </Paper>
         <Paper component="section" className="panel" sx={card}>
-          <h2>Kalma nedenleri (öneri)</h2>
+          <Title>Kalma nedenleri (öneri)</Title>
           {d.causes.length ? (
-            <ul className="causes">
+            <List dense disablePadding>
               {d.causes.map((c) => (
-                <li key={c.cause}>
-                  <div><span>{c.cause}</span><b>{c.count}</b></div>
-                  <div className="meter bad"><i style={{ width: `${(100 * c.count) / mostCauses}%` }} /></div>
-                </li>
+                <ListItem key={c.cause} disableGutters sx={{ display: "block", py: 0.5 }}>
+                  <Stack direction="row" sx={{ justifyContent: "space-between" }}><span>{c.cause}</span><b>{c.count}</b></Stack>
+                  <Meter value={(100 * c.count) / mostCauses} color="error" title={c.cause} />
+                </ListItem>
               ))}
-            </ul>
+            </List>
           ) : <Typography variant="body2" color="text.secondary">Bu dönemde kalan koşum yok.</Typography>}
         </Paper>
       </div>

@@ -1,13 +1,91 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
+import { useState } from "react";
+import { Fold } from "./parts.jsx";
+import { Muted } from "./sections.jsx";
 import { StatusChip } from "./status.jsx";
-import { Dom, Header } from "./ui.jsx";
+import { Choice, Header, bar, useAttempt } from "./ui.jsx";
 
-// Yapay zekâ ve onay düğmeleri app.js tarafında üretilir (extras); burada yerine konur.
-export default function RunPage({ id, run, meta, waiting, cause, explain, extras }) {
+const failedStatus = (status) => status === "failed" || status === "error";
+
+// Kalma nedeni kuraldan gelen öneridir; tasarımcı düzeltebilir.
+function Cause({ id, run, canDesign, api, refresh }) {
+  const [error, attempt] = useAttempt();
+  if (!run.cause) return null;
+  const label = run.cause_by_user ? "Neden" : "Olası neden (öneri)";
+  if (!canDesign || !failedStatus(run.status)) return <Muted>{`${label}: ${run.cause}`}</Muted>;
+  const options = run.causes.includes(run.cause) ? run.causes : [...run.causes, run.cause];
+  return (
+    <Box sx={bar}>
+      <Muted>{`${label}:`}</Muted>
+      <Choice label="Kalma nedeni" value={run.cause} empty="Kural önerisine dön" options={options.map((c) => [c, c])}
+        onChange={(cause) => attempt(async () => { await api(`/runs/${id}/cause`, "PUT", { cause }); refresh(); })()} />
+      {error}
+    </Box>
+  );
+}
+
+// Bir isteği yapan düğme; sürerken "bekleyin" yazar, sonucu altında gösterir.
+function Ask({ label, waiting, task, done }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, attempt] = useAttempt();
+  const run = async () => {
+    setBusy(true);
+    await attempt(async () => setResult(await task()))();
+    setBusy(false);
+  };
+  return (
+    <Box sx={{ my: 1 }}>
+      <Box sx={bar}>
+        <Button size="small" variant="outlined" disabled={busy} onClick={run}>{label}</Button>
+        {busy && <Muted>{waiting}</Muted>}
+      </Box>
+      {error}
+      {result !== null && <Box role="status">{done(result)}</Box>}
+    </Box>
+  );
+}
+
+// Açıklama kaydedilmez ve sonucu değiştirmez; yalnız istenince üretilir.
+const Explain = ({ id, api }) => (
+  <Ask label="Hatayı açıkla" waiting="Üretiliyor…" task={() => api(`/runs/${id}/explanation`, "POST")} done={(reply) => (
+    <>
+      <Typography>{reply.explanation}</Typography>
+      <Typography>{`Öneri: ${reply.suggestion}`}</Typography>
+      <Muted>Yapay zekâ önerisidir; yanlış olabilir. Sonucu değiştirmez.</Muted>
+    </>
+  )} />
+);
+
+function Step({ id, step: s, canDesign, ai, api }) {
+  const base = `/runs/${id}/steps/${s.number}`;
+  return (
+    <ListItem component="li" className={s.passed ? "passed" : "failed"} sx={{ display: "block" }}>
+      <span title={s.description}>{`${s.passed ? "✓" : "✗"} ${s.number}. ${s.text}`}</span>
+      {s.error && <Alert severity="error" sx={{ my: 1 }}>{s.error}</Alert>}
+      {canDesign && !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && (
+        <Ask label="Yeni görünümü onayla" waiting="Kaydediliyor…" task={() => api(`${base}/baseline`, "POST")}
+          done={() => <Muted>Referans güncellendi. Testi yeniden koşun.</Muted>} />
+      )}
+      {s.healed && <Box className="queued">{`Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`}</Box>}
+      {s.can_suggest && ai && canDesign && (
+        <Ask label="Yeni hedef öner (yapay zekâ)" waiting="Yapay zekâ bakıyor…"
+          task={async () => { const reply = await api(`${base}/proposal`, "POST"); if (reply.proposal) location.hash = "#/proposals"; return reply; }}
+          done={(reply) => !reply.proposal && <Muted>Model uygun bir öğe bulamadı.</Muted>} />
+      )}
+      {s.evidence && <Fold title="Konsol ve ağ hataları"><pre>{s.evidence}</pre></Fold>}
+      {s.screenshot && <img src={`/api${base}/screenshot`} alt={`Adım ${s.number} ekran görüntüsü`} />}
+    </ListItem>
+  );
+}
+
+export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, refresh }) {
   return (
     <>
       <Header title={`${run.test} (v${run.version})`}>
@@ -16,26 +94,16 @@ export default function RunPage({ id, run, meta, waiting, cause, explain, extras
       </Header>
       <Typography color="text.secondary">{meta}</Typography>
       {run.error && <Alert severity="error">{run.error}</Alert>}
-      <Dom node={cause} />
-      <Dom node={explain} />
+      <Cause id={id} run={run} canDesign={canDesign} api={api} refresh={refresh} />
+      {failedStatus(run.status) && ai && canDesign && <Explain id={id} api={api} />}
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}
       {run.tries > 1 && <Typography color="text.secondary">{`Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`}</Typography>}
       <Paper sx={{ p: 2, flex: "none" }}>
         <Typography component="h2" sx={{ fontWeight: 650, mb: 1.5 }}>Adımlar</Typography>
         {run.steps.length ? (
-          <ol className="steps">
-            {run.steps.map((s, index) => (
-              <li key={s.number} className={s.passed ? "passed" : "failed"}>
-                <span title={s.description}>{`${s.passed ? "✓" : "✗"} ${s.number}. ${s.text}`}</span>
-                {s.error && <Alert severity="error" sx={{ my: 1 }}>{s.error}</Alert>}
-                <Dom node={extras[index].baseline} />
-                {s.healed && <Box className="queued">{`Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`}</Box>}
-                <Dom node={extras[index].suggest} />
-                {s.evidence && <details><summary>Konsol ve ağ hataları</summary><pre>{s.evidence}</pre></details>}
-                {s.screenshot && <img src={`/api/runs/${id}/steps/${s.number}/screenshot`} alt={`Adım ${s.number} ekran görüntüsü`} />}
-              </li>
-            ))}
-          </ol>
+          <List component="ol" className="steps" disablePadding>
+            {run.steps.map((s) => <Step key={s.number} id={id} step={s} canDesign={canDesign} ai={ai} api={api} />)}
+          </List>
         ) : <Typography color="text.secondary">Sonuç bekleniyor…</Typography>}
       </Paper>
     </>

@@ -177,22 +177,6 @@ async function testsPage() {
 }
 
 // Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.
-function causeLine(id, run) {
-  if (!run.cause) return null;
-  const label = run.cause_by_user ? "Neden" : "Olası neden (öneri)";
-  if (!can("designer") || !["failed", "error"].includes(run.status)) return h("p", { class: "muted" }, `${label}: ${run.cause}`);
-  const notice = h("span", { class: "muted", role: "status" });
-  const picker = h("select", { "aria-label": "Kalma nedeni" },
-    h("option", { value: "" }, "Kural önerisine dön"),
-    run.causes.map((c) => h("option", { value: c }, c)), !run.causes.includes(run.cause) && h("option", { value: run.cause }, run.cause));
-  picker.value = run.cause;
-  picker.addEventListener("change", action(notice, async () => {
-    await api(`/runs/${id}/cause`, "PUT", { cause: picker.value });
-    render();
-  }));
-  return h("div", { class: "actions" }, h("span", { class: "muted" }, `${label}:`), picker, notice);
-}
-
 async function runPage(id) {
   const run = await api(`/runs/${id}`);
   if (run.status === "queued" || run.status === "running") timer = setTimeout(render, 1500);
@@ -202,12 +186,7 @@ async function runPage(id) {
     meta: `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`,
     waiting: run.status === "queued" && ["android", "ios"].includes(run.platform)
       && `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`,
-    cause: causeLine(id, run),
-    explain: ["failed", "error"].includes(run.status) && has("ai") && designer && explainButton(id),
-    extras: run.steps.map((s) => ({
-      baseline: !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && designer && baselineButton(id, s.number),
-      suggest: s.can_suggest && has("ai") && designer && suggestButton(id, s.number),
-    })),
+    ai: has("ai"), api, refresh: () => render(),
   });
 }
 
@@ -336,7 +315,7 @@ async function render() {
     else content = await deskPage();
     if (current === generation) root.replaceChildren(shell(page, content));
   } catch (error) {
-    if (me && current === generation) root.replaceChildren(shell(page, [h("p", { class: "notice" }, error.message)]));
+    if (me && current === generation) root.replaceChildren(shell(page, [window.AinanUI.show("error", { message: error.message }, current)]));
   }
 }
 
@@ -344,13 +323,3 @@ window.addEventListener("hashchange", render);
 render();
 
 // Yeni görünüm bilerek değiştiyse referans yapılır; eski sonuç değişmez.
-function baselineButton(run, step) {
-  const notice = h("span", { class: "muted", role: "status" });
-  const button = h("button", { type: "button" }, "Yeni görünümü onayla");
-  button.addEventListener("click", action(notice, async () => {
-    await api(`/runs/${run}/steps/${step}/baseline`, "POST");
-    button.disabled = true;
-    notice.textContent = "Referans güncellendi. Testi yeniden koşun.";
-  }));
-  return h("div", { class: "actions" }, button, notice);
-}

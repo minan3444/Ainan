@@ -5,6 +5,7 @@ import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import Sections, { Card, Muted } from "./sections.jsx";
 import { Choice, bar } from "./ui.jsx";
@@ -66,7 +67,7 @@ function Connection({ name, title, state, api, refresh, body, hint, children }) 
   const [status, run] = useStatus();
   const save = run(async () => { await api(`/integrations/${name}`, "PUT", body()); refresh(); }, "Kaydedildi");
   const remove = run(async () => {
-    if (!window.confirm(`${title} bağlantısı kaldırılsın mı?`)) return;
+    if (!await window.AinanUI.confirm(`${title} bağlantısı kaldırılsın mı?`)) return;
     await api(`/integrations/${name}`, "DELETE");
     refresh();
   });
@@ -192,7 +193,7 @@ function KeyForm({ title, intro, example, teams, api }) {
       {status}
       {created && (
         <div role="status">
-          <p>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</p>
+          <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
           <pre>{created}</pre>
         </div>
       )}
@@ -221,8 +222,8 @@ export default function IntegrationsPage({ sections, category, cards, selected, 
         {cards.map(([id, title, text, letters]) => (
           <Paper key={id} component="a" className="tile" href={`#/integrations/${category}/${id}`} aria-current={id === selected ? "true" : undefined}>
             <span className={`logo logo-${id}`} aria-hidden="true">{letters}</span>
-            <b>{title}</b>
-            <small>{text}</small>
+            <Typography component="b" sx={{ fontWeight: 650 }}>{title}</Typography>
+            <Muted>{text}</Muted>
             {id in connected && <Chip size="small" variant="outlined" color={connected[id] ? "success" : "default"} label={connected[id] ? "Bağlı" : "Tanımlı değil"} />}
           </Paper>
         ))}

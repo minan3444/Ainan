@@ -1,3 +1,4 @@
+import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -6,6 +7,7 @@ import TextField from "@mui/material/TextField";
 import { useEffect, useReducer, useRef, useState } from "react";
 import StepsEditor from "./StepsEditor.jsx";
 import { DraftPanel, DryRun, lastEnvironment } from "./drafting.jsx";
+import { FilePick } from "./parts.jsx";
 import { Card, Muted } from "./sections.jsx";
 import { Choice, Header, bar, unique, useAttempt } from "./ui.jsx";
 
@@ -44,7 +46,7 @@ function TestData({ data, readOnly }) {
     <Card title="Test verisi (isteğe bağlı)">
       <TextField multiline minRows={4} value={text} onChange={(e) => change(e.target.value)} placeholder={"kullanici;beklenen\ndemo;Hoş geldiniz"}
         slotProps={{ htmlInput: { "aria-label": "Test verisi", spellCheck: false, readOnly } }} />
-      {!readOnly && <Muted>CSV dosyasından yükle <input type="file" accept=".csv,.txt" aria-label="CSV dosyası" onChange={load} /></Muted>}
+      {!readOnly && <FilePick label="CSV dosyası" accept=".csv,.txt" onChange={load}>CSV dosyasından yükle</FilePick>}
       <Muted>{"Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."}</Muted>
     </Card>
   );
@@ -58,7 +60,7 @@ function Quarantine({ id, quarantine: q, api, refresh, attempt }) {
     <Card title="Karantina">
       {q.until ? (
         <>
-          <p>{`${q.until} gününe kadar karantinada: ${q.reason}. Kalması pipeline'ı düşürmez.`}</p>
+          <Typography>{`${q.until} gününe kadar karantinada: ${q.reason}. Kalması pipeline'ı düşürmez.`}</Typography>
           <Box><Button variant="outlined" onClick={set(0)}>Karantinadan çıkar</Button></Box>
         </>
       ) : (

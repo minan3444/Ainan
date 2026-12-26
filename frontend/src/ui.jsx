@@ -30,9 +30,6 @@ export function Header({ title, children }) {
   );
 }
 
-// app.js'in ürettiği hazır bir öğeyi (ör. yapay zekâ düğmesi) sayfaya koyar.
-export const Dom = ({ node }) => (node ? <div ref={(element) => { element?.replaceChildren(node); }} /> : null);
-
 // Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
 export function Choice({ label, value, onChange, options, empty, visible, sx, disabled }) {
   return (

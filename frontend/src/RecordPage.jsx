@@ -5,8 +5,9 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
+import { DeviceSteps } from "./parts.jsx";
 import { Card, Muted } from "./sections.jsx";
-import { Choice, Dom, Header, bar, useAttempt } from "./ui.jsx";
+import { Choice, Header, bar, useAttempt } from "./ui.jsx";
 
 const Named = ({ label, value, onChange, grow, placeholder }) => (
   <TextField size="small" value={value} placeholder={placeholder || label} onChange={(e) => onChange(e.target.value)}
@@ -65,7 +66,7 @@ function MobileStage({ session, secrets, api, act, openInEditor, refresh }) {
   );
 }
 
-export default function RecordPage({ environments, agents, local, devices, secrets, deviceNames, deviceSteps, actions, canAdmin, api, openInEditor, refresh }) {
+export default function RecordPage({ environments, agents, local, devices, secrets, deviceNames, actions, canAdmin, api, openInEditor, refresh }) {
   const machines = [...(local ? [["", "Bu bilgisayar"]] : []), ...agents.map((a) => [a, a])];
   const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
   const [url, setUrl] = useState("{{base_url}}");
@@ -136,7 +137,7 @@ export default function RecordPage({ environments, agents, local, devices, secre
         {!devices.length && (
           <div>
             <Typography>Henüz cihaz yok. {canAdmin ? <Link href="#/devices">Cihaz ekle</Link> : "Yöneticiden cihaz eklemesini isteyin."}</Typography>
-            <Dom node={deviceSteps} />
+            <DeviceSteps />
           </div>
         )}
       </Card>
