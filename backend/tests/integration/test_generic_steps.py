@@ -99,3 +99,17 @@ def test_missing_alert_fails(tmp_path, site):
 def test_bad_values_are_rejected(bad):
     with pytest.raises(ValueError):
         Step.model_validate(bad)
+
+
+def test_field_whose_caption_is_not_linked_is_filled(tmp_path, site):
+    PAGES["/form"] = """<table><tr><td><label>Kullanıcı Kodu</label></td><td><input type="hidden"><input id="a"></td></tr>
+<tr><td>Şehir</td><td><select><option>Ankara</option><option>İzmir</option></select></td></tr></table>"""
+    status, seen = run(site, tmp_path, """
+  - {action: goto, url: "http://%s/form"}
+  - {action: fill, target: {role: textbox, name: Kullanıcı Kodu}, value: abc}
+  - {action: assert_value, target: {css: "#a"}, value: abc}
+  - {action: fill, target: {text: Kullanıcı Kodu}, value: xyz}
+  - {action: assert_value, target: {css: "#a"}, value: xyz}
+  - {action: select, target: {label: Şehir}, value: İzmir}
+""" % site)
+    assert status == "passed", seen

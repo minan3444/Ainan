@@ -34,6 +34,14 @@ PLAIN_VALUE = ("assert_screenshot", "assert_accessible", "wait", "switch_window"
                "dialog_answer", "assert_count")
 
 
+# adım -> yazının ardından aranacak kutu (XPath koşulu)
+FIELDS_AFTER = {
+    "fill": "self::textarea or (self::input and not(@type='hidden' or @type='submit' or @type='button' "
+            "or @type='checkbox' or @type='radio' or @type='image'))",
+    "select": "self::select",
+}
+
+
 class WebRunner:
     def __init__(self, config: Config, artifacts: Path, known: dict | None = None,
                  headless: bool = True, team: int = 0):
@@ -178,7 +186,7 @@ class WebRunner:
 
     def _locate(self, step: Step):
         """(locator, yedek seçici veya None). Asıl hedef bulunursa bilgisi öğrenilir."""
-        locator = self._find(step.target)
+        locator = self._field(step, self._find(step.target))
         if self.known is None or self.frame or not healing.applies(step):
             return locator, None
         step_key = healing.key(step)
@@ -193,6 +201,23 @@ class WebRunner:
         self.learned[step_key] = {"page": healing.page_identity(self.page),
                                   "candidates": locator.evaluate(healing.CAPTURE)}
         return locator, None
+
+    def _field(self, step: Step, locator):
+        """Yazısı kutuya bağlı olmayan formlar: hedef bir kutu değilse görünen yazıdan sonra gelen ilk kutu."""
+        t = step.target
+        name = t.label or t.text or (t.name if t.role in ("textbox", "combobox") else None)
+        if step.action not in FIELDS_AFTER or not name or t.nth is not None:
+            return locator
+        caption = self.root.get_by_text(name, exact=True)
+        try:
+            locator.or_(caption).first.wait_for(state="visible", timeout=self.timeout)
+        except PlaywrightTimeout:
+            return locator
+        if locator.count() and locator.first.evaluate(
+                "e => e.matches('input, textarea, select, [contenteditable]') || !!e.control"):
+            return locator
+        beside = caption.locator(f"xpath=following::*[{FIELDS_AFTER[step.action]}][1]")
+        return beside if beside.count() == 1 else locator  # yazı birden çok yerdeyse tahmin edilmez
 
     def _find(self, t: Target):
         found = self._match(t)
