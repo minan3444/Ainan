@@ -2,10 +2,13 @@ import { CacheProvider } from "@emotion/react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { createRoot } from "react-dom/client";
 import AuditPage from "./AuditPage.jsx";
+import BatchPage from "./BatchPage.jsx";
 import Desk from "./Desk.jsx";
+import DevicesPage from "./DevicesPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
 import PlansPage from "./PlansPage.jsx";
 import ProjectsPage from "./ProjectsPage.jsx";
+import ProposalsPage from "./ProposalsPage.jsx";
 import SuitesPage from "./SuitesPage.jsx";
 import { createStyleCache } from "./styles.js";
 import TestsPage from "./TestsPage.jsx";
@@ -22,7 +25,8 @@ const theme = (mode) => createTheme({
 });
 
 const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPage,
-  projects: ProjectsPage, history: HistoryPage, audit: AuditPage };
+  projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
+  batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage };
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.

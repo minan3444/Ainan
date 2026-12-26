@@ -105,13 +105,8 @@ async function plansPage(id) {
 async function batchPage(id) {
   const batch = await api(`/batches/${id}`);
   if (batch.queued + batch.running) timer = setTimeout(render, 2000);
-  return [
-    head(batch.title, h("a", { href: `/api/batches/${id}/report.html`, download: "" }, "Raporu indir"),
-      h("a", { href: `/api/batches/${id}/junit.xml`, download: "" }, "JUnit indir"),
-      h("button", { onclick: () => window.print() }, "Yazdır / PDF")),
-    h("p", { class: "muted" }, `${batch.total} test · ${batchLine(batch)}`),
-    panel("Koşumlar", runTable(batch.runs)),
-  ];
+  return mountPage("batch", { id, summary: `${batch.total} test · ${batchLine(batch)}`,
+    batch: { ...batch, runs: batch.runs.map((r) => ({ ...r, when: when(r.created_at) })) } });
 }
 
 async function historyPage(planId) {
