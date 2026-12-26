@@ -15,8 +15,8 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
-import Sections, { Card, Muted } from "./sections.jsx";
-import { Checklist, Choice, bar } from "./ui.jsx";
+import Sections, { Card, Muted } from "../components/sections.jsx";
+import { Checklist, Choice, bar } from "../components/ui.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };

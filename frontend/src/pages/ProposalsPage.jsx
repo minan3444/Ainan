@@ -4,7 +4,7 @@ import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import { DataTable, Header, useAttempt } from "./ui.jsx";
+import { DataTable, Header, useAttempt } from "../components/ui.jsx";
 
 const STATE = { pending: ["Bekliyor", "default"], approved: ["Onaylandı", "success"], rejected: ["Reddedildi", "error"] };
 const code = (text) => ({ text, node: <Box component="code" sx={{ wordBreak: "break-all" }}>{text}</Box> });

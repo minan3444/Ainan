@@ -3,7 +3,7 @@ import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
-import { DataTable, Header, Split, useAttempt } from "./ui.jsx";
+import { DataTable, Header, Split, useAttempt } from "../components/ui.jsx";
 
 const lower = (text) => text.toLocaleLowerCase("tr");
 

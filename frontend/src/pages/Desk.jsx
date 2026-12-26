@@ -18,8 +18,8 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { StatusChip } from "./status.jsx";
-import { Choice, Header } from "./ui.jsx";
+import { StatusChip } from "../components/status.jsx";
+import { Choice, Header } from "../components/ui.jsx";
 
 // Kart: başlık sabit, uzun içerik kartın içinde kayar.
 function Panel({ title, children, sx }) {

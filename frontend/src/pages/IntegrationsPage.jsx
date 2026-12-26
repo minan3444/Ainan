@@ -7,8 +7,8 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import Sections, { Card, Muted } from "./sections.jsx";
-import { Choice, bar } from "./ui.jsx";
+import Sections, { Card, Muted } from "../components/sections.jsx";
+import { Choice, bar } from "../components/ui.jsx";
 
 const Input = ({ label, value, onChange, hint, type, multiline, max }) => (
   <TextField size="small" label={label} type={type || "text"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint}

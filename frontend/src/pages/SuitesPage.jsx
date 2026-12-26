@@ -4,7 +4,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Box } from "@mui/material";
-import { Checklist, Choice, DataTable, Header, Split, bar, unique, useAttempt, useProjectFilter } from "./ui.jsx";
+import { Checklist, Choice, DataTable, Header, Split, bar, unique, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 export default function SuitesPage({ suites, tests, environments, projects, targets, current, teamColumn, filters, sorting, compare,
   canDesign, canRun, onSave, onRun, onRemove }) {

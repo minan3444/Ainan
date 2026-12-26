@@ -4,9 +4,9 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import StepsEditor from "./StepsEditor.jsx";
-import { Card } from "./sections.jsx";
-import { DataTable, Header, useAttempt } from "./ui.jsx";
+import StepsEditor from "../components/StepsEditor.jsx";
+import { Card } from "../components/sections.jsx";
+import { DataTable, Header, useAttempt } from "../components/ui.jsx";
 
 // Adım düzenleyicisi test düzenleyiciyle ortaktır.
 export default function BlocksPage({ blocks, current, steps, kit, api, teamColumn, sorting, compare, canDesign, onSave }) {

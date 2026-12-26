@@ -15,9 +15,9 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Fold } from "./parts.jsx";
-import { StatusChip, statusText } from "./status.jsx";
-import { Choice, DataTable, Header } from "./ui.jsx";
+import { Fold } from "../components/parts.jsx";
+import { StatusChip, statusText } from "../components/status.jsx";
+import { Choice, DataTable, Header } from "../components/ui.jsx";
 
 const PERIODS = [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]];
 const CHANGES = { new: ["Yeni kaldı", "error"], still: ["Hâlâ kalıyor", "warning"], fixed: ["Düzeldi", "success"] };

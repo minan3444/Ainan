@@ -7,7 +7,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Checklist, Choice, DataTable, Header, Split, bar, useAttempt, useProjectFilter } from "./ui.jsx";
+import { Checklist, Choice, DataTable, Header, Split, bar, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];

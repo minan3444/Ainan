@@ -5,7 +5,7 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { useAttempt } from "./ui.jsx";
+import { useAttempt } from "../components/ui.jsx";
 
 export default function LoginPage({ api, onSignedIn }) {
   const [username, setUsername] = useState("");

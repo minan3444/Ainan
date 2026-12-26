@@ -1,6 +1,6 @@
 import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
-import { DataTable, Header } from "./ui.jsx";
+import { DataTable, Header } from "../components/ui.jsx";
 
 export default function AuditPage({ intact, entries, sorting, compare }) {
   return (

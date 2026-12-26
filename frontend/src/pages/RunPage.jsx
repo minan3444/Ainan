@@ -6,10 +6,10 @@ import ListItem from "@mui/material/ListItem";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Fold } from "./parts.jsx";
-import { Muted } from "./sections.jsx";
-import { StatusChip } from "./status.jsx";
-import { Choice, Header, bar, useAttempt } from "./ui.jsx";
+import { Fold } from "../components/parts.jsx";
+import { Muted } from "../components/sections.jsx";
+import { StatusChip } from "../components/status.jsx";
+import { Choice, Header, bar, useAttempt } from "../components/ui.jsx";
 
 const failedStatus = (status) => status === "failed" || status === "error";
 

@@ -5,11 +5,11 @@ import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import { useEffect, useReducer, useRef, useState } from "react";
-import StepsEditor from "./StepsEditor.jsx";
-import { DraftPanel, DryRun, lastEnvironment } from "./drafting.jsx";
-import { FilePick } from "./parts.jsx";
-import { Card, Muted } from "./sections.jsx";
-import { Choice, Header, bar, unique, useAttempt } from "./ui.jsx";
+import StepsEditor from "../components/StepsEditor.jsx";
+import { DraftPanel, DryRun, lastEnvironment } from "../components/drafting.jsx";
+import { FilePick } from "../components/parts.jsx";
+import { Card, Muted } from "../components/sections.jsx";
+import { Choice, Header, bar, unique, useAttempt } from "../components/ui.jsx";
 
 const PLATFORMS = [["web", "Web"], ["api", "API (tarayıcısız)"], ["android", "Android"], ["ios", "iOS"]];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];

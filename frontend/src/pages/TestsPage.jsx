@@ -18,7 +18,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, bar } from "./ui.jsx";
+import { Choice, bar } from "../components/ui.jsx";
 
 const KINDS = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
 const family = (test) => (["android", "ios"].includes(test.platform) ? "mobile" : test.platform);

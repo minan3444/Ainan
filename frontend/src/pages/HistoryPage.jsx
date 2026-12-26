@@ -8,8 +8,8 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
-import { StatusChip, statusText } from "./status.jsx";
-import { Choice, DataTable, Header, bar, useAttempt } from "./ui.jsx";
+import { StatusChip, statusText } from "../components/status.jsx";
+import { Choice, DataTable, Header, bar, useAttempt } from "../components/ui.jsx";
 
 const RESULTS = [["passed", "Geçti"], ["failed", "Kaldı"], ["running", "Sürüyor"]];
 const PERIODS = [["30", "Son 30 gün"], ["7", "Son 7 gün"], ["90", "Son 90 gün"]];

@@ -4,8 +4,8 @@ import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import { StatusChip, statusText } from "./status.jsx";
-import { DataTable, Header } from "./ui.jsx";
+import { StatusChip, statusText } from "../components/status.jsx";
+import { DataTable, Header } from "../components/ui.jsx";
 
 const tag = (label) => <Chip key={label} size="small" color="warning" variant="outlined" label={label} sx={{ ml: 0.5 }} />;
 

@@ -8,7 +8,7 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, DataTable, Header, bar, useAttempt } from "./ui.jsx";
+import { Choice, DataTable, Header, bar, useAttempt } from "../components/ui.jsx";
 
 const STATES = { ready: ["Hazır", "success"], busy: ["Dolu", "warning"], offline: ["Kapalı", "error"], disabled: ["Devre dışı", "default"] };
 const PLATFORMS = { android: "Android", ios: "iOS" };
