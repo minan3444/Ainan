@@ -90,7 +90,7 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 | Komut | İş |
 |---|---|
 | `tap record https://... --out t.yaml` | tarayıcıda yaparak senaryo oluştur |
-| `tap run tests\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
+| `tap run examples\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
 | `tap plan "gece" --junit r.xml` | planı koş, rapor yaz |
 | `tap backup <klasör>` / `tap restore <dosya>` | yedek alma ve geri yükleme |
 | `tap agent --server https://... [--record]` | uzak koşum makinesi (`--record`: kayıt da bu bilgisayarda açılsın) |
@@ -99,9 +99,11 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 
 ## Yapı
 ```
-backend/app/{domain,application,adapters,api}   uygulama (api/static: arayüz)
-frontend/                                       Material UI ekranları (React, MIT); "npm ci && npm run build" api/static/desk.js üretir, sunucuda Node gerekmez
-backend/tests                                   testler
-config/  deploy/  docs/  plugins/  tests/        ayar, kurulum, belge, eklenti, örnek senaryo
+backend/app/domain | application                iş kuralları ve akışlar (dış kütüphanesiz)
+backend/app/adapters/                           persistence, access, running, connectors, assistant, ops
+backend/app/api/                                REST uç noktaları; static: tarayıcıya giden dosyalar
+frontend/src/                                   pages, components, theme (React + Material UI); "npm ci && npm run build" api/static/desk.js üretir, sunucuda Node gerekmez
+backend/tests/                                  unit, integration, ui, fixtures
+config/  deploy/  docs/  plugins/  examples/     ayar, kurulum, belge, eklenti, örnek senaryo
 ```
 Mimari kararlar ve tehdit modeli: [docs/adr.md](docs/adr.md) · Geliştirme kaydı: [step.log](step.log)

@@ -9,7 +9,7 @@ from app.application.run_test import run_test
 from app.cli import main
 from app.domain.policy import UrlPolicy
 
-LOGIN = ROOT / "tests" / "login.yaml"
+LOGIN = ROOT / "examples" / "login.yaml"
 
 
 def run(test, tmp_path, **overrides):
@@ -90,6 +90,6 @@ def test_page_cannot_call_unlisted_host(tmp_path):
 
 
 def test_tap_run_command_runs_a_file(capsys):
-    """En temel komut uçtan uca: `tap run tests/login.yaml`."""
+    """En temel komut uçtan uca: `tap run examples/login.yaml`."""
     assert main(["run", str(LOGIN)]) == 0
     assert "SONUÇ: GEÇTİ" in capsys.readouterr().out

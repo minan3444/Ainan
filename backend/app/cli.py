@@ -1,5 +1,5 @@
 """Komutlar (çıkış kodu: 0 başarılı, 1 test kaldı, 2 hata)
-  tap run tests/login.yaml             dosyadan tek test koş
+  tap run examples/login.yaml             dosyadan tek test koş
   tap init                             veritabanını kur / güncelle
   tap user <ad> --role admin           kullanıcı ekle (parola sorulur)
   tap serve                            dashboard + worker (http://127.0.0.1:8000)

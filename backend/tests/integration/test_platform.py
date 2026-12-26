@@ -21,7 +21,7 @@ from app.adapters.ops.logs import redact
 from test_run import ROOT
 
 PASSWORD = "test-only-password"
-SOURCE = (ROOT / "tests/login.yaml").read_text(encoding="utf-8").replace(
+SOURCE = (ROOT / "examples/login.yaml").read_text(encoding="utf-8").replace(
     "../backend/tests/fixtures/demo_login.html", '"{{base_url}}"')
 
 
