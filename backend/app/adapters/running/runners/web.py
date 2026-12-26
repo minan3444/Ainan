@@ -185,8 +185,10 @@ class WebRunner:
         """Sayfanın erişilebilirlik özeti (rol ve adlar)."""
         if not self.policy.allows(url):
             raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
-        self.page.goto(url)
+        response = self.page.goto(url)
         self._check_location()
+        if response and response.status >= 400:  # hata sayfasından taslak üretilmez
+            raise Error(f"sayfa {response.status} döndürdü")
         return self.page.locator("body").aria_snapshot()[:8000]
 
     def check(self, steps: list[Step]) -> list[dict]:
@@ -285,6 +287,9 @@ class WebRunner:
             error = redact((str(exc).strip() or type(exc).__name__).splitlines()[0])
             if step.value and step.action not in ("assert_screenshot", "assert_accessible"):
                 error = error.replace(step.value, "***")
+            if several := re.search(r"strict mode violation.*?resolved to (\d+) elements", str(exc), re.S):
+                error = (f"bu hedeften sayfada {several[1]} öğe eşleşti; "
+                         "başlık veya daha belirgin bir öğe seçin (ya da sıra: nth)")
             return StepResult(number=number, description=description, passed=False,
                               error=error, screenshot=self._shot or self._screenshot(number),
                               evidence=self._evidence(), **self._missing(step))

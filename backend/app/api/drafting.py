@@ -1,4 +1,5 @@
 """Taslak uç noktaları: cümleden / gereksinim metninden taslak ve kuru koşum. Hiçbiri kaydetmez."""
+import re
 import time
 
 from fastapi import APIRouter, HTTPException
@@ -71,8 +72,11 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                 return pages[url][1]
         except PermissionError as exc:
             raise HTTPException(422, str(exc)) from None
-        except BrowserError:
-            raise HTTPException(422, "ortamın sayfası açılamadı") from None
+        except BrowserError as exc:
+            # yalnız durum / ağ kodu gösterilir: Playwright günlüğü adres ve ayrıntı içerir
+            found = re.search(r"sayfa \d+ döndürdü|net::\w+|Timeout", str(exc))
+            reason = {"Timeout": "zaman aşımı"}.get(found[0], found[0]) if found else "bağlantı kurulamadı"
+            raise HTTPException(422, f"ortamın sayfası açılamadı: {reason}") from None
 
     def record(user: User, model: str, prompt: str, ok: bool):
         with db.begin() as session:

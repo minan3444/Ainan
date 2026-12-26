@@ -68,7 +68,7 @@ function Step({ id, step: s, canDesign, ai, api }) {
   return (
     <ListItem component="li" className={s.passed ? "passed" : "failed"} sx={{ display: "block" }}>
       <span title={s.description}>{`${s.passed ? "✓" : "✗"} ${s.number}. ${s.text}`}</span>
-      {s.error && <Alert severity="error" sx={{ my: 1 }}>{s.error}</Alert>}
+      {s.error && <Alert severity={s.passed ? "info" : "error"} sx={{ my: 1 }}>{s.error}</Alert>}
       {canDesign && !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && (
         <Ask label="Yeni görünümü onayla" waiting="Kaydediliyor…" task={() => api(`${base}/baseline`, "POST")}
           done={() => <Muted>Referans güncellendi. Testi yeniden koşun.</Muted>} />
