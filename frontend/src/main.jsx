@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import AuditPage from "./AuditPage.jsx";
 import BatchPage from "./BatchPage.jsx";
 import BlocksPage from "./BlocksPage.jsx";
+import { SideMenu, TopBar } from "./Chrome.jsx";
 import Desk from "./Desk.jsx";
 import DevicesPage from "./DevicesPage.jsx";
 import EditorPage from "./EditorPage.jsx";
@@ -36,7 +37,8 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
-  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage, login: LoginPage };
+  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage, login: LoginPage, menu: SideMenu, topbar: TopBar };
+const CHROME = ["menu", "topbar"]; // çerçeve parçaları: sarmalayıcıları yerleşimde yer kaplamaz
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.
@@ -44,7 +46,7 @@ window.AinanUI = {
   show(name, props, key) {
     if (!mounted[name]) {
       const host = document.createElement("div");
-      host.className = "desk";
+      host.className = CHROME.includes(name) ? "desk chrome" : "desk";
       mounted[name] = { host, root: createRoot(host) };
     }
     const { host, root } = mounted[name];

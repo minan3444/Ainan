@@ -19,6 +19,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { StatusChip } from "./status.jsx";
+import { Choice, Header } from "./ui.jsx";
 
 // Kart: başlık sabit, uzun içerik kartın içinde kayar.
 function Panel({ title, children, sx }) {
@@ -129,9 +130,20 @@ function Recent({ runs }) {
   );
 }
 
-export default function Desk({ failing, flaky, quick, recent, canRun, canDesign, canRecord, onRun }) {
+const PERIODS = [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]];
+
+export default function Desk({ failing, flaky, quick, recent, canRun, canDesign, canRecord, onRun,
+  period, environments, teams, team, alarm, onFilter, onTeam }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 0 }}>
+      <Header title="Bugün ilgilenmen gerekenler">
+        {teams.length > 0 && <Choice label="Ekip süzgeci" value={team} onChange={onTeam} empty={teams.length > 1 ? "Tüm ekiplerim" : null}
+          options={teams.map((t) => [String(t.id), t.name])} />}
+        <Choice label="Dönem" value={period.days} onChange={(v) => onFilter("days", v)} options={PERIODS} />
+        <Choice label="Ortam süzgeci" value={period.environment} onChange={(v) => onFilter("environment", v)} empty="Tüm ortamlar"
+          options={environments.map((e) => [String(e.id), e.name])} />
+      </Header>
+      {alarm && <Alert severity="warning">{`Koşumların %${alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${alarm.limit}). Senaryoları güncelleyin.`}</Alert>}
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.4fr) minmax(0, 1fr)" }, flex: { md: 1 }, minHeight: 0, gridTemplateRows: { md: "minmax(0, 1fr)" } }}>
         <Attention failing={failing} flaky={flaky} />
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, minHeight: 0 }}>

@@ -37,7 +37,6 @@ const can = (role) => LEVELS.indexOf(me.role) >= LEVELS.indexOf(role);
 const has = (feature) => me.features.includes(feature); // kapalı özellik menüde görünmez
 const when = (iso) => new Date(iso).toLocaleString("tr-TR");
 const panel = (title, ...body) => h("section", { class: "panel" }, title && h("h2", {}, title), body);
-const head = (title, ...actions) => h("div", { class: "head" }, h("h1", {}, title), h("div", { class: "actions" }, actions));
 
 const sorting = new Map(); // tablo -> { column, direction }; yeniden çizimde korunur
 
@@ -115,12 +114,6 @@ async function deskPage() {
   const [d, plans, suites] = await Promise.all([api(`/dashboard?${query}`), api("/plans"), api("/suites")]);
   if (d.queued || d.running) timer = setTimeout(render, 3000);
   const environmentName = (id) => d.environments.find((e) => e.id === id)?.name || "";
-  const pick = (name, label, items, empty) => {
-    const node = h("select", { "aria-label": label }, empty && h("option", { value: "" }, empty),
-      items.map(([value, text]) => h("option", { value, selected: String(value) === filters[name] }, text)));
-    node.addEventListener("change", () => { filters[name] = node.value; render(); });
-    return node;
-  };
   const quick = [
     ...plans.map((p) => ({ key: `p${p.id}`, name: p.name, note: `Plan · ${environmentName(p.environment_id)}`, path: `/plans/${p.id}/runs` })),
     ...suites.map((s) => ({ key: `s${s.id}`, name: s.name, note: `Test seti · ${s.count} senaryo`, path: `/suites/${s.id}/runs`,
@@ -130,20 +123,14 @@ async function deskPage() {
     failing: d.changes.filter((c) => c.kind !== "fixed").map((c) => ({ test: c.test, row: c.row, runId: c.last_run,
       cause: c.cause, isNew: c.kind === "new", environment: environmentName(c.environment_id) })),
     flaky: d.flaky.map((t) => ({ test: t.test, passed: t.passed, failed: t.failed, runId: t.last_run })),
-    quick, recent: d.recent, canRun: can("runner"), canDesign: can("designer"), canRecord: has("recording"),
+    quick, recent: d.recent, period: { ...filters }, environments: d.environments, teams: me.teams, team: selectedTeam(),
+    alarm: d.healing_alarm, onTeam: selectTeam, onFilter: (name, value) => { filters[name] = value; render(); }, canRun: can("runner"), canDesign: can("designer"), canRecord: has("recording"),
     onRun: async (item) => {
       const batch = await api(item.path, "POST", item.body);
       location.hash = `#/batches/${batch.id}`;
     },
   });
-  return [h("div", { class: "desk-page" },
-    head("Bugün ilgilenmen gerekenler",
-      teamSelect("Ekip süzgeci"),
-      pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
-      pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar")),
-    d.healing_alarm && h("p", { class: "notice", role: "alert" },
-      `Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`),
-    host)];
+  return [h("div", { class: "desk-page" }, host)];
 }
 
 async function reportsPage() {
@@ -231,11 +218,6 @@ async function auditPage() {
 }
 
 // Seçili ekip yalnız bir süzgeçtir; yetkiyi sunucu denetler.
-function teamPicker() {
-  if (me.teams.length < 2) return me.teams.length ? h("div", { class: "team" }, me.teams[0].name) : null;
-  return teamSelect("Ekip", "team");
-}
-
 const selectedTeam = () => (me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team")
   : me.teams.length > 1 || !me.teams.length ? "" : String(me.teams[0].id));
 
@@ -249,15 +231,6 @@ function selectTeam(value) {
 }
 
 // Kenar menüde ve genel bakışın süzgeçlerinde aynı seçim.
-function teamSelect(label, className) {
-  if (!me.teams.length) return null;
-  const picker = h("select", { class: className, "aria-label": label },
-    options(me.teams.map((t) => [t.id, t.name]), me.teams.length > 1 ? "Tüm ekiplerim" : null));
-  picker.value = selectedTeam();
-  picker.addEventListener("change", () => selectTeam(picker.value));
-  return picker;
-}
-
 // Birden çok ekibin kayıtları birlikte listelenirken "Ekip" sütunu eklenir.
 const allTeams = () => me.teams.length > 1 && !localStorage.getItem("team");
 
@@ -272,58 +245,56 @@ function chooseTeam() {
 // Ayrıntı ekranlarında "Geri": uygulama içinde gezildiyse önceki ekran, doğrudan açıldıysa üst liste.
 let moves = 0;
 window.addEventListener("hashchange", () => { moves += 1; });
-function backLink(page) {
+function goBack(page) {
   const parents = { projects: "#/projects", runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
     suites: "#/suites", plans: "#/plans", history: "#/history" };
   const detail = page === "record" || location.hash.split("/")[2];
   if (!detail || !parents[page]) return null;
-  return h("button", { type: "button", class: "back",
-    onclick: () => { if (moves) history.back(); else location.hash = parents[page]; } }, "← Geri");
+  return () => { if (moves) history.back(); else location.hash = parents[page]; };
 }
 
 // Menüden sayfa seçilince menü kapanır; fare menüden çıkana kadar yeniden açılmaz.
 // Yoksa açık menü, yeni sayfanın solundaki düğme ve kutuların üstünde kalır.
 let menuQuiet = false;
-// Geri düğmesi solda, ekip seçimi sağ üstte; ikisi de yoksa satır çizilmez.
+// Geri düğmesi ve ekip seçimi; ikisi de yoksa satır çizilmez.
 function topBar(page) {
-  const back = backLink(page);
-  const team = teamPicker();
-  return (back || team) && h("div", { class: "topbar" }, back, team);
+  const onBack = goBack(page);
+  if (!onBack && !me.teams.length) return null;
+  return window.AinanUI.show("topbar", {
+    onBack, team: selectedTeam(), onTeam: selectTeam, teamName: me.teams[0]?.name,
+    teams: me.teams.length > 1 ? me.teams.map((t) => [String(t.id), t.name]) : null,
+  });
 }
 
 function shell(page, content) {
   applyTheme();
-  const link = (hash, name, label) => h("a", { href: hash, title: label, "aria-current": page === hash.slice(2) && "page" }, icon(name), h("span", {}, label));
-  const group = (label) => h("p", { class: "group" }, label);
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
   const pinned = () => localStorage.getItem("menuPinned") === "1";
-  const pin = h("button", { type: "button", class: "pin", title: "Menüyü sabitle / bırak", "aria-label": "Menüyü sabitle", "aria-pressed": String(pinned()) }, icon("pin"));
   const frame = h("div", { class: `shell${pinned() ? " pinned" : ""}${menuQuiet ? " quiet" : ""}` });
   const quiet = (value) => { menuQuiet = value; frame.classList.toggle("quiet", value); };
-  pin.addEventListener("click", () => {
-    localStorage.setItem("menuPinned", pinned() ? "0" : "1");
-    frame.classList.toggle("pinned", pinned());
-    pin.setAttribute("aria-pressed", String(pinned()));
-    pin.blur();
-  });
-  const opener = h("button", { type: "button", class: "menu-open", "aria-label": "Menü", onclick: (event) => { event.stopPropagation(); frame.classList.toggle("open"); } }, "☰");
   frame.addEventListener("click", (event) => {
     if (event.target.closest(".side a")) quiet(true);
     if (!event.target.closest(".side")) frame.classList.remove("open");
   });
   frame.addEventListener("mousemove", (event) => { if (menuQuiet && !event.target.closest(".side")) quiet(false); });
-  frame.append(opener,
-    h("nav", { class: "side", "aria-label": "Ana menü", onmouseleave: () => quiet(false) },
-      h("div", { class: "brand" }, h("img", { src: "mark.png", alt: "" }), h("span", {}, "Ainan"), pin),
-      link("#/", "home", "Genel bakış"),
-      group("1 · Hazırla"), link("#/projects", "projects", "Projeler"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Ortak adımlar"),
-      group("2 · Koştur"), link("#/suites", "suites", "Test setleri"), link("#/plans", "plans", "Planlar"),
-      group("3 · Sonuçlar"), link("#/reports", "reports", "Raporlar"), link("#/history", "history", "Koşum geçmişi"), has("ai") && link("#/proposals", "check", "Öneriler"),
-      group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
-      can("admin") && link("#/integrations", "integrations", "Entegrasyonlar"), link("#/settings", "settings", "Ayarlar"),
-      h("div", { class: "user" }, h("span", {}, `${me.username} · ${me.role}`),
-        h("button", { type: "button", title: "Çıkış", onclick: logout }, icon("logout"), h("span", {}, "Çıkış")))),
-    h("main", {}, topBar(page), content));
+  const groups = [
+    [null, [["#/", "home", "Genel bakış"]]],
+    ["1 · Hazırla", [["#/projects", "projects", "Projeler"], ["#/tests", "tests", "Testler"], ["#/blocks", "blocks", "Ortak adımlar"]]],
+    ["2 · Koştur", [["#/suites", "suites", "Test setleri"], ["#/plans", "plans", "Planlar"]]],
+    ["3 · Sonuçlar", [["#/reports", "reports", "Raporlar"], ["#/history", "history", "Koşum geçmişi"], has("ai") && ["#/proposals", "check", "Öneriler"]]],
+    ["Yönetim", [can("admin") && has("mobile") && ["#/devices", "devices", "Cihazlar"], can("admin") && ["#/audit", "audit", "Denetim kaydı"],
+      can("admin") && ["#/integrations", "integrations", "Entegrasyonlar"], ["#/settings", "settings", "Ayarlar"]]],
+  ].map(([title, links]) => [title, links.filter(Boolean)]);
+  const menu = window.AinanUI.show("menu", {
+    page, groups, icons: ICONS, user: `${me.username} · ${me.role}`, pinned: pinned(), onLogout: logout,
+    onLeave: () => quiet(false), onOpen: () => frame.classList.toggle("open"),
+    onPin: () => {
+      localStorage.setItem("menuPinned", pinned() ? "0" : "1");
+      frame.classList.toggle("pinned", pinned());
+      return pinned();
+    },
+  });
+  frame.append(menu, h("main", {}, topBar(page), content));
   return frame;
 }
 

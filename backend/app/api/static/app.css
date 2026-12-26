@@ -169,7 +169,6 @@ button.primary:hover { filter: brightness(1.12); }
 @media (min-width: 721px) {
   main { display: flex; flex-direction: column; }
   main > * { flex: none; }
-  main > .back { align-self: flex-start; }
   main > section.panel:first-of-type:last-of-type { flex: 1 0 320px; height: 320px; overflow: auto; margin-bottom: 0; }
   main > section.panel:first-of-type:last-of-type th { position: sticky; top: -18px; background: var(--head-bg); z-index: 1; }
 }
@@ -198,20 +197,16 @@ button.primary:hover { filter: brightness(1.12); }
   .card { padding: 8px 10px; gap: 8px; }
 }
 @media print {
-  .side, button, .actions { display: none; }
+  .side, button, .actions { display: none !important; }
   :root { color-scheme: light; --bg: #fff; --panel: #fff; --line: #ddd; --text: #111; --muted: #555; --ok: #157f4b; --bad: #c4323a; --wait: #9a6400; --soft: #fff; --shadow: none; }
   body::before, body::after { display: none; }
   .shell { display: block; height: auto; }
   main { height: auto; overflow: visible; }
 }
-.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.topbar .team { margin-left: auto; width: auto; }
-div.team { color: var(--muted); font-size: 13px; }
 td .checklist { max-height: 90px; }
 details pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 img.phone { max-height: 70vh; max-width: 100%; border: 1px solid #3a4470; border-radius: 16px; cursor: crosshair; }
 img.phone.busy { opacity: .5; cursor: wait; }
-button.back { margin-bottom: 12px; }
 .check[hidden] { display: none; }
 
 /* Sıralanabilir sütun başlıkları */
@@ -315,3 +310,4 @@ td:last-child:has(> button), th:last-child:not(:has(button, input)) { position: 
 @media (min-width: 1100px) { .desk .dash { flex: 1; min-height: 0; } }
 .desk .MuiTabs-scrollButtons.Mui-disabled { display: none; }
 .desk textarea.MuiInputBase-input { min-height: 0; font-family: inherit; }
+.shell .desk.chrome { display: contents; }

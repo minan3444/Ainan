@@ -1,6 +1,4 @@
 // Set, plan ve toplu koşum sayfaları. Ortak yardımcılar app.js içindedir.
-const options = (items, empty) => [empty != null && h("option", { value: "" }, empty),
-  ...items.map(([value, label]) => h("option", { value }, label))];
 
 // Kaydet / çalıştır düğmelerinin ortak hata gösterimi
 function action(notice, task) {
