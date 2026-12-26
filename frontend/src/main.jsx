@@ -11,6 +11,7 @@ import IntegrationsPage from "./IntegrationsPage.jsx";
 import PlansPage from "./PlansPage.jsx";
 import ProjectsPage from "./ProjectsPage.jsx";
 import ProposalsPage from "./ProposalsPage.jsx";
+import RecordPage from "./RecordPage.jsx";
 import ReportsPage from "./ReportsPage.jsx";
 import RunPage from "./RunPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
@@ -33,7 +34,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
-  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage };
+  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage };
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.
