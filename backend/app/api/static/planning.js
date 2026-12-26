@@ -84,6 +84,7 @@ async function historyPage(planId) {
   const plans = await api("/plans");
   return mountPage("history", {
     plans, planId,
+    remove: can("admin") ? (kind, id) => api(`/${kind}/${id}`, "DELETE") : null,
     load: async (kind, query) => {
       const data = await api(`/history/${kind}?${query}`);
       return { ...data, items: data.items.map((item) => ({ ...item, when: when(item.created_at), result: kind === "batches" ? batchLine(item) : "" })) };

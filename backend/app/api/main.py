@@ -14,8 +14,8 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from yaml import YAMLError
 
-from app.adapters import ai, audit, directory, planning as batches, report, repository, scope, security, stats
-from app.adapters.db import AuditEntry, LlmSettings, Project, Run, Test, User
+from app.adapters import ai, audit, directory, planning as batches, report, repository, retention, scope, security, stats
+from app.adapters.db import AuditEntry, Batch, LlmSettings, Project, Run, Test, User
 from app.adapters.files import Config, load_yaml, to_yaml
 from app.adapters.llm import LLMError
 from app.adapters.runners import checks
@@ -315,6 +315,31 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
                  "evidence": s.evidence, "can_suggest": bool(not s.passed and s.page and s.target)}
                 for s in run.steps]}
+
+    # Silme geri alınamaz; yalnız yönetici yapar ve denetim kaydına yazılır.
+    def delete_runs(user: User, find) -> dict:
+        try:
+            with db.begin() as session:
+                runs = find(session)
+                if not runs:
+                    raise LookupError("koşum bulunamadı")
+                ids = [run.id for run in runs]
+                retention.delete_runs(session, user.username, runs)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        retention.remove_artifacts(artifacts, ids)  # kayıt silindikten sonra
+        return {"deleted": len(ids)}
+
+    @app.delete("/api/runs/{job}")
+    def delete_run(job: str, user: User = require("admin")):
+        return delete_runs(user, lambda session: session.scalars(select(Run).where(Run.id == job)).all())
+
+    @app.delete("/api/batches/{batch_id}")
+    def delete_batch(batch_id: str, user: User = require("admin")):
+        def find(session):
+            batch = session.scalar(select(Batch).where(Batch.id == batch_id))
+            return session.scalars(select(Run).where(Run.batch_id == batch.id)).all() if batch else []
+        return delete_runs(user, find)
 
     @app.put("/api/runs/{job}/cause")
     def set_cause(job: str, body: Cause, user: User = require("designer")):

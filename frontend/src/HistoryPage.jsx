@@ -16,7 +16,7 @@ const PERIODS = [["30", "Son 30 gün"], ["7", "Son 7 gün"], ["90", "Son 90 gün
 const report = (kind, id) => ({ text: "", node: <Link href={`/api/${kind}/${id}/report.html`} download="">İndir</Link> });
 
 // Bütün koşumlar: plan koşumları ve tek tek test koşumları; süzme ve sayfalama sunucuda.
-export default function HistoryPage({ plans, planId, sorting, compare, load }) {
+export default function HistoryPage({ plans, planId, sorting, compare, load, remove }) {
   const [single, setSingle] = useState(false);
   const [plan, setPlan] = useState(planId || "");
   const [search, setSearch] = useState("");
@@ -24,6 +24,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load }) {
   const [period, setPeriod] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
+  const [removed, setRemoved] = useState(0); // silince liste yeniden istenir
   const [error, attempt] = useAttempt();
 
   useEffect(() => {
@@ -36,11 +37,18 @@ export default function HistoryPage({ plans, planId, sorting, compare, load }) {
       if (!stale) setData({ ...found, single });
     })();
     return () => { stale = true; };
-  }, [single, plan, search, result, period, page]);
+  }, [single, plan, search, result, period, page, removed]);
 
   const filter = (set) => (value) => { set(value); setPage(1); };
+  const erase = (kind, item, name) => attempt(async () => {
+    if (!window.confirm(`"${name}" koşumu silinsin mi? Sonuçları ve ekran görüntüleri de silinir; bu işlem geri alınamaz.`)) return;
+    await remove(kind, item.id);
+    setRemoved((n) => n + 1);
+  });
+  const action = (kind, item, name) => remove && <Button size="small" color="error" aria-label={`${name} koşumunu sil`} onClick={erase(kind, item, name)}>Sil</Button>;
   const rows = !data ? [] : data.items.map((item) => (data.single ? {
     key: item.id,
+    actions: action("runs", item, `${item.code} ${item.test}`),
     cells: [
       { text: statusText(item.status), node: <><StatusChip status={item.status} />{item.precondition && <Chip size="small" color="warning" variant="outlined" label="ön koşul" sx={{ ml: 0.5 }} />}</> },
       { text: item.code, node: <Link href={`#/runs/${item.id}`} underline="hover">{`${item.code} ${item.test} (v${item.version})${item.row ? ` · satır ${item.row}` : ""}`}</Link> },
@@ -49,6 +57,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load }) {
     ],
   } : {
     key: item.id,
+    actions: action("batches", item, item.title),
     cells: [
       { text: item.title, node: <Link href={`#/batches/${item.id}`} underline="hover">{item.title}</Link> },
       { text: item.result }, { text: item.requested_by }, { text: item.when }, report("batches", item.id),
@@ -75,7 +84,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load }) {
         {data && (
           <DataTable key={String(data.single)} id={data.single ? "history-runs" : "history-batches"} sorting={sorting} compare={compare}
             columns={data.single ? ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre", "Rapor"] : ["Plan / set", "Sonuç", "Başlatan", "Zaman", "Rapor"]}
-            rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
+            actions={Boolean(remove)} rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
         )}
         {data && (
           <Box sx={{ ...bar, mt: "auto" }}>

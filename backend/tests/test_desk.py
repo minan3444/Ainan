@@ -48,3 +48,8 @@ def test_history_filters_and_tabs(app):  # noqa: F811
         page.get_by_label("Koşumlarda test ara").fill("olmayan")
         expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()
         expect(page.get_by_role("button", name="Sonraki ›")).to_be_disabled()
+        # yönetici koşumu onaylayarak siler
+        page.get_by_label("Koşumlarda test ara").fill("")
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name=re.compile("Geçmiş testi koşumunu sil")).click()
+        expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()

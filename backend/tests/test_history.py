@@ -36,3 +36,22 @@ def test_run_history_searches_by_name_and_code(app):  # noqa: F811
     assert designer.get("/api/history/runs?q=yok-boyle-test").json()["total"] == 0
     assert designer.get("/api/history/runs?result=failed").json()["total"] == 0
     assert designer.get("/api/history/runs?result=sacma").status_code == 422
+
+
+def test_only_admin_deletes_runs_and_it_is_audited(app):  # noqa: F811
+    designer, admin = client(app, "designer"), client(app, "admin")
+    test = designer.post("/api/tests", json={"source": SOURCE}).json()["id"]
+    suite = designer.post("/api/suites", json={"name": "Set", "test_ids": [test]}).json()["id"]
+    plan = designer.post("/api/plans", json={"name": "Gece", "environment_id": 1, "suite_ids": [suite]}).json()["id"]
+    designer.post(f"/api/plans/{plan}/runs")
+    single = designer.post("/api/runs", json={"test_id": test, "environment_id": 1}).json()["id"]
+
+    assert designer.delete(f"/api/runs/{single}").status_code == 403
+    assert admin.delete(f"/api/runs/{single}").json() == {"deleted": 1}
+    assert admin.delete(f"/api/runs/{single}").status_code == 404
+    batch = admin.get("/api/history/batches").json()["items"][0]["id"]
+    assert admin.delete(f"/api/batches/{batch}").json() == {"deleted": 1}
+    assert admin.get("/api/history/runs").json()["total"] == 0
+    assert admin.get("/api/history/batches").json()["total"] == 0
+    audit = admin.get("/api/audit").json()
+    assert audit["intact"] and [e["action"] for e in audit["entries"]].count("run.deleted") == 2

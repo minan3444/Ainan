@@ -111,3 +111,4 @@
 [26.12] 107 Kullanılmayan eski tablo ve form kodu ile stiller silindi; kart sıkışması giderildi | tam paket 308 geçti, ruff temiz | Claude
 [26.12] 108 Giriş formu Material UI; bütün ekranlar taşındı (yan menü ve üst çubuk eski bileşenlerle) | 61 ekran testi geçti | Claude
 [26.12] 109 Yan menü, üst çubuk ve ana sayfa süzgeçleri Material UI | 61 ekran testi geçti, ruff temiz | Claude
+[26.12] 110 Koşum geçmişinde silme (yalnız yönetici, onaylı, denetim kaydına yazılır) | 68 test geçti, ruff temiz | Claude
