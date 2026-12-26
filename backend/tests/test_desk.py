@@ -34,3 +34,17 @@ def test_desk_shows_quick_start_and_runs_a_set(app, width, height):  # noqa: F81
         expect(page.get_by_role("region", name="Son koşumlar")).to_be_visible()
         assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
         assert not violations and not errors and environment
+
+
+def test_history_filters_and_tabs(app):  # noqa: F811
+    admin = client(app, "admin")
+    test_id = admin.post("/api/tests", json={"source": fake_record(None, "", "Geçmiş testi", None)}).json()["id"]
+    environment = admin.get("/api/environments").json()[0]["id"]
+    admin.post("/api/runs", json={"test_id": test_id, "environment_id": environment})
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Koşum geçmişi").click()
+        page.get_by_role("tab", name="Test koşumları").click()
+        expect(page.get_by_role("link", name="Geçmiş testi")).to_be_visible()
+        page.get_by_label("Koşumlarda test ara").fill("olmayan")
+        expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()
+        expect(page.get_by_role("button", name="Sonraki ›")).to_be_disabled()

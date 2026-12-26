@@ -436,12 +436,8 @@ async function runPage(id) {
 
 async function auditPage() {
   const log = await api("/audit");
-  return [
-    head("Denetim kaydı", h("span", { class: `badge ${log.intact ? "passed" : "failed"}` },
-      log.intact ? "Zincir sağlam" : "ZİNCİR BOZUK")),
-    panel(null, table(["Zaman", "Kim", "İşlem", "Ayrıntı"],
-      log.entries.map((e) => [when(e.at), e.actor, e.action, JSON.stringify(e.detail)]), "Kayıt yok.")),
-  ];
+  return mountPage("audit", { intact: log.intact,
+    entries: log.entries.map((e) => ({ ...e, when: when(e.at), detail: JSON.stringify(e.detail) })) });
 }
 
 // Seçili ekip yalnız bir süzgeçtir; yetkiyi sunucu denetler.

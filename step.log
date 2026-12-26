@@ -100,3 +100,4 @@
 [26.12] 96 MCP, Azure DevOps ve Jira deneme senaryoları adım adım (F-089 – F-111, gerçek ortamda denenmedi); /api/mcp GET isteğine 405 | tam paket 307 geçti | Claude
 [26.12] 97 Testler ekranı Material UI ile yeniden çizildi (davranış aynı) | 60 ekran testi geçti | Claude
 [26.12] 98 Test setleri ve Planlar ekranları Material UI (davranış aynı) | 60 ekran testi geçti | Claude
+[26.12] 99 Projeler, Koşum geçmişi ve Denetim kaydı ekranları Material UI; koşum geçmişi ekran testi | 61 ekran testi geçti | Claude

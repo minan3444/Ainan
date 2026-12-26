@@ -7,7 +7,6 @@ import WarningIcon from "@mui/icons-material/Warning";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
@@ -19,11 +18,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-
-const STATUS = {
-  passed: ["Geçti", "success"], failed: ["Kaldı", "error"], error: ["Hata", "error"],
-  queued: ["Sırada", "default"], running: ["Koşuyor", "warning"], cancelled: ["İptal", "default"],
-};
+import { StatusChip } from "./status.jsx";
 
 // Kart: başlık sabit, uzun içerik kartın içinde kayar.
 function Panel({ title, children, sx }) {
@@ -115,11 +110,10 @@ function Recent({ runs }) {
           </TableHead>
           <TableBody>
             {runs.map((r) => {
-              const [label, color] = STATUS[r.status] || [r.status, "default"];
               return (
                 <TableRow key={r.id} hover>
                   <TableCell><Link href={`#/runs/${r.id}`} underline="hover">{`${r.code} ${r.test}${r.row ? ` · satır ${r.row}` : ""}`}</Link></TableCell>
-                  <TableCell><Chip size="small" variant="outlined" color={color} label={label} /></TableCell>
+                  <TableCell><StatusChip status={r.status} /></TableCell>
                   <TableCell>{r.environment}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(r.created_at).toLocaleString("tr-TR")}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`}</TableCell>
