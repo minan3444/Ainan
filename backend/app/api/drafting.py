@@ -75,8 +75,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             except BrowserError:
                 return  # sayfa şu an açılamıyorsa taslak engellenmez; kuru koşum yine gösterir
             if hidden:
-                raise ValueError(f"sayfada görünmüyor: {hidden}. Görünen bir öğe ya da Adsız öğeler "
-                                 'listesinden {"css": "@adsiz-N"} seç')
+                raise ValueError(f"sayfada görünmüyor: {hidden}")
         return verify
 
     def read_page(environment_id: int, images: bool) -> tuple[str, list, int]:
@@ -96,6 +95,9 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             # yalnız durum / ağ kodu gösterilir: Playwright günlüğü adres ve ayrıntı içerir
             found = re.search(r"sayfa \d+ döndürdü|net::\w+|Timeout", str(exc))
             reason = {"Timeout": "zaman aşımı"}.get(found[0], found[0]) if found else "bağlantı kurulamadı"
+            if reason == "sayfa 202 döndürdü":
+                reason += (" (site otomatik tarayıcıya asıl sayfayı vermedi; robot koruması olabilir. "
+                           "Yeniden deneyin ya da kurumunuzun test ortamını kullanın)")
             raise HTTPException(422, f"ortamın sayfası açılamadı: {reason}") from None
 
     def record(user: User, model: str, prompt: str, ok: bool):

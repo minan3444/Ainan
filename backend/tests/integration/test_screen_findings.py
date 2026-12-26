@@ -10,13 +10,14 @@ from app.adapters.ops.files import load_config
 from app.adapters.running.execution import execute
 from app.adapters.running.runners.web import WebRunner
 from app.domain.failure import likely_cause
+from app.domain.model import Step
 from app.domain.policy import UrlPolicy
 
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         body = b'<meta charset="utf-8"><p>Vadesiz Hesap</p><p>Vadesiz Hesap</p>'
-        self.send_response(200 if self.path == "/" else 403)
+        self.send_response({"/": 200, "/robot": 202}.get(self.path, 403))
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -59,3 +60,8 @@ def test_error_page_is_not_read_for_drafting(tmp_path, site):
         assert "Vadesiz" in runner.describe_page(f"http://{site}/")
         with pytest.raises(Error, match="sayfa 403 döndürdü"):
             runner.describe_page(f"http://{site}/yasak")
+        # robot denetimi (202): taslak bu sayfadan üretilmez, taslak doğrulaması da bu yüzden reddetmez
+        with pytest.raises(Error, match="sayfa 202 döndürdü"):
+            runner.describe_page(f"http://{site}/robot")
+        step = Step(action="assert_visible", target={"text": "Vadesiz Hesap"})
+        assert runner.hidden_target(f"http://{site}/robot", [step]) is None

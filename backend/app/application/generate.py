@@ -131,7 +131,8 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             prompt = f"{request}\n\n{LOOK_AGAIN.format(error)}"
         except ValueError as exc:  # JSON ve şema hataları
             error = str(exc)[:500]
-            prompt = f"{request}\n\nÖnceki yanıtın geçersizdi: {error}\nDüzeltip yalnız JSON ver."
+            prompt = (f"{request}\n\nÖnceki yanıtın geçersizdi: {error}\nDüzeltip yalnız JSON ver; yalnız sayfada "
+                      'görünen öğeleri ya da "Adsız öğeler" listesindekileri kullan.')
     raise ValueError(f"model geçerli bir test üretemedi; isteği daha açık yazın ({error[:200]})")
 
 

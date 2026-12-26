@@ -42,6 +42,11 @@ FIELDS_AFTER = {
 }
 
 
+def _not_the_page(response) -> bool:
+    """Hata sayfası ya da 202: bazı siteler otomatik tarayıcıya asıl sayfa yerine boş bir robot denetimi verir."""
+    return bool(response) and (response.status >= 400 or response.status == 202)
+
+
 class WebRunner:
     def __init__(self, config: Config, artifacts: Path, known: dict | None = None,
                  headless: bool = True, team: int = 0):
@@ -287,7 +292,8 @@ class WebRunner:
         """Taslaktaki ilk hedeflerden sayfada görünmeyen biri varsa adını döndürür (hiçbirine tıklanmaz)."""
         if not steps or not self.policy.allows(url):
             return None
-        self.page.goto(url)
+        if _not_the_page(self.page.goto(url)):
+            return None  # doğrulanacak sayfa gelmedi; taslak bu yüzden reddedilmez
         self._check_location()
         popups.close(self.page)
         for step in steps:
@@ -301,7 +307,7 @@ class WebRunner:
             raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
         response = self.page.goto(url)
         self._check_location()
-        if response and response.status >= 400:  # hata sayfasından taslak üretilmez
+        if _not_the_page(response):  # bu sayfadan taslak üretilmez
             raise Error(f"sayfa {response.status} döndürdü")
         self.popups_closed = popups.close(self.page)  # reklam penceresi öğeleri örtmesin
         self.unnamed = unnamed.find(self.page, self.want_images)
