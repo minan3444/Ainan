@@ -17,7 +17,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Fold } from "../components/parts.jsx";
 import { StatusChip, statusText } from "../components/status.jsx";
-import { Choice, DataTable, Header } from "../components/ui.jsx";
+import { CardTitle, Choice, DataTable, Header } from "../components/ui.jsx";
 
 const PERIODS = [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]];
 const CHANGES = { new: ["Yeni kaldı", "error"], still: ["Hâlâ kalıyor", "warning"], fixed: ["Düzeldi", "success"] };
@@ -26,7 +26,7 @@ const runLink = (id, text) => <Link href={`#/runs/${id}`} underline="hover">{tex
 const tag = (label, color = "warning") => <Chip key={label} size="small" variant="outlined" color={color} label={label} sx={{ ml: 0.5 }} />;
 const number = (value, color) => ({ text: value, node: <Box component="span" sx={{ color }}>{value}</Box> });
 const card = { borderRadius: "12px" };
-const Title = ({ children }) => <Typography component="h2" sx={{ fontSize: 14, fontWeight: 650, m: 0, mb: 1 }}>{children}</Typography>;
+const Title = ({ children }) => <CardTitle sx={{ mb: 1 }}>{children}</CardTitle>;
 const Meter = ({ value, color = "success", title }) => <LinearProgress variant="determinate" value={value} color={color} title={title} aria-label={title} sx={{ height: 6, borderRadius: 3, minWidth: 80 }} />;
 const Note = ({ color = "text.secondary", children }) => <Typography variant="caption" sx={{ display: "block", color }}>{children}</Typography>;
 

@@ -7,7 +7,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Checklist, Choice, DataTable, Header, Split, bar, useAttempt, useProjectFilter } from "../components/ui.jsx";
+import { Checklist, Choice, DataTable, FormPanel, Header, ListPanel, bar, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
@@ -76,43 +76,44 @@ export default function PlansPage({ plans, suites, environments, batches, projec
     <>
       <Header title="Planlar">{current && <Button variant="outlined" href="#/plans">Yeni plan</Button>}</Header>
       {error}
-      <Split
-        left={(
-          <>
-            <Tabs value={history ? 1 : 0} onChange={(_, value) => setHistory(value === 1)} sx={{ borderBottom: 1, borderColor: "divider", minHeight: 40, flex: "none" }}>
-              <Tab label="Planlar" />
-              <Tab label="Son toplu koşumlar" />
-            </Tabs>
-            {!history && <Box sx={bar}>{by.controls}</Box>}
-            {history ? (
-              <DataTable id="batches" columns={["Başlık", "Sonuç", "Başlatan", "Zaman"]} sorting={sorting} compare={compare} empty="Henüz toplu koşum yok."
-                rows={batches.map((b) => ({ key: b.id, cells: [{ text: b.title, node: <Link href={`#/batches/${b.id}`}>{b.title}</Link> },
-                  { text: b.result }, { text: b.requested_by }, { text: b.when }] }))} />
-            ) : (
-              <DataTable id="plans" columns={["Plan", ...(teamColumn ? ["Ekip"] : []), "Setler", "Ortam", "Zamanlama"]} rows={rows} actions
-                sorting={sorting} compare={compare} empty={plans.length ? "Süzgece uyan plan yok." : "Henüz plan yok."} />
-            )}
-          </>
-        )}
-        title={canDesign && (current ? `Planı düzenle: ${current.name}` : "Yeni plan")}
-        form={(
-          <>
-            <TextField size="small" label="Plan adı" value={name} onChange={(e) => setName(e.target.value)} />
-            <Choice visible label="Plan ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
-            <Checklist items={suites.map((s) => [s.id, `${s.name} (${s.count} test)`])} chosen={picks} onChange={setPicks} />
-            <div>
-              <Typography variant="body2" color="text.secondary">Öncelik (hiçbiri işaretli değilse hepsi koşar)</Typography>
-              <Checklist row items={PRIORITIES} chosen={wanted} onChange={setWanted} />
-            </div>
+      {canDesign && (
+        <FormPanel title={current ? `Planı düzenle: ${current.name}` : "Yeni plan"}
+          submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Planı kaydet</Button>}>
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <TextField size="small" label="Plan adı" value={name} onChange={(e) => setName(e.target.value)} />
+              <Choice visible label="Plan ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+              <Checklist items={suites.map((s) => [s.id, `${s.name} (${s.count} test)`])} chosen={picks} onChange={setPicks} />
+              <div>
+                <Typography variant="body2" color="text.secondary">Öncelik (hiçbiri işaretli değilse hepsi koşar)</Typography>
+                <Checklist row items={PRIORITIES} chosen={wanted} onChange={setWanted} />
+              </div>
+            </Box>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Choice visible label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
+              <TextField size="small" type="time" label="Otomatik koşum saati (boş: yalnız elle)" value={time} onChange={(e) => setTime(e.target.value)}
+                slotProps={{ inputLabel: { shrink: true } }} />
+              <Checklist row items={DAYS.map((d, i) => [i, d])} chosen={days} onChange={setDays} />
+            </Box>
             <Preview suites={suites} tests={tests} picks={picks} wanted={wanted} sorting={sorting} compare={compare} />
-            <Choice visible label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
-            <TextField size="small" type="time" label="Otomatik koşum saati (boş: yalnız elle)" value={time} onChange={(e) => setTime(e.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }} />
-            <Checklist row items={DAYS.map((d, i) => [i, d])} chosen={days} onChange={setDays} />
-          </>
+          </Box>
+        </FormPanel>
+      )}
+      <ListPanel>
+        <Tabs value={history ? 1 : 0} onChange={(_, value) => setHistory(value === 1)} sx={{ borderBottom: 1, borderColor: "divider", minHeight: 40, flex: "none" }}>
+          <Tab label="Planlar" />
+          <Tab label="Son toplu koşumlar" />
+        </Tabs>
+        {!history && <Box sx={bar}>{by.controls}</Box>}
+        {history ? (
+          <DataTable id="batches" columns={["Başlık", "Sonuç", "Başlatan", "Zaman"]} sorting={sorting} compare={compare} empty="Henüz toplu koşum yok."
+            rows={batches.map((b) => ({ key: b.id, cells: [{ text: b.title, node: <Link href={`#/batches/${b.id}`}>{b.title}</Link> },
+              { text: b.result }, { text: b.requested_by }, { text: b.when }] }))} />
+        ) : (
+          <DataTable id="plans" columns={["Plan", ...(teamColumn ? ["Ekip"] : []), "Setler", "Ortam", "Zamanlama"]} rows={rows} actions
+            sorting={sorting} compare={compare} empty={plans.length ? "Süzgece uyan plan yok." : "Henüz plan yok."} />
         )}
-        submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Planı kaydet</Button>}
-      />
+      </ListPanel>
     </>
   );
 }

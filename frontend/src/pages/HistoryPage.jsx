@@ -6,10 +6,9 @@ import Paper from "@mui/material/Paper";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 import { StatusChip, statusText } from "../components/status.jsx";
-import { Choice, DataTable, Header, bar, useAttempt } from "../components/ui.jsx";
+import { Choice, DataTable, Header, Pager, bar, useAttempt } from "../components/ui.jsx";
 
 const RESULTS = [["passed", "Geçti"], ["failed", "Kaldı"], ["running", "Sürüyor"]];
 const PERIODS = [["30", "Son 30 gün"], ["7", "Son 7 gün"], ["90", "Son 90 gün"]];
@@ -107,13 +106,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
             columns={data.single ? ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre", "Rapor"] : ["Plan / set", "Sonuç", "Başlatan", "Zaman", "Rapor"]}
             actions={Boolean(remove)} select={remove && { chosen, mark }} rows={rows} empty={data.single ? "Bu süzgece uyan koşum yok." : "Bu süzgece uyan toplu koşum yok."} />
         )}
-        {data && (
-          <Box sx={{ ...bar, mt: "auto" }}>
-            <Button size="small" variant="outlined" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>‹ Önceki</Button>
-            <Typography variant="body2" color="text.secondary">{`Sayfa ${data.page} / ${data.pages} · ${data.total} kayıt`}</Typography>
-            <Button size="small" variant="outlined" disabled={data.page >= data.pages} onClick={() => setPage(data.page + 1)}>Sonraki ›</Button>
-          </Box>
-        )}
+        {data && <Pager count={data.total} page={data.page - 1} onChange={(next) => setPage(next + 1)} />}
       </Paper>
     </>
   );

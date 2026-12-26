@@ -4,7 +4,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Box } from "@mui/material";
-import { Checklist, Choice, DataTable, Header, Split, bar, unique, useAttempt, useProjectFilter } from "../components/ui.jsx";
+import { Checklist, Choice, DataTable, FormPanel, Header, ListPanel, bar, unique, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 export default function SuitesPage({ suites, tests, environments, projects, targets, current, teamColumn, filters, sorting, compare,
   canDesign, canRun, onSave, onRun, onRemove }) {
@@ -37,7 +37,7 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
 
   return (
     <>
-      <Header title="Setler">
+      <Header title="Test setleri">
         <Typography variant="body2" color="text.secondary">Ortam</Typography>
         <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
         <Typography variant="body2" color="text.secondary">Makine</Typography>
@@ -45,27 +45,28 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
         {current && <Button variant="outlined" href="#/suites">Yeni set</Button>}
       </Header>
       {error}
-      <Split
-        left={(
-          <>
-            <Box sx={bar}>{by.controls}</Box>
-            <DataTable id="suites" columns={["Set", ...(teamColumn ? ["Ekip"] : []), "Kural", "Test"]} rows={rows} actions
-              sorting={sorting} compare={compare} empty={suites.length ? "Süzgece uyan set yok." : "Henüz set yok."} />
-          </>
-        )}
-        title={canDesign && (current ? `Seti düzenle: ${current.name}` : "Yeni set")}
-        form={(
-          <>
-            <TextField size="small" label="Set adı" value={name} onChange={(e) => setName(e.target.value)} />
-            <Choice visible label="Ekrandaki tüm testler" value={screen} onChange={setScreen} empty="—" options={unique(tests.map((t) => t.screen)).map((s) => [s, s])} />
-            <Choice visible label="Etiketi taşıyan testler" value={tag} onChange={setTag} empty="—" options={unique(tests.flatMap((t) => t.tags)).map((t) => [t, t])} />
-            <Typography variant="body2" color="text.secondary">Ayrıca elle ekle:</Typography>
-            {tests.length ? <Checklist items={tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")])} chosen={picks} onChange={setPicks} />
-              : <Typography variant="body2">Henüz test yok. Önce Testler sayfasında test oluşturun.</Typography>}
-          </>
-        )}
-        submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Seti kaydet</Button>}
-      />
+      {canDesign && (
+        <FormPanel title={current ? `Seti düzenle: ${current.name}` : "Yeni set"}
+          submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Seti kaydet</Button>}>
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <TextField size="small" label="Set adı" value={name} onChange={(e) => setName(e.target.value)} />
+              <Choice visible label="Ekrandaki tüm testler" value={screen} onChange={setScreen} empty="—" options={unique(tests.map((t) => t.screen)).map((s) => [s, s])} />
+              <Choice visible label="Etiketi taşıyan testler" value={tag} onChange={setTag} empty="—" options={unique(tests.flatMap((t) => t.tags)).map((t) => [t, t])} />
+            </Box>
+            <Box>
+              <Typography variant="body2" color="text.secondary">Ayrıca elle ekle:</Typography>
+              {tests.length ? <Checklist items={tests.map((t) => [t.id, [t.project, t.screen, t.name].filter(Boolean).join(" / ")])} chosen={picks} onChange={setPicks} />
+                : <Typography variant="body2">Henüz test yok. Önce Testler sayfasında test oluşturun.</Typography>}
+            </Box>
+          </Box>
+        </FormPanel>
+      )}
+      <ListPanel>
+        <Box sx={bar}>{by.controls}</Box>
+        <DataTable id="suites" columns={["Set", ...(teamColumn ? ["Ekip"] : []), "Kural", "Test"]} rows={rows} actions
+          sorting={sorting} compare={compare} empty={suites.length ? "Süzgece uyan set yok." : "Henüz set yok."} />
+      </ListPanel>
     </>
   );
 }

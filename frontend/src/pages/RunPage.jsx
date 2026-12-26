@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Fold } from "../components/parts.jsx";
 import { Muted } from "../components/sections.jsx";
 import { StatusChip } from "../components/status.jsx";
-import { Choice, Header, bar, useAttempt } from "../components/ui.jsx";
+import { CardTitle, Choice, Header, bar, useAttempt } from "../components/ui.jsx";
 
 const failedStatus = (status) => status === "failed" || status === "error";
 
@@ -88,7 +88,7 @@ function Step({ id, step: s, canDesign, ai, api }) {
 export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, refresh }) {
   return (
     <>
-      <Header title={`${run.test} (v${run.version})`}>
+      <Header title={`${run.code} · ${run.test} (v${run.version})`}>
         <StatusChip status={run.status} className="badge" />
         {!["queued", "running"].includes(run.status) && <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>}
       </Header>
@@ -99,7 +99,7 @@ export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, re
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}
       {run.tries > 1 && <Typography color="text.secondary">{`Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`}</Typography>}
       <Paper sx={{ p: 2, flex: "none" }}>
-        <Typography component="h2" sx={{ fontWeight: 650, mb: 1.5 }}>Adımlar</Typography>
+        <CardTitle sx={{ mb: 1.5 }}>Adımlar</CardTitle>
         {run.steps.length ? (
           <List component="ol" className="steps" disablePadding>
             {run.steps.map((s) => <Step key={s.number} id={id} step={s} canDesign={canDesign} ai={ai} api={api} />)}

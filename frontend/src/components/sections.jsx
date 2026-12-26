@@ -4,7 +4,7 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
-import { Header } from "./ui.jsx";
+import { CardTitle, Header } from "./ui.jsx";
 
 export default function Sections({ page, title, sections, current, children }) {
   return (
@@ -27,7 +27,7 @@ export default function Sections({ page, title, sections, current, children }) {
 
 export const Card = ({ title, children }) => (
   <Paper sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, flexShrink: 0, overflow: "auto" }}>
-    <Typography component="h2" sx={{ fontWeight: 650 }}>{title}</Typography>
+    <CardTitle>{title}</CardTitle>
     {children}
   </Paper>
 );

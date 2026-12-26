@@ -150,7 +150,10 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         {!readOnly && id !== "new" && <Button onClick={copy}>Kopyala</Button>}
         {!readOnly && <Button variant="contained" onClick={save}>Kaydet</Button>}
         {(canRun || !readOnly) && (
-          <Choice label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+          <>
+            <Typography variant="body2" color="text.secondary">Ortam</Typography>
+            <Choice label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+          </>
         )}
         {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>}
       </Header>

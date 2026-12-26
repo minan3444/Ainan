@@ -1,4 +1,7 @@
 // Sayfaların ortak parçaları: başlık, yerel seçim kutusu, sıralanabilir tablo, işaret listesi, iki sütun.
+import Accordion from "@mui/material/Accordion";
+import AccordionDetails from "@mui/material/AccordionDetails";
+import AccordionSummary from "@mui/material/AccordionSummary";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -31,6 +34,28 @@ export function Header({ title, children }) {
   );
 }
 
+// Bütün ekranlarda kart / panel başlığı aynı boydadır.
+export const CardTitle = ({ children, sx }) => <Typography component="h2" sx={{ fontSize: 15, fontWeight: 650, ...sx }}>{children}</Typography>;
+
+// Yeni kayıt ve düzenleme formu her ekranda aynı yerdedir: listenin üstünde, açılır panelde.
+// Başlık değişince (ör. düzenlemeye geçince) panel yeniden açık gelir; uzun form kendi içinde kayar.
+export function FormPanel({ title, children, submit }) {
+  return (
+    <Accordion key={title} defaultExpanded disableGutters variant="outlined" sx={{ flexShrink: 0 }}>
+      <AccordionSummary expandIcon={<span aria-hidden="true">▾</span>}><CardTitle>{title}</CardTitle></AccordionSummary>
+      <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        <Box sx={{ maxHeight: "32vh", overflow: "auto", pt: 1 }}>{children}</Box>
+        <Box>{submit}</Box>
+      </AccordionDetails>
+    </Accordion>
+  );
+}
+
+// Formun altındaki liste: kalan yüksekliği kaplar, kendi içinde kayar.
+export const ListPanel = ({ children }) => (
+  <div className="split single"><Paper component="section" className="panel">{children}</Paper></div>
+);
+
 // Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
 export function Choice({ label, value, onChange, options, empty, visible, sx, disabled }) {
   return (
@@ -59,18 +84,23 @@ export function useProjectFilter(filters, projects, rows) {
   return { matches, controls };
 }
 
-const PAGE_ROWS = 25;
+export const PAGE_ROWS = 25; // sunucudaki sayfa boyu ile aynı
 const SEARCH_FROM = 10; // bundan kısa listede arama kutusu yer kaplamasın
+
+// Bütün listelerin sayfalaması buradan çizilir; tek sayfalık listede görünmez.
+export function Pager({ count, page, onChange, perPage = PAGE_ROWS }) {
+  return count > perPage && (
+    <TablePagination component="div" count={count} page={page} rowsPerPage={perPage} rowsPerPageOptions={[]}
+      onPageChange={(_, next) => onChange(next)} labelDisplayedRows={({ from, to, count: total }) => `${from}–${to} / ${total}`}
+      getItemAriaLabel={(type) => (type === "next" ? "Sonraki sayfa" : "Önceki sayfa")} sx={{ flexShrink: 0 }} />
+  );
+}
 
 // Tarayıcıdaki sayfalama; "of" (süzgeç) değişince ilk sayfaya döner.
 export function usePages(rows, of = "") {
   const [at, setAt] = useState({ of, page: 0 });
   const page = Math.min(at.of === of ? at.page : 0, Math.max(0, Math.ceil(rows.length / PAGE_ROWS) - 1));
-  const pager = rows.length > PAGE_ROWS && (
-    <TablePagination component="div" count={rows.length} page={page} rowsPerPage={PAGE_ROWS} rowsPerPageOptions={[]}
-      onPageChange={(_, next) => setAt({ of, page: next })} labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}`}
-      getItemAriaLabel={(type) => (type === "next" ? "Sonraki sayfa" : "Önceki sayfa")} sx={{ flexShrink: 0 }} />
-  );
+  const pager = <Pager count={rows.length} page={page} onChange={(next) => setAt({ of, page: next })} />;
   return [rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS), pager];
 }
 
@@ -176,20 +206,4 @@ export function useAttempt() {
     }
   };
   return [problem && <Message kind={problemKind(problem)} text={problem.message} onClose={() => setProblem(null)} />, attempt];
-}
-
-// Liste solda, form sağda; sayfa kaymaz, uzun içerik kendi panelinde kayar.
-export function Split({ left, title, form, submit }) {
-  return (
-    <div className={title ? "split" : "split single"}>
-      <Paper component="section" className="panel">{left}</Paper>
-      {title && (
-        <Paper component="section" className="panel">
-          <h2>{title}</h2>
-          <div className="scroll"><Box sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>{form}</Box></div>
-          <div className="actions foot">{submit}</div>
-        </Paper>
-      )}
-    </div>
-  );
 }

@@ -22,7 +22,7 @@
 body { margin: 0; min-height: 100vh; color: var(--text); background: var(--bg); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 a { color: var(--accent); text-decoration: none; }
 h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
-h2 { font-size: 14px; font-weight: 650; margin: 0 0 14px; }
+h2 { font-size: 15px; font-weight: 650; margin: 0 0 14px; }
 
 .shell { display: grid; grid-template-columns: 64px minmax(0, 1fr); height: 100vh; }
 .shell.pinned { grid-template-columns: 236px minmax(0, 1fr); }
@@ -213,20 +213,13 @@ th[aria-sort="ascending"] button::after { content: " ▲"; }
 th[aria-sort="descending"] button::after { content: " ▼"; }
 
 /* Projeler, setler, planlar: liste ve form yan yana, tek ekrana sığar. */
-.split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 12px; }
-.split.single { grid-template-columns: minmax(0, 1fr); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .split > .panel { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
-.split h2 { margin: 0; }
-.split .form { max-width: none; }
-.split .foot { padding-top: 4px; }
-.split .actions[hidden] { display: none; }
-.split .checklist { max-height: none; overflow: visible; }
 .notice:empty { min-height: 0; margin: 0; }
 @media (min-width: 1100px) and (min-height: 560px) {
   main > .split { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .split > .panel { min-height: 0; overflow: hidden; }
 }
-@media (max-width: 1099px) { .split { grid-template-columns: minmax(0, 1fr); } .split .scroll { max-height: 420px; } }
 
 /* Ayarlar ve Entegrasyonlar: solda başlık listesi, sağda içerik. */
 .sections { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }

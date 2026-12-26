@@ -26,7 +26,7 @@ def test_desk_shows_quick_start_and_runs_a_set(app, width, height):  # noqa: F81
         assert page.evaluate("() => getComputedStyle(document.querySelector('.desk section')).boxShadow") != "none"
         assert page.evaluate("() => { const m = document.querySelector('main');"
                              " return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth] }") == [0, 0]
-        page.get_by_role("button", name="Koş: Duman").click()
+        page.get_by_role("button", name="Çalıştır: Duman").click()
         expect(page).to_have_url(re.compile("#/batches/"))
         page.set_viewport_size({"width": 390, "height": 844})
         page.get_by_role("button", name="Menü").click()
@@ -47,7 +47,7 @@ def test_history_filters_and_tabs(app):  # noqa: F811
         expect(page.get_by_role("link", name="Geçmiş testi")).to_be_visible()
         page.get_by_label("Koşumlarda test ara").fill("olmayan")
         expect(page.get_by_text("Bu süzgece uyan koşum yok.")).to_be_visible()
-        expect(page.get_by_role("button", name="Sonraki ›")).to_be_disabled()
+        expect(page.get_by_role("button", name="Sonraki sayfa")).to_have_count(0)  # tek sayfada sayfalama yok
         # yönetici koşumu onaylayarak siler
         page.get_by_label("Koşumlarda test ara").fill("")
         page.get_by_role("button", name=re.compile("Geçmiş testi koşumunu sil")).click()

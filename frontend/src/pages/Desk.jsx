@@ -19,7 +19,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { StatusChip } from "../components/status.jsx";
-import { Choice, Header } from "../components/ui.jsx";
+import { CardTitle, Choice, Header } from "../components/ui.jsx";
 import { Message } from "../components/messages.jsx";
 
 // Kart: başlık sabit, uzun içerik kartın içinde kayar.
@@ -27,7 +27,7 @@ function Panel({ title, children, sx }) {
   return (
     <Paper component="section" aria-label={title} elevation={1}
       sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, minHeight: 0, minWidth: 0, ...sx }}>
-      <Typography component="h2" variant="subtitle2" color="text.secondary">{title}</Typography>
+      <CardTitle>{title}</CardTitle>
       {children}
     </Paper>
   );
@@ -91,8 +91,8 @@ function QuickStart({ items, canRun, onRun }) {
         {items.map((item) => (
           <Row key={item.key} icon={<PlayArrowIcon color="primary" fontSize="small" />} title={item.name} note={item.note}
             action={canRun && (
-              <Button size="small" variant="outlined" disabled={Boolean(busy)} aria-label={`Koş: ${item.name}`} onClick={() => start(item)}>
-                {busy === item.key ? "Başlıyor…" : "Koş"}
+              <Button size="small" variant="outlined" disabled={Boolean(busy)} aria-label={`Çalıştır: ${item.name}`} onClick={() => start(item)}>
+                {busy === item.key ? "Başlıyor…" : "Çalıştır"}
               </Button>
             )} />
         ))}

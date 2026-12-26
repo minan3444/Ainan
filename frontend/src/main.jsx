@@ -21,6 +21,7 @@ import RunPage from "./pages/RunPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import SuitesPage from "./pages/SuitesPage.jsx";
 import { createStyleCache } from "./theme/styles.js";
+import { Header } from "./components/ui.jsx";
 import TestsPage from "./pages/TestsPage.jsx";
 
 const cache = createStyleCache();
@@ -39,7 +40,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
   settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage, login: LoginPage, menu: SideMenu, topbar: TopBar,
-  error: ({ message }) => <Message kind="error" text={message} /> };
+  error: ({ message }) => <><Header title="Sayfa açılamadı" /><Message kind="error" text={message} /></> };
 const CHROME = ["menu", "topbar"]; // çerçeve parçaları: sarmalayıcıları yerleşimde yer kaplamaz
 const mounted = {}; // sayfa adı -> { host, root }
 

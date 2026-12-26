@@ -15,7 +15,7 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import Sections, { Card, Muted } from "../components/sections.jsx";
-import { Checklist, Choice, bar } from "../components/ui.jsx";
+import { Checklist, Choice, bar, Pager } from "../components/ui.jsx";
 import { Message, problemKind } from "../components/messages.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
@@ -151,11 +151,8 @@ function Allowlist({ allowlist, api }) {
             </TableRow>
           ))}
         </Plain>
-        <Box sx={bar}>
-          <Button size="small" variant="outlined" disabled={current === 0} onClick={() => setPage(current - 1)}>‹ Önceki</Button>
-          <Muted>{`${found.length} adres · sayfa ${current + 1} / ${pages}`}</Muted>
-          <Button size="small" variant="outlined" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Sonraki ›</Button>
-        </Box>
+        <Muted>{`${found.length} adres`}</Muted>
+        <Pager count={found.length} page={current} perPage={PER_PAGE} onChange={setPage} />
         {notice && <Message text={notice} onClose={() => setNotice("")} />}
       </Card>
       <Card title="Adres ekle">
