@@ -7,7 +7,7 @@ from app.adapters.persistence.db import Batch, Block, Environment, Plan, Product
 from app.domain.model import Step
 
 
-def _named(db: Session, model, item_id: int | None, name: str):
+def _named(db: Session, model, item_id: int | None, name: str, team: int | None = None):
     item = model() if item_id is None else db.get(model, item_id)
     if not item:
         raise LookupError("kayıt bulunamadı")
@@ -15,7 +15,7 @@ def _named(db: Session, model, item_id: int | None, name: str):
     query = select(model).where(model.name == name).execution_options(all_teams=True)
     if hasattr(model, "project_id"):
         if item_id is None:
-            item.project_id = new_item_team(db)
+            item.project_id = team or new_item_team(db)
         query = query.where(model.project_id == item.project_id)
     other = db.scalar(query)
     if other and other.id != item_id:
@@ -91,10 +91,18 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
     return block
 
 
-def save_product(db: Session, actor: str, product_id: int | None, name: str) -> Product:
+def save_product(db: Session, actor: str, product_id: int | None, name: str,
+                 team_id: int | None = None, screens: list[str] | None = None) -> Product:
+    """team_id yalnız yeni projede kullanılır; screens verilmezse kayıtlı ekranlar korunur."""
     if not name.strip():
         raise ValueError("proje adı boş olamaz")
-    product = _named(db, Product, product_id, name.strip())
+    if product_id is None and team_id is not None:
+        allowed = scope.visible.get()
+        if (allowed is not None and team_id not in allowed) or not db.get(Project, team_id):
+            raise ValueError("bu ekibe proje ekleyemezsiniz")
+    product = _named(db, Product, product_id, name.strip(), team_id)
+    if screens is not None:
+        product.screens = list(dict.fromkeys(s.strip()[:100] for s in screens if s.strip()))
     db.add(product)
     db.flush()
     audit.record(db, actor, "project.saved", project_id=product.id, name=product.name)

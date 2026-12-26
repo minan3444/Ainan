@@ -40,6 +40,8 @@ def matching_tests(session, text: str) -> list[int]:
 
 class ProjectBody(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    team_id: int | None = None            # yalnız yeni projede
+    screens: list[str] | None = Field(default=None, max_length=100)
 
 
 def scope_of(tests: list) -> dict:
@@ -104,16 +106,17 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             for product in session.scalars(select(Product).order_by(Product.name)):
                 own = [t for t in tests if t.product_id == product.id]
                 found.append({"id": product.id, "team_id": product.project_id, "name": product.name,
-                              "tests": len(own), "screens": scope_of(own)["screens"]})
+                              "tests": len(own), "defined": product.screens or [],
+                              "screens": sorted({*scope_of(own)["screens"], *(product.screens or [])})})
             return found
 
     @routes.post("/projects", status_code=201)
     def create_project(body: ProjectBody, user: User = require("designer")):
-        return write(library.save_product, user.username, None, body.name)
+        return write(library.save_product, user.username, None, body.name, body.team_id, body.screens)
 
     @routes.put("/projects/{project_id}")
     def rename_project(project_id: int, body: ProjectBody, user: User = require("designer")):
-        return write(library.save_product, user.username, project_id, body.name)
+        return write(library.save_product, user.username, project_id, body.name, None, body.screens)
 
     @routes.delete("/projects/{project_id}")
     def delete_project(project_id: int, user: User = require("designer")):

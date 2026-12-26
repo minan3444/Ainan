@@ -102,6 +102,7 @@ class Product(Base):
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100))
+    screens: Mapped[list | None] = mapped_column(JsonText)  # projeye tanımlanan ekran adları
 
 
 class Test(Base):

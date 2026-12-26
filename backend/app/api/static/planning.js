@@ -6,7 +6,7 @@ async function projectsPage(id) {
   const current = projects.find((p) => String(p.id) === id);
   return mountPage("projects", {
     projects: projects.map((p) => ({ ...p, team: teamName(p.team_id) })), current,
-    onSave: saveItem("projects", current),
+    teams: me.teams, team: selectedTeam(), onSave: saveItem("projects", current),
     onRemove: (project) => removeItem(`/projects/${project.id}`, project.name),
   });
 }

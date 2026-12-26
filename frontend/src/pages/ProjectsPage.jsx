@@ -3,16 +3,21 @@ import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
-import { DataTable, Header, Split, useAttempt } from "../components/ui.jsx";
+import { Choice, DataTable, Header, Split, useAttempt } from "../components/ui.jsx";
 
 const lower = (text) => text.toLocaleLowerCase("tr");
 
-export default function ProjectsPage({ projects, current, teamColumn, sorting, compare, canDesign, onSave, onRemove }) {
+export default function ProjectsPage({ projects, current, teamColumn, sorting, compare, canDesign, teams, team, onSave, onRemove }) {
   const [search, setSearch] = useState("");
   const [name, setName] = useState(current?.name || "");
+  const [screens, setScreens] = useState((current?.defined || []).join(", "));
+  // Üstte bir ekip seçiliyse proje ona eklenir; "Tüm ekiplerim"de burada seçilir.
+  const [chosen, setChosen] = useState(String(current?.team_id || team || ""));
   const [error, attempt] = useAttempt();
-  const changed = name !== (current?.name || "");
-  const save = attempt(() => onSave({ name }));
+  const changed = name !== (current?.name || "") || screens !== (current?.defined || []).join(", ");
+  const ready = changed && name.trim() && (current || chosen);
+  const save = attempt(() => onSave({ name, team_id: current ? null : Number(chosen), screens: screens.split(",") }));
+  const enter = (e) => { if (e.key === "Enter" && ready) save(); };
   const rows = projects.filter((p) => lower(p.name).includes(lower(search))).map((p) => ({
     key: p.id,
     cells: [
@@ -43,10 +48,16 @@ export default function ProjectsPage({ projects, current, teamColumn, sorting, c
         )}
         title={canDesign && (current ? `Projeyi düzenle: ${current.name}` : "Yeni proje")}
         form={(
-          <TextField size="small" label="Proje adı" placeholder="ör. Mobil Bankacılık" value={name} onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && changed) save(); }} slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} />
+          <>
+            <TextField size="small" label="Proje adı" placeholder="ör. Mobil Bankacılık" value={name} onChange={(e) => setName(e.target.value)}
+              onKeyDown={enter} slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} />
+            <Choice label="Ekip" visible value={chosen} onChange={setChosen} disabled={Boolean(current || team)} empty="— ekip seçin —"
+              options={teams.map((t) => [String(t.id), t.name])} />
+            <TextField size="small" label="Ekranlar" placeholder="ör. Giriş, Kredi Başvurusu" value={screens} onChange={(e) => setScreens(e.target.value)}
+              onKeyDown={enter} helperText="Virgülle ayırın. Testlerde yazılan ekranlar listede ayrıca görünür." slotProps={{ inputLabel: { shrink: true } }} />
+          </>
         )}
-        submit={<Button variant="contained" disabled={!changed} onClick={save}>Projeyi kaydet</Button>}
+        submit={<Button variant="contained" disabled={!ready} onClick={save}>Projeyi kaydet</Button>}
       />
     </>
   );
