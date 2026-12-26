@@ -7,7 +7,7 @@ from app.adapters.ops.files import load_config
 from app.adapters.running.runners.web import WebRunner
 from app.domain.model import Step
 
-FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURES = Path(__file__).parents[1] / "fixtures"
 PAGE = (FIXTURES / "controls.html").as_uri()
 
 

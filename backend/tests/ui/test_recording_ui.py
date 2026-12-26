@@ -50,7 +50,7 @@ class Screen(FakeAppium):
         if self.path.endswith("/source"):
             return self.reply(XML)
         if self.path.endswith("/screenshot"):
-            png = Path(__file__).parents[1] / "app" / "api" / "static" / "mark.png"
+            png = Path(__file__).parents[2] / "app" / "api" / "static" / "mark.png"
             return self.reply(base64.b64encode(png.read_bytes()).decode())
         return super().do_GET()
 

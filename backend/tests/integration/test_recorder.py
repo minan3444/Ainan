@@ -10,7 +10,7 @@ from app.adapters.running.runners.web import WebRunner
 from app.application.run_test import run_test
 from app.domain.values import Secrets
 
-PAGE = (Path(__file__).parent / "fixtures" / "record.html").as_uri()
+PAGE = (Path(__file__).parents[1] / "fixtures" / "record.html").as_uri()
 
 
 def use(page):

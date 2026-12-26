@@ -48,7 +48,7 @@ def test_health_needs_no_login(db, tmp_path):  # noqa: F811
 
 
 def test_regulated_example_config_is_strict():
-    strict = load_config(Path(__file__).parents[2] / "deploy/tap.regulated.yaml")
+    strict = load_config(Path(__file__).parents[3] / "deploy/tap.regulated.yaml")
     assert strict.four_eyes and not strict.healing and strict.retention_days == 90
     assert not strict.policy.allows("https://ornek.com")
 

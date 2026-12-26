@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).parents[2]
+ROOT = Path(__file__).parents[3]
 APP = ROOT / "backend" / "app"
 LLM_SDKS = ("anthropic", "openai", "google.genai", "google.generativeai")
 SECRET_SHAPES = re.compile(
