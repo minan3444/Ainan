@@ -14,6 +14,7 @@ class AiSettings(BaseModel):
     model: str = Field(min_length=1, max_length=100, pattern=r"^[\w.:\-]+$")
     base_url: str = Field(max_length=200)
     api_key: str = Field(default="", max_length=500)
+    vision: bool = False
 
 
 def provider_loader(db: sessionmaker, config: Config, vault: Vault):
@@ -36,7 +37,7 @@ def router(db: sessionmaker, require, config: Config, vault: Vault, provider) ->
         with db.begin() as session:
             s = session.get(LlmSettings, 1)
             current = {"provider": s.provider, "model": s.model, "base_url": s.base_url,
-                       "has_key": bool(s.api_key)} if s else None
+                       "has_key": bool(s.api_key), "vision": bool(s.vision)} if s else None
         return {"current": current, "allowed_urls": config.llm_allowed_urls}
 
     @api.put("/api/settings/ai")

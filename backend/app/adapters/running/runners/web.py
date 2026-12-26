@@ -10,7 +10,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from app.adapters.ops.files import ROOT, Config
 from app.adapters.ops.logs import log, redact, register_secret
-from app.adapters.running.runners import checks, healing, popups
+from app.adapters.running.runners import checks, healing, popups, unnamed
 from app.adapters.running.runners.api import check_response
 from app.domain.model import Step, StepResult, Target
 from app.domain.page import interactive_summary
@@ -54,6 +54,9 @@ class WebRunner:
         self.frame: str | None = None                 # adımların arandığı iframe (css); None: sayfa
         self.dialogs: list[str] = []                  # tarayıcının uyarı / onay kutularındaki metinler
         self.answer = "dismiss"                       # sıradaki kutuya verilecek cevap
+        self.want_images = False                      # taslakta adsız öğelerin görüntüsü de alınsın mı
+        self.unnamed: list = []                       # son okunan sayfadaki adsız öğeler
+        self.popups_closed = 0
 
     def __enter__(self):
         if self.engine not in BROWSERS:
@@ -206,7 +209,7 @@ class WebRunner:
             return self.root.get_by_label(t.label, exact=True).or_(
                 self.root.get_by_role("combobox", name=t.label, exact=True))
         if t.text:
-            return self.root.get_by_text(t.text)
+            return self.root.get_by_text(t.text).or_(self.root.get_by_alt_text(t.text, exact=True))
         return self.root.get_by_test_id(t.test_id)
 
     def _act(self, step: Step, locator):
@@ -255,6 +258,18 @@ class WebRunner:
         self._act(step, locator)
         return True
 
+    def hidden_target(self, url: str, steps: list) -> str | None:
+        """Taslaktaki ilk hedeflerden sayfada görünmeyen biri varsa adını döndürür (hiçbirine tıklanmaz)."""
+        if not steps or not self.policy.allows(url):
+            return None
+        self.page.goto(url)
+        self._check_location()
+        popups.close(self.page)
+        for step in steps:
+            if not self._match(step.target).locator("visible=true").count():
+                return step.target.describe()
+        return None
+
     def describe_page(self, url: str) -> str:
         """Sayfanın erişilebilirlik özeti (rol ve adlar)."""
         if not self.policy.allows(url):
@@ -263,6 +278,8 @@ class WebRunner:
         self._check_location()
         if response and response.status >= 400:  # hata sayfasından taslak üretilmez
             raise Error(f"sayfa {response.status} döndürdü")
+        self.popups_closed = popups.close(self.page)  # reklam penceresi öğeleri örtmesin
+        self.unnamed = unnamed.find(self.page, self.want_images)
         return self.page.locator("body").aria_snapshot()[:8000]
 
     def check(self, steps: list[Step]) -> list[dict]:

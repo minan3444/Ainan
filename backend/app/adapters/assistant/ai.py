@@ -12,7 +12,7 @@ from app.adapters.access.vault import Vault
 
 
 def save_settings(db: Session, vault: Vault, allowed_urls: Sequence[str], actor: str,
-                  provider: str, model: str, base_url: str, api_key: str) -> None:
+                  provider: str, model: str, base_url: str, api_key: str, vision: bool = False) -> None:
     """Boş api_key kayıtlı anahtarı korur; sağlayıcı veya adres değişirse anahtar silinir."""
     base_url = base_url.strip().rstrip("/")
     if provider not in PROVIDERS:
@@ -26,12 +26,13 @@ def save_settings(db: Session, vault: Vault, allowed_urls: Sequence[str], actor:
     if (settings.provider, settings.base_url) != (provider, base_url):
         settings.api_key = None
     settings.provider, settings.model, settings.base_url = provider, model.strip(), base_url
+    settings.vision = vision
     if api_key.strip():
         register_secret(api_key.strip())
         settings.api_key = vault.encrypt(api_key.strip())
     db.add(settings)
     audit.record(db, actor, "ai.settings_saved", provider=provider, model=settings.model,
-                 base_url=base_url, key_changed=bool(api_key.strip()))
+                 base_url=base_url, key_changed=bool(api_key.strip()), vision=vision)
 
 
 def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str],
@@ -45,4 +46,5 @@ def load_provider(db: Session, vault: Vault, allowed_urls: Sequence[str],
     if not key and settings.provider != "openai_compatible":
         raise LLMError("API anahtarı girilmemiş (Entegrasyonlar sayfası)")
     register_secret(key)
-    return PROVIDERS[settings.provider](settings.model, key, settings.base_url, ca_file)
+    return PROVIDERS[settings.provider](settings.model, key, settings.base_url, ca_file,
+                                        vision=bool(settings.vision))

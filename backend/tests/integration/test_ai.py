@@ -253,6 +253,6 @@ def test_failed_draft_is_logged_without_the_sentence(app, monkeypatch):  # noqa:
     admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
                                         "base_url": "http://localhost:11434/v1"})
     reply = admin.post("/api/drafts", json={"sentence": "12345678901 yaz", "environment_id": 1})
-    assert reply.status_code == 422 and "CSS seçici" in reply.json()["detail"]
+    assert reply.status_code == 422 and "görüntüden" in reply.json()["detail"]
     assert logged[0][0] == "draft_failed" and "Şube düğmesi" in logged[0][1]["missing"]
     assert "12345678901" not in str(logged)

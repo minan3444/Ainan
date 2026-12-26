@@ -1,4 +1,5 @@
-"""LLM sağlayıcıları. İş kodu yalnızca `complete(system, user) -> str` bilir."""
+"""LLM sağlayıcıları. İş kodu yalnızca `complete(system, user, image=None) -> str` bilir."""
+import base64
 import re
 import ssl
 from dataclasses import dataclass
@@ -35,7 +36,11 @@ def tls_context(ca_file: str | None = None) -> ssl.SSLContext:
 
 
 class LLMProvider(Protocol):
-    def complete(self, system: str, user: str) -> str: ...
+    def complete(self, system: str, user: str, image: bytes | None = None) -> str: ...  # image: PNG
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
 
 
 def _http_error(status: int) -> LLMError:
@@ -52,15 +57,19 @@ class Claude:
     base_url: str
     ca_file: str | None = None
     http: httpx.Client | None = None
+    vision: bool = False  # görüntü parçası gönderilebilir mi (yönetici ayarı)
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, image: bytes | None = None) -> str:
+        content = user if not image else [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": _b64(image)}},
+            {"type": "text", "text": user}]
         # yönlendirme izlenmez: x-api-key başka sunucuya taşınmasın
         http = self.http or anthropic.DefaultHttpxClient(
             verify=tls_context(self.ca_file), follow_redirects=False)
         client = anthropic.Anthropic(api_key=self.api_key, base_url=self.base_url,
                                      timeout=TIMEOUT_SECONDS, http_client=http)
         request = dict(model=self.model, max_tokens=MAX_TOKENS, system=system,
-                       messages=[{"role": "user", "content": user}])
+                       messages=[{"role": "user", "content": content}])
         try:
             # kurum ağ geçitleri beta alanlarını kabul etmeyebilir
             if self.base_url == OFFICIAL_CLAUDE and self.model in _FALLBACK_MODELS:
@@ -88,6 +97,7 @@ class _Rest:
     base_url: str
     ca_file: str | None = None
     http: httpx.Client | None = None
+    vision: bool = False  # görüntü parçası gönderilebilir mi (yönetici ayarı)
 
     def _post(self, path: str, headers: dict, body: dict) -> dict:
         client = self.http or httpx.Client(timeout=TIMEOUT_SECONDS,
@@ -106,11 +116,14 @@ class _Rest:
 
 
 class Gemini(_Rest):
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, image: bytes | None = None) -> str:
+        parts = [{"text": user}]
+        if image:
+            parts.append({"inlineData": {"mimeType": "image/png", "data": _b64(image)}})
         data = self._post(f"/v1beta/models/{self.model}:generateContent",
                           {"x-goog-api-key": self.api_key},
                           {"systemInstruction": {"parts": [{"text": system}]},
-                           "contents": [{"role": "user", "parts": [{"text": user}]}]})
+                           "contents": [{"role": "user", "parts": parts}]})
         try:
             candidate = data["candidates"][0]
             if candidate.get("finishReason") != "STOP":
@@ -123,11 +136,14 @@ class Gemini(_Rest):
 class OpenAICompatible(_Rest):
     """Qwen (vLLM, Ollama, DashScope uyumlu mod) ve diğer kurum içi modeller."""
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, image: bytes | None = None) -> str:
+        content = user if not image else [
+            {"type": "text", "text": user},
+            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{_b64(image)}"}}]
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         data = self._post("/chat/completions", headers, {
             "model": self.model, "messages": [{"role": "system", "content": system},
-                                              {"role": "user", "content": user}]})
+                                              {"role": "user", "content": content}]})
         try:
             choice = data["choices"][0]
             if choice.get("finish_reason") not in (None, "stop"):

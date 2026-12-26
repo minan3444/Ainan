@@ -14,7 +14,8 @@ from app.adapters.ops.files import Config, parse_test, to_yaml
 from app.adapters.ops.logs import log
 from app.adapters.assistant.llm import LLMError
 from app.adapters.running.runners.web import WebRunner
-from app.application.generate import MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, split_requirements
+from app.application.generate import (MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, first_elements,
+                                      read_images, split_requirements)
 
 
 PAGE_SECONDS = 300  # aynı sayfanın özeti bu süre boyunca yeniden okunmaz
@@ -23,15 +24,15 @@ BUSY = ("HTTP 503", "HTTP 529")  # sağlayıcı geçici olarak meşgul
 
 def patient(complete):
     """Sağlayıcı meşgulse bir kez daha dener."""
-    def ask(system: str, user: str) -> str:
+    def ask(system: str, user: str, *image: bytes) -> str:
         try:
-            return complete(system, user)
+            return complete(system, user, *image)
         except LLMError as exc:
             if not any(code in str(exc) for code in BUSY):
                 raise
             time.sleep(2)
         try:
-            return complete(system, user)
+            return complete(system, user, *image)
         except LLMError as exc:
             raise LLMError(f"yapay zekâ sağlayıcısı şu an meşgul; birazdan yeniden deneyin ({exc})") from None
     return ask
@@ -54,7 +55,7 @@ class DryRun(BaseModel):
 
 def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     routes = APIRouter(prefix="/api/drafts")
-    pages: dict[str, tuple[float, str]] = {}  # adres -> (okunma anı, özet)
+    pages: dict[tuple[str, bool], tuple[float, tuple]] = {}  # (adres, görüntülü) -> (okunma anı, sayfa)
 
     def environment_of(session, environment_id: int) -> Environment:
         environment = session.get(Environment, environment_id)
@@ -62,15 +63,33 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             raise LookupError("ortam bulunamadı")
         return environment
 
-    def read_page(environment_id: int) -> str:
+    def address(environment_id: int) -> str:
         with db.begin() as session:
-            url = {**config.variables, **environment_of(session, environment_id).variables}.get("base_url", "")
-        if (cached := pages.get(url)) and time.monotonic() - cached[0] < PAGE_SECONDS and config.policy.allows(url):
+            return {**config.variables, **environment_of(session, environment_id).variables}.get("base_url", "")
+
+    def verifier(url: str):
+        def verify(case):
+            try:
+                with WebRunner(config, artifacts / "drafts") as runner:
+                    hidden = runner.hidden_target(url, first_elements(case))
+            except BrowserError:
+                return  # sayfa şu an açılamıyorsa taslak engellenmez; kuru koşum yine gösterir
+            if hidden:
+                raise ValueError(f"sayfada görünmüyor: {hidden}. Görünen bir öğe ya da Adsız öğeler "
+                                 'listesinden {"css": "@adsiz-N"} seç')
+        return verify
+
+    def read_page(environment_id: int, images: bool) -> tuple[str, list, int]:
+        """Sayfa özeti, adsız öğeler ve kapatılan açılır pencere sayısı."""
+        url = address(environment_id)
+        if (cached := pages.get((url, images))) and time.monotonic() - cached[0] < PAGE_SECONDS and config.policy.allows(url):
             return cached[1]
         try:
             with WebRunner(config, artifacts / "drafts") as runner:
-                pages[url] = (time.monotonic(), runner.describe_page(url))
-                return pages[url][1]
+                runner.want_images = images
+                found = (runner.describe_page(url), runner.unnamed, runner.popups_closed)
+                pages[url, images] = (time.monotonic(), found)
+                return found
         except PermissionError as exc:
             raise HTTPException(422, str(exc)) from None
         except BrowserError as exc:
@@ -83,8 +102,22 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         with db.begin() as session:
             proposals.decision(session, user.username, "draft", model, prompt, "proposed" if ok else "invalid")
 
-    def draft(model, sentence: str, page: str) -> dict:
-        data = draft_test(patient(model.complete), sentence, page).model_dump(exclude_none=True, exclude_defaults=True)
+    def draft(model, sentence: str, seen: tuple, url: str) -> dict:
+        """Önce yalnız metinle denenir; bulunamazsa ve ayar açıksa adsız öğelerin görüntüsü okutulur."""
+        page, unnamed, popups_closed = seen
+        ask, verify = patient(model.complete), verifier(url)
+        try:
+            case = draft_test(ask, sentence, page, unnamed, verify)
+        except ValueError as exc:
+            if not any(item.image for item in unnamed):
+                raise
+            failed(exc, page)
+            case = draft_test(ask, sentence, page, read_images(ask, unnamed), verify)
+        data = case.model_dump(exclude_none=True, exclude_defaults=True)
+        if popups_closed:  # sayfayı okurken kapatılan pencere koşumda da kapatılır
+            for step in [s for part in ("setup", "steps", "teardown") for s in data.get(part, [])]:
+                if step["action"] == "goto":
+                    step["close_popups"] = True
         return {"source": to_yaml(data), "case": data}
 
     def where(environment_id: int) -> str:
@@ -104,13 +137,15 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     @routes.post("")
     def create_draft(body: DraftRequest, user: User = require("designer")):
         model, found = provider(), None
-        page = read_page(body.environment_id)
+        seen = read_page(body.environment_id, model.vision)
+        page = seen[0]
         try:
-            found = draft(model, body.sentence, page)
+            found = draft(model, body.sentence, seen, address(body.environment_id))
         except MissingElement as exc:
             failed(exc, page)
-            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Düğme yazı yerine resimse adı "
-                                     "okunamaz; o adımı formdan \"CSS seçici\" ile yazın.") from None
+            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Düğme yazı yerine resimse "
+                                     "yöneticiniz Entegrasyonlar > Yapay zekâ ekranından görüntüden "
+                                     "okumayı açabilir.") from None
         except ValueError as exc:
             failed(exc, page)
             raise HTTPException(422, str(exc)) from None
@@ -121,7 +156,8 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     @routes.post("/scenarios")
     def create_drafts(body: RequirementText, user: User = require("designer")):
         model, sentences = provider(), []
-        page = read_page(body.environment_id)
+        seen = read_page(body.environment_id, model.vision)
+        page = seen[0]
         try:
             sentences = split_requirements(patient(model.complete), body.text)
         except ValueError as exc:
@@ -132,7 +168,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         for sentence in sentences:  # biri üretilemezse ötekiler yine gelir
             found = None
             try:
-                found = draft(model, sentence, page)
+                found = draft(model, sentence, seen, address(body.environment_id))
                 results.append({"sentence": sentence, **found})
             except ValueError as exc:
                 failed(exc, page)

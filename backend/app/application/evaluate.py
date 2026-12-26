@@ -27,15 +27,15 @@ RATE_WAITS = (20, 40, 60)  # saniye
 def patient(complete: Callable[[str, str], str], busy: type[Exception],
             sleep: Callable[[float], None] = time.sleep) -> Callable[[str, str], str]:
     """Hız sınırına (429) takılan ölçüm isteği bekleyip yeniden denenir."""
-    def ask(system: str, user: str) -> str:
+    def ask(system: str, user: str, *image: bytes) -> str:
         for wait in RATE_WAITS:
             try:
-                return complete(system, user)
+                return complete(system, user, *image)
             except busy as exc:
                 if "429" not in str(exc):
                     raise
                 sleep(wait)
-        return complete(system, user)
+        return complete(system, user, *image)
     return ask
 
 

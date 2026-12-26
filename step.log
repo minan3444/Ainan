@@ -123,3 +123,4 @@
 [26.12] 119 Ekran denemesi hatalari: basarili adim notu bilgi kutusunda; acilamayan sayfanin nedeni yaziliyor (400+ sayfadan taslak uretilmez); birden cok eslesen hedef iletisi Turkce | 311 test gecti, ruff temiz | Claude
 [26.12] 120 Kosum gecmisinde coklu silme: secim kutulari, tumunu sec, secilenleri sil | 312 test gecti | Claude
 [26.12] 121 Genel adimlar (yeni pencere, uyari kutusu, iframe, isaretleme, ek dogrulamalar; draft_v4), basarisiz taslak loglaniyor, yeniden-baslat.cmd | 318 testte yalniz surum sabiti testi kaldi, guncellendi; tap eval calistirilmadi | Claude
+[26.12] 122 Adi olmayan resim dugmeleri (tarama, canli sayfada dogrulama, goruntuden okuma ayari varsayilan kapali; draft_v5), tiklamayla acilan pencere artik kapatilmiyor | 324 test gecti; gercek saglayiciyla 5/5 taslak | Claude

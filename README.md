@@ -21,6 +21,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Kararsız test karantinası (varsayılan kapalı, `quarantine_days`): süreli ve gerekçeli; karantinadaki test koşar ve raporda görünür ama pipeline'ı düşürmez
 - Kuru koşum: senaryo kaydedilmeden, hiçbir şey yazılıp tıklanmadan öğeler sayfada aranır; test verisi CSV dosyasından yüklenebilir
 - Yapay zekâ taslağı: sayfada olmayan öğeyi kullanan taslak reddedilir; `tap eval` 20 cümlelik altın veri setiyle model kalitesini ölçer
+- Yazısı resim olan (adı olmayan) düğmeler de tanınır: seçiciyi kod üretir ve canlı sayfada görünürlüğünü doğrular. Görüntüden okuma **Entegrasyonlar > Yapay zekâ** ekranından açılır, varsayılan kapalıdır
 - Test kullanıcısı havuzu (`accounts`): paralel koşumlar farklı kullanıcı alır; parolalar ortam değişkeninde kalır
 - Onaylı iyileştirme: öğe bulunamayınca "Yeni hedef öner"; yapay zekâya yalnız maskeli öğe adları gider, öneri **Öneriler** sayfasında onaylanmadan hiçbir şey değişmez ve koşum sonucu etkilenmez
 - Özellik paketleri (core / pro / enterprise): `disabled_features` ile kapatma ve imzalı lisans dosyası (`tap license`); kapalı özellik API'de 403 döner, menüde görünmez

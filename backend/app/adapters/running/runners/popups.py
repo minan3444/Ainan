@@ -26,7 +26,12 @@ def _close_button(page: Page):
 def close(page: Page) -> int:
     """Açık olanları kapatır; sonradan çıkanlar için adımlardan önce çalışan bir gözcü bırakır.
     Kapatılamayan pencere testi durdurmaz: engel olursa ilgili adım kendi hatasını verir."""
-    page.on("popup", lambda other: other.close())  # ayrı pencere veya sekme olarak açılanlar
+    # Sayfa açılırken kendiliğinden çıkan pencere / sekme kapatılır. Dinleyici sonunda kaldırılır:
+    # sonraki adımlarda tıklayarak açılan pencere testin parçasıdır.
+    def shut(other):
+        other.close()
+
+    page.on("popup", shut)
     button, closed = _close_button(page), 0
     for wait in (APPEAR_MS, 500, 500):
         try:
@@ -36,4 +41,5 @@ def close(page: Page) -> int:
         except (PlaywrightTimeout, Error):
             break
     page.add_locator_handler(button, lambda found: found.click(timeout=2000), no_wait_after=True, times=5)
+    page.remove_listener("popup", shut)
     return closed

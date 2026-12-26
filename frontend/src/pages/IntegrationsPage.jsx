@@ -1,7 +1,9 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
@@ -35,6 +37,7 @@ function AiForm({ selected, current, urls, providers, api }) {
     const saved = current?.provider === provider;
     const url = saved ? current.base_url : providers[provider].url;
     return { provider, model: saved ? current.model : providers[provider].model, url: urls.includes(url) ? url : urls[0] || "",
+      vision: saved ? current.vision : false,
       hint: saved && current.has_key ? "Kayıtlı (değiştirmek için yenisini yazın)" : "API anahtarı" };
   };
   const [form, setForm] = useState(() => preset(selected));
@@ -42,7 +45,7 @@ function AiForm({ selected, current, urls, providers, api }) {
   const [status, run] = useStatus();
   const set = (key) => (value) => setForm((old) => ({ ...old, [key]: value }));
   const save = run(async () => {
-    await api("/settings/ai", "PUT", { provider: form.provider, model: form.model, base_url: form.url, api_key: secret });
+    await api("/settings/ai", "PUT", { provider: form.provider, model: form.model, base_url: form.url, api_key: secret, vision: form.vision });
     setSecret("");
     set("hint")("Kaydedildi (değiştirmek için yenisini yazın)");
   }, "Kaydedildi");
@@ -52,6 +55,9 @@ function AiForm({ selected, current, urls, providers, api }) {
       <Input label="Model" value={form.model} onChange={set("model")} />
       <Pick label="Adres" value={form.url} onChange={set("url")} options={urls.map((u) => [u, u])} />
       <Input label="API anahtarı" type="password" value={secret} onChange={setSecret} hint={form.hint} />
+      <FormControlLabel label="Yazısı resim olan düğmeleri görüntüden oku"
+        control={<Checkbox checked={form.vision} onChange={(e) => set("vision")(e.target.checked)} />} />
+      <Muted>Açıkken, metinle bulunamayan öğenin küçük resmi yapay zekâ sağlayıcısına gönderilir. Varsayılan kapalı.</Muted>
       <Buttons>
         <Button variant="contained" onClick={save}>Kaydet</Button>
         <Button variant="outlined" onClick={run(() => api("/settings/ai/test", "POST"), "Bağlantı başarılı")}>Bağlantıyı dene</Button>
