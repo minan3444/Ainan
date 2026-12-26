@@ -1,6 +1,4 @@
 // Set, plan ve toplu koşum sayfaları. Ortak yardımcılar app.js içindedir.
-const field = (label, control) => h("label", { class: "field" }, h("span", {}, label), control);
-const unique = (values) => [...new Set(values)].filter(Boolean).sort((a, b) => a.localeCompare(b, "tr"));
 const options = (items, empty) => [empty != null && h("option", { value: "" }, empty),
   ...items.map(([value, label]) => h("option", { value }, label))];
 

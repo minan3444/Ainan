@@ -1,7 +1,6 @@
 // Sunucudan gelen her metin textContent ile yazılır; innerHTML kullanılmaz (XSS önlemi).
 const root = document.getElementById("app");
 const LEVELS = ["viewer", "runner", "designer", "admin"];
-const STATUS = { queued: "Sırada", running: "Koşuyor", passed: "Geçti", failed: "Kaldı", error: "Hata" };
 const PROVIDERS = {
   anthropic: { label: "Claude (Anthropic)", url: "https://api.anthropic.com", model: "claude-opus-5-6" },
   gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
@@ -37,7 +36,6 @@ async function api(path, method = "GET", body) {
 const can = (role) => LEVELS.indexOf(me.role) >= LEVELS.indexOf(role);
 const has = (feature) => me.features.includes(feature); // kapalı özellik menüde görünmez
 const when = (iso) => new Date(iso).toLocaleString("tr-TR");
-const badge = (status) => h("span", { class: `badge ${status}` }, STATUS[status]);
 const panel = (title, ...body) => h("section", { class: "panel" }, title && h("h2", {}, title), body);
 const head = (title, ...actions) => h("div", { class: "head" }, h("h1", {}, title), h("div", { class: "actions" }, actions));
 
@@ -55,41 +53,6 @@ function compareCells(a, b) {
   const x = sortValue(a), y = sortValue(b);
   return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "tr", { numeric: true });
 }
-
-// Her tablo başlığından artan / azalan sıralanır (başlıksız ve seçim kutulu sütunlar hariç).
-function table(columns, rows, empty) {
-  if (!rows.length) return h("p", { class: "muted" }, empty);
-  const key = columns.filter((c) => typeof c === "string").join("|");
-  const body = h("tbody");
-  const trs = rows.map((row) => h("tr", {}, row.map((cell) => h("td", {}, cell))));
-  const sortable = (c) => typeof c === "string" && c !== "";
-  const heads = columns.map((c, index) => h("th", {}, sortable(c)
-    ? h("button", { type: "button", class: "sort", title: `${c}: sırala`, onclick: () => sort(index) }, c) : c));
-  const show = () => {
-    const state = sorting.get(key);
-    const ordered = state ? [...trs].sort((a, b) => state.direction
-      * compareCells(a.children[state.column].textContent.trim(), b.children[state.column].textContent.trim())) : trs;
-    heads.forEach((th, i) => {
-      if (state?.column === i) th.setAttribute("aria-sort", state.direction > 0 ? "ascending" : "descending");
-      else th.removeAttribute("aria-sort");
-    });
-    body.replaceChildren(...ordered);
-  };
-  const sort = (column) => {
-    const state = sorting.get(key);
-    sorting.set(key, { column, direction: state?.column === column ? -state.direction : 1 });
-    show();
-  };
-  show();
-  return h("table", {}, h("thead", {}, h("tr", {}, heads)), body);
-}
-
-const runTable = (runs) => table(
-  ["Durum", "Test", "Öncelik", "Ortam", "Başlatan", "Zaman", "Süre"],
-  runs.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"), r.precondition && h("span", { class: "badge queued" }, "ön koşul"),
-    r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)), h("a", { href: `#/runs/${r.id}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
-    r.priority, r.environment, r.requested_by, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
-  "Henüz koşum yok. Testler sayfasından bir test çalıştırın.");
 
 // Sade çizgi simgeleri (24x24); ek kütüphane yok.
 const ICONS = {
@@ -297,8 +260,6 @@ function teamSelect(label, className) {
 
 // Birden çok ekibin kayıtları birlikte listelenirken "Ekip" sütunu eklenir.
 const allTeams = () => me.teams.length > 1 && !localStorage.getItem("team");
-const teamHead = () => (allTeams() ? ["Ekip"] : []);
-const teamCell = (id) => (allTeams() ? [me.teams.find((t) => t.id === id)?.name || "—"] : []);
 
 // İlk girişte (veya başka kullanıcıdan kalan seçimde) ilk ekip seçilir; "" = tüm ekipler.
 function chooseTeam() {

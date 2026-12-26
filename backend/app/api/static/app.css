@@ -66,9 +66,6 @@ main { padding: 20px 24px; min-width: 0; overflow: auto; height: 100vh; }
 .scroll { flex: 1; min-height: 0; overflow: auto; margin-top: 6px; }
 .scroll th { position: sticky; top: 0; background: var(--head-bg); z-index: 1; }
 .scroll td, .scroll th { padding: 7px 8px; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; color: var(--muted); }
-.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .ring { flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 0; }
 .donut { width: 42%; max-width: 190px; min-width: 90px; aspect-ratio: 1; flex: none; }
 .donut circle { fill: none; stroke-width: 4.2; }
@@ -85,8 +82,6 @@ main { padding: 20px 24px; min-width: 0; overflow: auto; height: 100vh; }
 .causes li > div:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 4px; }
 .meter.bad i { background: var(--bad-fill); }
 .muted, .card span { color: var(--muted); }
-.grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .head .actions { flex-wrap: wrap; }
 
 table { width: 100%; border-collapse: collapse; }
@@ -136,19 +131,10 @@ textarea { width: 100%; min-height: 380px; font-family: "Cascadia Mono", Consola
 .steps img { display: block; max-width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .notice { color: var(--bad); min-height: 21px; }
 .form { display: flex; flex-direction: column; gap: 12px; max-width: 460px; }
-.field { display: flex; flex-direction: column; gap: 4px; }
-.field span { color: var(--muted); }
 .grow { flex: 1; min-width: 240px; }
-.rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.row b { min-width: 22px; color: var(--muted); }
-.row input { flex: 1; min-width: 140px; }
-.row-tools { display: flex; gap: 4px; margin-left: auto; }
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .checklist { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
 .check { display: flex; gap: 8px; align-items: center; }
 .actions + .panel, .actions + div { margin-top: 12px; }
-textarea.data { min-height: 120px; }
 .days .checklist { display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px; }
 
 /* Arka plan: nebula ışıması + sabit yıldızlar (yazının okunaklılığını bozmayacak kadar soluk) */
@@ -201,7 +187,6 @@ button.primary:hover { filter: brightness(1.12); }
   .details { grid-template-columns: minmax(0, 1fr); }
   .details > .panel { max-height: 420px; }
 }
-@media (max-width: 960px) { .grid2 { grid-template-columns: 1fr; } }
 @media (max-width: 720px) {
   /* telefonda menü ekranın dışında durur, ☰ ile açılır */
   .shell, .shell.pinned { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -224,15 +209,10 @@ button.primary:hover { filter: brightness(1.12); }
 .topbar .team { margin-left: auto; width: auto; }
 div.team { color: var(--muted); font-size: 13px; }
 td .checklist { max-height: 90px; }
-input.nth { width: 92px; }
 details pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
-.recorder { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin: 12px 0; }
 img.phone { max-height: 70vh; max-width: 100%; border: 1px solid #3a4470; border-radius: 16px; cursor: crosshair; }
 img.phone.busy { opacity: .5; cursor: wait; }
-.recorder ol { flex: 1; min-width: 240px; }
 button.back { margin-bottom: 12px; }
-.selection { margin-bottom: 12px; }
-.selection[hidden] { display: none; }
 .check[hidden] { display: none; }
 
 /* Sıralanabilir sütun başlıkları */
@@ -250,7 +230,6 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 .split .foot { padding-top: 4px; }
 .split .actions[hidden] { display: none; }
 .split .checklist { max-height: none; overflow: visible; }
-.row input[type="checkbox"] { flex: none; min-width: 0; }
 .notice:empty { min-height: 0; margin: 0; }
 @media (min-width: 1100px) and (min-height: 560px) {
   main > .split { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
@@ -307,19 +286,10 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 @media print { .menu-open { display: none; } }
 
 /* Senaryonun üç bölümü renk şeridiyle ayrılır. */
-.zone { border-left: 4px solid var(--accent); }
-.zone.pre { border-left-color: #f0b64c; }
-.zone.post { border-left-color: var(--muted); }
-.zone > p { margin: -4px 0 12px; font-size: 13px; }
-.zone .row input[type="checkbox"] + b { min-width: 18px; }
 .side .user button { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
 .form [hidden] { display: none; }
-table.compact td { padding-top: 5px; padding-bottom: 5px; }
-table.compact button { padding: 3px 10px; }
-textarea.sentence { min-height: 96px; margin-bottom: 8px; font-family: inherit; resize: vertical; }
 /* Dar ekranda tablo yana kayar; satır düğmesi (Çalıştır, Sil) hep görünür. */
 td:last-child:has(> button), th:last-child:not(:has(button, input)) { position: sticky; right: 0; background: var(--panel); }
-textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace, monospace; resize: vertical; }
 
 /* Aydınlık temada yumuşak gölge yerine parlama ve geçiş rengi yok. */
 :root[data-theme="light"] button.primary { background: var(--accent); box-shadow: none; }
