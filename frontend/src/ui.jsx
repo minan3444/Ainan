@@ -34,9 +34,9 @@ export function Header({ title, children }) {
 export const Dom = ({ node }) => (node ? <div ref={(element) => { element?.replaceChildren(node); }} /> : null);
 
 // Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
-export function Choice({ label, value, onChange, options, empty, visible, sx }) {
+export function Choice({ label, value, onChange, options, empty, visible, sx, disabled }) {
   return (
-    <TextField select size="small" value={value} label={visible ? label : undefined} onChange={(e) => onChange(e.target.value)}
+    <TextField select size="small" value={value} disabled={disabled} label={visible ? label : undefined} onChange={(e) => onChange(e.target.value)}
       slotProps={{ select: { native: true }, htmlInput: { "aria-label": label }, inputLabel: { shrink: true } }} sx={{ minWidth: 140, ...sx }}>
       {empty != null && <option value="">{empty}</option>}
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}

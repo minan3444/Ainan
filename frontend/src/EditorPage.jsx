@@ -1,0 +1,197 @@
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Paper from "@mui/material/Paper";
+import TextField from "@mui/material/TextField";
+import { useEffect, useReducer, useRef, useState } from "react";
+import StepsEditor from "./StepsEditor.jsx";
+import { DraftPanel, DryRun, lastEnvironment } from "./drafting.jsx";
+import { Card, Muted } from "./sections.jsx";
+import { Choice, Header, bar, unique, useAttempt } from "./ui.jsx";
+
+const PLATFORMS = [["web", "Web"], ["api", "API (tarayıcısız)"], ["android", "Android"], ["ios", "iOS"]];
+const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
+const NEW_PROJECT = "\u0000yeni";
+const list = (text) => text.split(",").map((t) => t.trim()).filter(Boolean);
+
+const ZONES = [
+  ["setup", "Ön koşul", "Testten önce hazır olması gerekenler (ör. giriş). Burada kalınırsa sonuç \"ön koşul sağlanamadı\" olur.", "warning.main"],
+  ["steps", "Test adımları", "Asıl doğrulanan akış. En az bir doğrulama adımı gerekir.", "primary.main"],
+  ["teardown", "Bitince", "Temizlik adımları (ör. çıkış). Test kalsa da çalışır, sonucu değiştirmez.", "divider"],
+];
+
+// İlk satır sütun adları; her satır ayrı koşum. Excel'den yapıştırılabilir (sekme veya ;).
+function TestData({ data, readOnly }) {
+  const rows = data.data || [];
+  const separator = rows.some((r) => Object.values(r).some((v) => String(v).includes(";"))) ? "\t" : ";";
+  const [text, setText] = useState(() => (rows.length
+    ? [Object.keys(rows[0]), ...rows.map((r) => Object.values(r))].map((c) => c.join(separator)).join("\n") : ""));
+  const change = (value) => {
+    setText(value);
+    const lines = value.split("\n").filter((line) => line.trim());
+    const by = lines[0]?.includes("\t") ? "\t" : ";";
+    const [names, ...values] = lines.map((line) => line.split(by).map((cell) => cell.trim()));
+    if (values.length) data.data = values.map((cells) => Object.fromEntries(names.map((n, i) => [n, cells[i] ?? ""])));
+    else delete data.data;
+  };
+  const load = async (e) => {
+    if (!e.target.files[0]) return;
+    const content = (await e.target.files[0].text()).replace(/^\uFEFF/, "").replace(/\r/g, "");
+    const head = content.split("\n")[0];
+    change(head.includes(";") || head.includes("\t") ? content : content.replace(/,/g, ";")); // basit CSV (tırnaksız)
+  };
+  return (
+    <Card title="Test verisi (isteğe bağlı)">
+      <TextField multiline minRows={4} value={text} onChange={(e) => change(e.target.value)} placeholder={"kullanici;beklenen\ndemo;Hoş geldiniz"}
+        slotProps={{ htmlInput: { "aria-label": "Test verisi", spellCheck: false, readOnly } }} />
+      {!readOnly && <Muted>CSV dosyasından yükle <input type="file" accept=".csv,.txt" aria-label="CSV dosyası" onChange={load} /></Muted>}
+      <Muted>{"Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."}</Muted>
+    </Card>
+  );
+}
+
+function Quarantine({ id, quarantine: q, api, refresh, attempt }) {
+  const [reason, setReason] = useState("");
+  const [days, setDays] = useState(String(Math.min(7, q.allowed_days)));
+  const set = (value) => attempt(async () => { await api(`/tests/${id}/quarantine`, "PUT", { days: value, reason }); refresh(); });
+  return (
+    <Card title="Karantina">
+      {q.until ? (
+        <>
+          <p>{`${q.until} gününe kadar karantinada: ${q.reason}. Kalması pipeline'ı düşürmez.`}</p>
+          <Box><Button variant="outlined" onClick={set(0)}>Karantinadan çıkar</Button></Box>
+        </>
+      ) : (
+        <>
+          <Muted>Kararsız bir testi süreli olarak kapının dışında tutar; koşmaya ve raporda görünmeye devam eder.</Muted>
+          <Box sx={bar}>
+            <TextField size="small" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Gerekçe (ör. üçüncü taraf servis kararsız)"
+              slotProps={{ htmlInput: { "aria-label": "Karantina gerekçesi" } }} sx={{ flex: 1, minWidth: 260 }} />
+            <TextField size="small" type="number" value={days} onChange={(e) => setDays(e.target.value)} sx={{ width: 110 }}
+              slotProps={{ htmlInput: { "aria-label": "Karantina günü", min: 1, max: q.allowed_days } }} />
+            <Button variant="outlined" onClick={set(Number(days))}>Karantinaya al</Button>
+          </Box>
+        </>
+      )}
+    </Card>
+  );
+}
+
+export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, initialProject, loaded,
+  kit, newCase, readable, api, refresh, sorting, compare }) {
+  const data = useRef(test.case); // form doğrudan bu nesneyi değiştirir
+  const [version, reload] = useReducer((n) => n + 1, 0); // veri tümden değişince form baştan kurulur
+  const [, redraw] = useReducer((n) => n + 1, 0);
+  const [yaml, setYaml] = useState(null); // YAML görünümündeyken metin
+  const [project, setProject] = useState(initialProject);
+  const [newProject, setNewProject] = useState(false);
+  const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
+  const [error, attempt] = useAttempt();
+  const top = useRef(null);
+  useEffect(() => { if (error) top.current?.scrollIntoView({ block: "nearest" }); }, [error]);
+
+  const d = data.current;
+  d.setup = d.setup || [];
+  d.steps = d.steps || [];
+  d.teardown = d.teardown || [];
+  const convert = async (body) => api("/convert", "POST", body);
+  const source = async () => (yaml != null ? yaml : (await convert({ case: data.current })).source);
+  const replace = (next) => { data.current = next; setYaml(null); reload(); };
+  const toggle = attempt(async () => {
+    if (yaml != null) replace((await convert({ source: yaml })).case);
+    else setYaml((await convert({ case: data.current })).source);
+  });
+  const store = (text) => api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text, project });
+  const save = attempt(async () => { await store(await source()); location.hash = "#/tests"; });
+  // Listeye dönmeden çalıştırma; değişiklik varsa önce kaydeder (yoksa yeni sürüm açılmaz).
+  const run = attempt(async () => {
+    localStorage.setItem("runEnvironment", environment);
+    let testId = id;
+    const text = readOnly ? loaded : await source();
+    if (!readOnly && (text !== loaded || project !== initialProject)) testId = (await store(text)).id || id;
+    const started = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(environment),
+      show_browser: localStorage.getItem("showBrowser") === "1" });
+    location.hash = started.batch_id ? `#/batches/${started.batch_id}` : `#/runs/${started.id}`;
+  });
+  const copy = attempt(async () => {
+    const text = (await convert({ case: { ...data.current, name: `${data.current.name} (kopya)` } })).source;
+    const saved = await api("/tests", "POST", { source: text, project });
+    location.hash = `#/tests/${saved.id}`;
+  });
+  const approve = attempt(async () => { await api(`/tests/${id}/approve`, "POST", { version: test.version }); refresh(); });
+
+  const field = (label, value, onInput, hint) => (
+    <TextField size="small" label={label} defaultValue={value ?? ""} placeholder={hint} disabled={readOnly} onChange={(e) => onInput(e.target.value)}
+      slotProps={{ inputLabel: { shrink: true } }} />
+  );
+  const platform = (value) => {
+    d.platform = value;
+    // Dokunulmamış yeni senaryo API'ye çevrilirse hazır adımlar da API adımı olur.
+    if (value === "api" && JSON.stringify(d.steps) === JSON.stringify(newCase.steps)) d.steps = [kit.newStep("assert_response", blocks)];
+    redraw();
+  };
+  const known = projects.map((p) => p.name);
+  const names = unique(project && !newProject && !known.includes(project) ? [...known, project] : known);
+  const pickProject = (value) => {
+    setNewProject(value === NEW_PROJECT);
+    setProject(value === NEW_PROJECT ? "" : value);
+  };
+  const q = test.quarantine;
+
+  return (
+    <>
+      <div ref={top} />
+      <Header title={test.code ? `${test.code} · ${test.name}` : test.name}>
+        {test.approval === "pending" && <Chip color="warning" variant="outlined" label="Onay bekliyor" />}
+        {!readOnly && test.approval === "pending" && <Button variant="outlined" onClick={approve}>Onayla</Button>}
+        <Button onClick={toggle}>{yaml != null ? "Form görünümü" : "YAML görünümü"}</Button>
+        {!readOnly && id !== "new" && <Button onClick={copy}>Kopyala</Button>}
+        {!readOnly && <Button variant="contained" onClick={save}>Kaydet</Button>}
+        {canRun && (
+          <>
+            <Choice label="Çalıştırma ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+            <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>
+          </>
+        )}
+      </Header>
+      {error}
+      {ai && <DraftPanel environments={environments} readable={readable} api={api} onDraft={(result) => replace(result.case)} />}
+      {yaml != null ? (
+        <Card title="Adımlar (YAML)">
+          <TextField multiline minRows={18} value={yaml} onChange={(e) => setYaml(e.target.value)}
+            slotProps={{ htmlInput: { "aria-label": "Test tanımı (YAML)", spellCheck: false, readOnly, style: { fontFamily: '"Cascadia Mono", Consolas, monospace' } } }} />
+        </Card>
+      ) : (
+        <Box key={version} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Paper sx={{ p: 2, display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            {field("Senaryo adı", d.name, (v) => (d.name = v))}
+            <Choice visible label="Tür" value={d.platform || "web"} onChange={platform} options={PLATFORMS} disabled={readOnly} />
+            <Choice visible label="Öncelik" value={d.priority || "P2"} onChange={(v) => { d.priority = v; redraw(); }} options={PRIORITIES} disabled={readOnly} />
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              <Choice visible label="Proje" value={newProject ? NEW_PROJECT : project} onChange={pickProject} empty="— proje seçin —" disabled={readOnly}
+                options={[...names.map((n) => [n, n]), ...(readOnly ? [] : [[NEW_PROJECT, "+ Yeni proje…"]])]} />
+              {newProject && (
+                <TextField size="small" autoFocus value={project} onChange={(e) => setProject(e.target.value)} placeholder="Yeni proje adı"
+                  slotProps={{ htmlInput: { "aria-label": "Yeni proje adı", maxLength: 100 } }} />
+              )}
+            </Box>
+            {field("Ekran / modül", d.screen, (v) => (d.screen = v), "ör. Kredi Başvurusu")}
+            {field("Test hesabı havuzu", d.account, (v) => (d.account = v), "boş: kullanılmaz")}
+            {field("Etiketler", (d.tags || []).join(", "), (v) => (d.tags = list(v)), "smoke, regresyon")}
+            {field("Gereksinimler", (d.requirements || []).join(", "), (v) => (d.requirements = list(v)), "ör. KRD-12, KRD-15")}
+          </Paper>
+          {ZONES.map(([key, title, hint, colour]) => (
+            <Paper key={key} component="section" sx={{ p: 2, borderLeft: 4, borderColor: colour }}>
+              <Box component="h2" sx={{ fontWeight: 650, fontSize: 15, m: 0, mb: 0.5 }}>{title}</Box>
+              <Box sx={{ mb: 1.5 }}><Muted>{hint}</Muted></Box>
+              <StepsEditor steps={d[key]} blocks={blocks} readOnly={readOnly} shareable apiOnly={d.platform === "api"} kit={kit} api={api} />
+            </Paper>
+          ))}
+          <TestData data={d} readOnly={readOnly} />
+        </Box>
+      )}
+      {!readOnly && (d.platform || "web") === "web" && <DryRun environments={environments} source={source} readable={readable} api={api} sorting={sorting} compare={compare} />}
+      {q && canAdmin && (q.allowed_days || q.until) && <Quarantine id={id} quarantine={q} api={api} refresh={refresh} attempt={attempt} />}
+    </>
+  );
+}

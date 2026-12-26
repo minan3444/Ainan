@@ -6,6 +6,7 @@ import BatchPage from "./BatchPage.jsx";
 import BlocksPage from "./BlocksPage.jsx";
 import Desk from "./Desk.jsx";
 import DevicesPage from "./DevicesPage.jsx";
+import EditorPage from "./EditorPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
 import IntegrationsPage from "./IntegrationsPage.jsx";
 import PlansPage from "./PlansPage.jsx";
@@ -34,7 +35,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
-  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage };
+  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage };
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.

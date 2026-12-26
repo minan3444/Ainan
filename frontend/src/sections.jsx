@@ -19,14 +19,14 @@ export default function Sections({ page, title, sections, current, children }) {
             ))}
           </List>
         </Paper>
-        <Box className="sections-content" sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>{children}</Box>
+        <Box className="sections-content" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 1100 }}>{children}</Box>
       </div>
     </>
   );
 }
 
 export const Card = ({ title, children }) => (
-  <Paper sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 1100, overflow: "auto" }}>
+  <Paper sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, flexShrink: 0, overflow: "auto" }}>
     <Typography component="h2" sx={{ fontWeight: 650 }}>{title}</Typography>
     {children}
   </Paper>

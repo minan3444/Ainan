@@ -1,0 +1,164 @@
+// Form ile adım yazma: test düzenleyici ve ortak adımlar ekranı kullanır. steps dizisi yerinde değişir.
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
+import TextField from "@mui/material/TextField";
+import { useReducer, useState } from "react";
+import { Muted } from "./sections.jsx";
+import { Choice, bar } from "./ui.jsx";
+
+const ids = new WeakMap(); // satır kimliği adım nesnesine bağlı: taşınan satır içeriğini korur
+let lastId = 0;
+const keyOf = (step) => ids.get(step) || ids.set(step, ++lastId).get(step);
+
+const LEVELS = [["critical", "yalnız kritik"], ["serious", "ciddi ve üstü"], ["moderate", "orta ve üstü"], ["minor", "hepsi"]];
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => [m, m]);
+const headerText = (headers) => Object.entries(headers || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+const parseHeaders = (text) => Object.fromEntries(text.split("\n").filter((line) => line.trim()).map((line) => {
+  const at = line.indexOf(":");
+  return at < 0 ? [line.trim(), ""] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+}));
+
+function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pick, tools }) {
+  const n = index + 1;
+  const input = (label, value, onInput, hint, extra) => (
+    <TextField size="small" value={value ?? ""} placeholder={hint || label} disabled={readOnly} sx={{ flex: 1, minWidth: 150 }}
+      onChange={(e) => { onInput(e.target.value); update(); }} slotProps={{ htmlInput: { "aria-label": `${label} ${n}` } }} {...extra} />
+  );
+  const choose = (label, options, value, onChange) => (
+    <Choice label={`${label} ${n}`} value={value ?? ""} options={options} sx={{ minWidth: 130 }} disabled={readOnly}
+      onChange={(v) => { onChange(v); update(); }} />
+  );
+  const tick = (label, text, title, checked, onChange) => (
+    <FormControlLabel label={text} title={title} sx={{ m: 0, color: "text.secondary" }} control={
+      <Checkbox size="small" checked={checked} disabled={readOnly} onChange={(e) => { onChange(e.target.checked); update(); }}
+        slotProps={{ input: { "aria-label": `${label} ${n}` } }} />} />
+  );
+  // Boş bırakılan isteğe bağlı alan adımdan silinir.
+  const optional = (key, label, hint, convert = (v) => v) => input(label, step[key], (v) => {
+    if (v === "") delete step[key]; else step[key] = convert(v);
+  }, hint);
+  const set = (key) => (v) => { step[key] = v; };
+
+  const fields = () => {
+    switch (step.action) {
+      case "goto":
+        return (<>{input("Adres", step.url, set("url"), "Adres")}
+          {tick("Açılır pencereyi kapat", "pop-up kapat", "Sayfada açılır pencere çıkarsa kapatılır", Boolean(step.close_popups),
+            (on) => { if (on) step.close_popups = true; else delete step.close_popups; })}</>);
+      case "assert_screenshot": return input("Referans adı", step.value, set("value"), "Referans görüntü adı (ör. ana-sayfa)");
+      case "assert_accessible": return choose("Düzey", LEVELS, step.value, set("value"));
+      case "assert_url": return input("Değer", step.value, set("value"), "Adresin içereceği metin");
+      case "assert_response":
+        return (<>{choose("Yöntem", METHODS, step.method || "GET", set("method"))}
+          {input("Adres", step.url, set("url"), "Adres")}
+          {optional("body", "Gövde", "İstek gövdesi (JSON)")}
+          <TextField multiline minRows={2} size="small" defaultValue={headerText(step.headers)} sx={{ flex: "1 1 260px" }}
+            placeholder={"Başlıklar, satır başına bir tane\nAuthorization: Bearer {{secret:ad}}"}
+            onChange={(e) => { const headers = parseHeaders(e.target.value); if (Object.keys(headers).length) step.headers = headers; else delete step.headers; }}
+            slotProps={{ htmlInput: { "aria-label": `Başlıklar ${n}`, spellCheck: false, readOnly } }} />
+          {optional("status", "Durum kodu", "200", Number)}
+          {optional("value", "Yanıtta geçmeli", "Yanıtta geçmeli")}</>);
+      case "back": return <Muted>önceki ekrana döner</Muted>;
+      case "swipe": return choose("Yön", kit.SWIPES, step.value, set("value"));
+      case "use": return choose("Blok", blocks.map((b) => [b.name, b.name]), step.value, set("value"));
+      default: {
+        const kind = kit.targetKind(step.target);
+        const main = kind === "button" || kind === "link" ? step.target.name : kind === "role" ? step.target.role : step.target[kind];
+        const target = (k, value, name) => {
+          const nth = step.target.nth;
+          step.target = k === "button" || k === "link" ? { role: k, ...(value && { name: value }) }
+            : k === "role" ? { role: value, ...(name && { name }) } : { [k]: value };
+          if (nth != null) step.target.nth = nth;
+        };
+        return (<>
+          {choose("Öğe türü", Object.entries(kit.TARGETS), kind, (k) => target(k, main || ""))}
+          {input("Öğe", main, (v) => target(kind, v, step.target.name), kind === "role" ? "Rol (ör. heading)" : "Ekranda görünen ad")}
+          {kind === "role" && input("Ad", step.target.name, (v) => target("role", step.target.role, v), "Ad (isteğe bağlı)")}
+          {step.action in kit.VALUE_HINT && input("Değer", step.value, set("value"), kit.VALUE_HINT[step.action])}
+          {step.action === "press" && choose("Tuş", kit.KEYS.map((k) => [k, k]), step.value, set("value"))}
+          {input("Sıra", step.target.nth == null ? "" : step.target.nth + 1,
+            (v) => { if (Number(v) >= 1) step.target.nth = Number(v) - 1; else delete step.target.nth; }, "Kaçıncı",
+            { type: "number", sx: { width: 110 } })}
+          {(step.action === "click" || step.action === "hover") && tick("İsteğe bağlı", "isteğe bağlı", "Öğe görünmezse adım atlanır",
+            Boolean(step.optional), set("optional"))}
+        </>);
+      }
+    }
+  };
+  const actions = Object.entries(kit.ACTIONS).filter(([key]) => (key !== "use" || blocks.length) && (!apiOnly || key === "use" || key === "assert_response"));
+  return (
+    <Box sx={{ ...bar, mb: 1 }}>
+      {pick}
+      <Box component="b" sx={{ minWidth: 20, color: "text.secondary" }}>{n}</Box>
+      {choose("Eylem", actions, step.action, (action) => replace(kit.newStep(action, blocks)))}
+      {fields()}
+      {tools}
+    </Box>
+  );
+}
+
+export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnly, kit, api }) {
+  const [, update] = useReducer((n) => n + 1, 0);
+  const [chosen, setChosen] = useState([]);
+  const [name, setName] = useState("");
+  const [notice, setNotice] = useState("");
+  const move = (from, to) => { steps.splice(to, 0, ...steps.splice(from, 1)); update(); };
+  const add = (step) => { steps.push(step); update(); };
+  const share = async () => {
+    try {
+      const picked = steps.filter((s) => chosen.includes(s));
+      const saved = { name: name.trim(), steps: structuredClone(picked) };
+      await api("/blocks", "POST", saved);
+      blocks.push(saved);
+      // seçilenlerin yerine tek "ortak adım" satırı gelir
+      steps.splice(steps.indexOf(picked[0]), 0, { action: "use", value: saved.name });
+      picked.forEach((s) => steps.splice(steps.indexOf(s), 1));
+      setChosen([]);
+      setName("");
+      setNotice(`"${saved.name}" ortak adım olarak kaydedildi.`);
+    } catch (error) { setNotice(error.message); }
+  };
+  const tool = (label, symbol, onClick) => <IconButton size="small" aria-label={label} onClick={onClick}>{symbol}</IconButton>;
+
+  return (
+    <div>
+      {steps.map((step, i) => (
+        <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update}
+          replace={(next) => { steps[i] = next; }}
+          pick={shareable && !readOnly && step.action !== "use" && (
+            <Checkbox size="small" checked={chosen.includes(step)} slotProps={{ input: { "aria-label": `${i + 1}. adımı seç` } }}
+              onChange={(e) => setChosen(e.target.checked ? [...chosen, step] : chosen.filter((s) => s !== step))} />
+          )}
+          tools={!readOnly && (
+            <Box sx={{ ml: "auto", whiteSpace: "nowrap" }}>
+              {tool(`${i + 1}. adımı yukarı al`, "↑", () => i && move(i, i - 1))}
+              {tool(`${i + 1}. adımı aşağı al`, "↓", () => i < steps.length - 1 && move(i, i + 1))}
+              {tool(`${i + 1}. adımı sil`, "✕", () => { steps.splice(i, 1); setChosen(chosen.filter((s) => s !== step)); update(); })}
+            </Box>
+          )} />
+      ))}
+      {!readOnly && (
+        <Box sx={bar}>
+          <Button size="small" variant="outlined" onClick={() => add(kit.newStep(apiOnly ? "assert_response" : "click", blocks))}>+ Adım ekle</Button>
+          {shareable && (
+            <Button size="small" onClick={() => {
+              if (blocks.length) add(kit.newStep("use", blocks));
+              else setNotice('Henüz ortak adım yok. Adımları işaretleyip "ortak adım yap" diyerek oluşturun.');
+            }}>+ Ortak adım ekle</Button>
+          )}
+          {notice && <Box role="status"><Muted>{notice}</Muted></Box>}
+        </Box>
+      )}
+      {shareable && !readOnly && chosen.length > 0 && (
+        <Box sx={{ ...bar, mt: 1 }}>
+          <TextField size="small" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ortak adım adı (ör. Giriş yap)"
+            slotProps={{ htmlInput: { "aria-label": "Ortak adım adı", maxLength: 100 } }} sx={{ minWidth: 260 }} />
+          <Button size="small" variant="contained" onClick={share}>Seçilenleri ortak adım yap</Button>
+        </Box>
+      )}
+    </div>
+  );
+}

@@ -4,11 +4,12 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import StepsEditor from "./StepsEditor.jsx";
 import { Card } from "./sections.jsx";
-import { DataTable, Dom, Header, useAttempt } from "./ui.jsx";
+import { DataTable, Header, useAttempt } from "./ui.jsx";
 
-// Adım düzenleyicisi test düzenleyiciyle ortaktır; app.js hazır öğe olarak verir.
-export default function BlocksPage({ blocks, current, editor, teamColumn, sorting, compare, canDesign, onSave }) {
+// Adım düzenleyicisi test düzenleyiciyle ortaktır.
+export default function BlocksPage({ blocks, current, steps, kit, api, teamColumn, sorting, compare, canDesign, onSave }) {
   const [name, setName] = useState(current?.name || "");
   const [error, attempt] = useAttempt();
   const rows = blocks.map((b) => ({
@@ -32,8 +33,8 @@ export default function BlocksPage({ blocks, current, editor, teamColumn, sortin
       {canDesign && (
         <Card title={current ? `Bloğu düzenle: ${current.name}` : "Yeni blok"}>
           <TextField size="small" label="Blok adı" placeholder="ör. Giriş yap" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <Dom node={editor} />
-          <Box><Button variant="contained" onClick={attempt(() => onSave(name))}>Bloğu kaydet</Button></Box>
+          <StepsEditor steps={steps} blocks={[]} readOnly={false} kit={kit} api={api} />
+          <Box><Button variant="contained" onClick={attempt(() => onSave(name, steps))}>Bloğu kaydet</Button></Box>
         </Card>
       )}
     </>

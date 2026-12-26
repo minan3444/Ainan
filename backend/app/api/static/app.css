@@ -345,3 +345,4 @@ textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace,
 @media (max-width: 1099px) { .desk-page .split { flex: none; grid-template-rows: none; } }
 @media (min-width: 1100px) { .desk .dash { flex: 1; min-height: 0; } }
 .desk .MuiTabs-scrollButtons.Mui-disabled { display: none; }
+.desk textarea.MuiInputBase-input { min-height: 0; font-family: inherit; }
