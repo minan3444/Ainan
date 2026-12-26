@@ -101,7 +101,8 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 ```
 backend/app/domain | application                iş kuralları ve akışlar (dış kütüphanesiz)
 backend/app/adapters/                           persistence, access, running, connectors, assistant, ops
-backend/app/api/                                REST uç noktaları; static: tarayıcıya giden dosyalar
+backend/app/api/                                REST uç noktaları (konu başına dosya); static: tarayıcıya giden dosyalar
+backend/app/cli/                                tap komutları
 frontend/src/                                   pages, components, theme (React + Material UI); "npm ci && npm run build" api/static/desk.js üretir, sunucuda Node gerekmez
 backend/tests/                                  unit, integration, ui, fixtures
 config/  deploy/  docs/  plugins/  examples/     ayar, kurulum, belge, eklenti, örnek senaryo

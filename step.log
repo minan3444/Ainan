@@ -119,3 +119,4 @@
 [26.12] 115 Testler unit / integration / ui klasörlerine ayrıldı | tam paket 309 geçti | Claude
 [26.12] 116 frontend/src pages / components / theme klasörlerine ayrıldı | derlenen desk.js bire bir aynı | Claude
 [26.12] 117 Örnek senaryo examples/ klasörüne; CLAUDE.md, README, KURULUM yapıya göre güncellendi | tam paket 309 geçti | Claude
+[26.12] 118 api/main.py ve cli.py konuya gore bolundu (api: auth, cases, runs, monitoring, ai_settings, views; cli paketi: admin, execution, server, assistant, common); davranis ayni | 309 test gecti, ruff temiz, 25 uc nokta eskisiyle birebir | Claude

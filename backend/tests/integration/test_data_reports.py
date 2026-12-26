@@ -91,7 +91,7 @@ def test_dashboard_groups_by_screen(app, db, tmp_path):  # noqa: F811
 def test_plan_command_for_pipelines(app, db, tmp_path, monkeypatch, capsys):  # noqa: F811
     make_plan(client(app, "designer"))
     monkeypatch.setenv("DATABASE_URL", db.kw["bind"].url.render_as_string(hide_password=False))
-    monkeypatch.setattr("app.cli.ROOT", tmp_path)
+    monkeypatch.setattr("app.cli.common.ROOT", tmp_path)
     report = tmp_path / "junit.xml"
     (tmp_path / "backend/tests/fixtures").mkdir(parents=True)
     assert main(["plan", "gece", "--junit", str(report)]) == 1  # bir satır bilerek kalıyor
@@ -111,9 +111,9 @@ def test_skipped_scenario_fails_the_pipeline(app, db, tmp_path, monkeypatch, cap
         for version in session.scalars(select(TestVersion).where(TestVersion.test_id == ok)):
             version.approved_by, version.approved_source = "admin", version.source
     four_eyes = dataclasses.replace(load_config(), four_eyes=True)
-    monkeypatch.setattr("app.cli.load_config", lambda: four_eyes)
+    monkeypatch.setattr("app.cli.common.load_config", lambda: four_eyes)
     monkeypatch.setenv("DATABASE_URL", db.kw["bind"].url.render_as_string(hide_password=False))
-    monkeypatch.setattr("app.cli.ROOT", tmp_path)
+    monkeypatch.setattr("app.cli.common.ROOT", tmp_path)
     (tmp_path / "backend/tests/fixtures").mkdir(parents=True)
     report = tmp_path / "junit.xml"
     assert main(["plan", "gece", "--junit", str(report)]) == 1

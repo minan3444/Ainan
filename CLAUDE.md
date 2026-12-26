@@ -6,7 +6,8 @@ Kararlar ve tehdit modeli: docs/adr.md
 Modüler monolit + Clean Architecture: backend/app/{domain, application, adapters, api}.
 - adapters: persistence (veritabanı), access (kimlik, sır, izin, denetim), running (koşum, ajan, cihaz, kayıt),
   connectors (entegrasyon, bildirim, eklenti), assistant (yapay zekâ), ops (ayar dosyaları, log, yedek, rapor).
-- api: REST uçları; api/static tarayıcıya giden dosyalar. desk.js üretilir (frontend/, elle düzenlenmez);
+- cli: komutlar (common, admin, execution, server, assistant). `python -m app.cli`.
+- api: REST uçları, konu başına bir dosya (main.py yalnız uygulamayı kurar); api/static tarayıcıya giden dosyalar. desk.js üretilir (frontend/, elle düzenlenmez);
   diğer .js dosyaları veriyi çeker ve sayfayı açar, ekranı React çizer.
 - frontend/src: pages (ekranlar), components (ortak parçalar), theme. Değişince `cd frontend; npm run build`.
 - backend/tests: unit, integration, ui (tarayıcılı), fixtures. Örnek senaryo: examples/.
