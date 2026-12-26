@@ -96,3 +96,5 @@
 [26.12] 92 API testinde başlık ve gövdede {{secret:ad}}: yalnız izinli siteye, https ile; yetki başlığına elle değer yok | 304 test geçti | Claude
 [26.12] 93 Yapay zekâ kalite ölçümü (gemini-3.5-flash-lite) | draft_v3 20/20, heal_v1 5/6 | Claude
 [26.12] 94 Testler ekranında Tümü / Web / API / Mobil sekmeleri | tam paket 305 geçti | Claude
+[26.12] 95 QA çalışma masası (React + Material UI, onaylı paketler): Genel bakış yenilendi, eski grafikler Raporlar sayfasında, aydınlık tema varsayılan; güvenlik politikası gevşetilmedi | tam paket 307 geçti | Claude
+[26.12] 96 MCP, Azure DevOps ve Jira deneme senaryoları adım adım (F-089 – F-111, gerçek ortamda denenmedi); /api/mcp GET isteğine 405 | tam paket 307 geçti | Claude

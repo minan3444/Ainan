@@ -162,8 +162,9 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
                                     .where(Run.created_at >= start, Run.status.in_(("failed", "error")),
                                            RunStep.passed == false())):
         errors.setdefault(run_id, []).append(error)
-    causes = Counter(row.cause or likely_cause(row.status, [row.error, *errors.get(row.id, [])])
-                     for row in rows if _bad(row))
+    reasons = {row.id: row.cause or likely_cause(row.status, [row.error, *errors.get(row.id, [])])
+               for row in rows if _bad(row)}
+    causes = Counter(reasons.values())
 
     durations = [s for s in map(seconds, rows) if s is not None]
     active = dict(db.execute(select(Run.status, func.count(Run.id))
@@ -176,7 +177,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "days": days, "tests": db.scalar(count), **_totals(rows),
         "previous": _totals([row for row in everything if row.created_at < start]),
         "passed": sum(row.status == "passed" for row in rows),
-        "changes": changes(everything, start),
+        "changes": [{**c, "cause": reasons.get(c["last_run"], "")} for c in changes(everything, start)],
         "coverage": coverage(db, environment, screen, moment),
         "requirements": requirements(db, environment),
         "healing_alarm": healing_alarm(db, rows, start, healing_limit),

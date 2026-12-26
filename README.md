@@ -31,7 +31,8 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Ortam başına tarayıcı: Chrome/Edge, Firefox, Safari motoru (WebKit)
 - "Görüntü aynı olmalı" adımı (referans görüntü, farklar kırmızı, yeni görünümü onaylama) ve "Erişilebilirlik" adımı (axe-core)
 - İzleme için `/health`; Entegrasyonlar sayfasından Jira kaydı ve Teams bildirimi; sıkı kurum ayar örneği (`deploy/tap.regulated.yaml`); GitHub Actions ile otomatik test
-- Genel bakış: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, gereksinim kapsamı, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
+- Genel bakış (QA çalışma masası, Material UI): kalan ve kararsız testler olası nedeniyle, tek tıkla plan / set koşturma, son koşumlar
+- Raporlar: tek ekrana sığan duyarlı yerleşim; dönem / ortam / ekran süzgeci, önceki döneme göre değişim, koşum eğilimi, sonuç dağılımı, kalma nedenleri, yeni kalan / hâlâ kalan / düzelen testler, ekran kapsam haritası, gereksinim kapsamı, son koşumlar, en çok kalan / kararsız / en yavaş testler, makine durumu
 - Uzak makinelerde paralel koşum; pipeline kapısı (tek senaryo kalırsa veya atlanırsa build başarısız)
 - Ekip ayrımı, roller, LDAP / Active Directory girişi, çift onay, zincirli denetim kaydı
 - SQLite, PostgreSQL, SQL Server, MySQL, Oracle için şema
@@ -98,7 +99,8 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 
 ## Yapı
 ```
-backend/app/{domain,application,adapters,api}   uygulama (api/static: bağımlılıksız arayüz)
+backend/app/{domain,application,adapters,api}   uygulama (api/static: arayüz)
+frontend/                                       Material UI ekranları (React, MIT); "npm ci && npm run build" api/static/desk.js üretir, sunucuda Node gerekmez
 backend/tests                                   testler
 config/  deploy/  docs/  plugins/  tests/        ayar, kurulum, belge, eklenti, örnek senaryo
 ```

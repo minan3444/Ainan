@@ -7,7 +7,7 @@ const PROVIDERS = {
   gemini: { label: "Gemini (Google)", url: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash" },
   openai_compatible: { label: "Qwen / yerel model (OpenAI uyumlu: vLLM, Ollama)", url: "http://localhost:11434/v1", model: "" },
 };
-const savedTheme = () => (localStorage.getItem("theme") === "light" ? "light" : "dark");
+const savedTheme = () => (localStorage.getItem("theme") === "dark" ? "dark" : "light");
 const applyTheme = (theme = savedTheme()) => { document.documentElement.dataset.theme = theme; };
 let me = null;
 let timer = null;
@@ -94,6 +94,7 @@ const runTable = (runs) => table(
 // Sade çizgi simgeleri (24x24); ek kütüphane yok.
 const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h14V10",
+  reports: "M5 20V10M12 20V4M19 20v-7",
   pin: "M9 3h6l-1 6 4 4H6l4-4zM12 13v8",
   logout: "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
   projects: "M3 6h6l2 2h10v11H3z",
@@ -214,7 +215,45 @@ function recentPanel(runs) {
     h("div", { class: "panel-head" }, h("h2", {}, "Son koşumlar"), h("label", { class: "check" }, box, "Yalnız kalanlar")), body);
 }
 
-async function dashboardPage() {
+// Genel bakış: QA çalışma masası (Material UI, frontend/ klasöründen derlenen desk.js).
+async function deskPage() {
+  const query = new URLSearchParams({ days: filters.days });
+  if (filters.environment) query.set("environment", filters.environment);
+  const [d, plans, suites] = await Promise.all([api(`/dashboard?${query}`), api("/plans"), api("/suites")]);
+  if (d.queued || d.running) timer = setTimeout(render, 3000);
+  const environmentName = (id) => d.environments.find((e) => e.id === id)?.name || "";
+  const pick = (name, label, items, empty) => {
+    const node = h("select", { "aria-label": label }, empty && h("option", { value: "" }, empty),
+      items.map(([value, text]) => h("option", { value, selected: String(value) === filters[name] }, text)));
+    node.addEventListener("change", () => { filters[name] = node.value; render(); });
+    return node;
+  };
+  const quick = [
+    ...plans.map((p) => ({ key: `p${p.id}`, name: p.name, note: `Plan · ${environmentName(p.environment_id)}`, path: `/plans/${p.id}/runs` })),
+    ...suites.map((s) => ({ key: `s${s.id}`, name: s.name, note: `Test seti · ${s.count} senaryo`, path: `/suites/${s.id}/runs`,
+      body: { environment_id: Number(filters.environment) || d.environments[0]?.id, target: "" } })),
+  ];
+  const host = window.AinanDesk.render({
+    failing: d.changes.filter((c) => c.kind !== "fixed").map((c) => ({ test: c.test, row: c.row, runId: c.last_run,
+      cause: c.cause, isNew: c.kind === "new", environment: environmentName(c.environment_id) })),
+    flaky: d.flaky.map((t) => ({ test: t.test, passed: t.passed, failed: t.failed, runId: t.last_run })),
+    quick, recent: d.recent, canRun: can("runner"), canDesign: can("designer"), canRecord: has("recording"),
+    onRun: async (item) => {
+      const batch = await api(item.path, "POST", item.body);
+      location.hash = `#/batches/${batch.id}`;
+    },
+  });
+  return [h("div", { class: "desk-page" },
+    head("Bugün ilgilenmen gerekenler",
+      teamSelect("Ekip süzgeci"),
+      pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
+      pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar")),
+    d.healing_alarm && h("p", { class: "notice", role: "alert" },
+      `Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`),
+    host)];
+}
+
+async function reportsPage() {
   const query = new URLSearchParams({ days: filters.days });
   if (filters.environment) query.set("environment", filters.environment);
   if (filters.screen) query.set("screen", filters.screen);
@@ -281,7 +320,7 @@ async function dashboardPage() {
       d.machines.map((m) => [m.name, m.group || "—", m.platforms, h("span", { class: `badge ${m.online ? "passed" : "failed"}` }, m.online ? "Çevrimiçi" : "Çevrimdışı")]), "")]);
   }
   return [h("div", { class: "dash" },
-    head("Genel bakış",
+    head("Raporlar",
       teamSelect("Ekip süzgeci"),
       pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
       pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar"),
@@ -561,7 +600,7 @@ function shell(page, content) {
       link("#/", "home", "Genel bakış"),
       group("1 · Hazırla"), link("#/projects", "projects", "Projeler"), link("#/tests", "tests", "Testler"), link("#/blocks", "blocks", "Ortak adımlar"),
       group("2 · Koştur"), link("#/suites", "suites", "Test setleri"), link("#/plans", "plans", "Planlar"),
-      group("3 · Sonuçlar"), link("#/history", "history", "Koşum geçmişi"), has("ai") && link("#/proposals", "check", "Öneriler"),
+      group("3 · Sonuçlar"), link("#/reports", "reports", "Raporlar"), link("#/history", "history", "Koşum geçmişi"), has("ai") && link("#/proposals", "check", "Öneriler"),
       group("Yönetim"), can("admin") && has("mobile") && link("#/devices", "devices", "Cihazlar"), can("admin") && link("#/audit", "audit", "Denetim kaydı"),
       can("admin") && link("#/integrations", "integrations", "Entegrasyonlar"), link("#/settings", "settings", "Ayarlar"),
       h("div", { class: "user" }, h("span", {}, `${me.username} · ${me.role}`),
@@ -615,7 +654,8 @@ async function render() {
     else if (page === "proposals") content = await proposalsPage();
     else if (page === "audit") content = await auditPage();
     else if (page === "integrations") content = await integrationsPage(id, location.hash.split("/")[3]);
-    else content = await dashboardPage();
+    else if (page === "reports") content = await reportsPage();
+    else content = await deskPage();
     if (current === generation) root.replaceChildren(shell(page, content));
   } catch (error) {
     if (me && current === generation) root.replaceChildren(shell(page, [h("p", { class: "notice" }, error.message)]));

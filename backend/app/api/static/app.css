@@ -11,11 +11,11 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f5fc; --panel: #ffffff; --line: #d6dcef; --text: #19203d; --muted: #565f80;
-  --accent: #4257d6; --accent-2: #7c4fd0; --soft: #e8ecfb; --track: #dde2f4;
+  --bg: #f4f6f8; --panel: #ffffff; --line: #e1e5ea; --text: #1c2025; --muted: #5b6b7a;
+  --accent: #00796b; --accent-2: #00796b; --soft: #e0f0ee; --track: #e1e5ea;
   --ok: #137a46; --bad: #c22f3a; --wait: #8a5a00;
-  --side: #ffffff; --shadow: 0 4px 16px #19203d14; --stars: none;
-  --head-bg: #ffffff; --glow-1: #7c93ff1f; --glow-2: #5fa8ff1a;
+  --side: #ffffff; --shadow: 0 1px 3px #0000001f; --stars: none;
+  --head-bg: #ffffff; --glow-1: transparent; --glow-2: transparent;
   --side-text: #454f73; --side-muted: #737c9e; --side-strong: #19203d; --side-hover: #19203d0d; --side-chip: #19203d0a; --side-line: #19203d1f;
 }
 * { box-sizing: border-box; }
@@ -320,3 +320,16 @@ textarea.sentence { min-height: 96px; margin-bottom: 8px; font-family: inherit; 
 /* Dar ekranda tablo yana kayar; satır düğmesi (Çalıştır, Sil) hep görünür. */
 td:last-child:has(> button), th:last-child:not(:has(button, input)) { position: sticky; right: 0; background: var(--panel); }
 textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace, monospace; resize: vertical; }
+
+/* Aydınlık temada yumuşak gölge yerine parlama ve geçiş rengi yok. */
+:root[data-theme="light"] button.primary { background: var(--accent); box-shadow: none; }
+:root[data-theme="light"] .side a[aria-current] { background: var(--soft); color: var(--accent); }
+
+/* QA çalışma masası: tek ekrana sığar, uzun listeler kendi kartında kayar. */
+.desk-page, .desk { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.desk-page .head { margin: 0; }
+@media (min-width: 900px) and (min-height: 620px) {
+  .desk-page { height: calc(100vh - 92px); }
+  .desk { flex: 1; }
+}
+.desk th, .desk td:last-child { background: var(--panel); }

@@ -291,7 +291,7 @@ def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # no
     client(app, "admin").post("/api/tests", json={"source": fake_record(None, "", "Yerleşim", None)})
     with signed_in_browser(app) as page:
         page.set_viewport_size({"width": width, "height": height})
-        page.get_by_role("link", name="Genel bakış").click()
+        page.get_by_role("link", name="Raporlar").click()
         page.locator(".dash").wait_for()
         main = page.evaluate("() => { const m = document.querySelector('main');"
                              " return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth,"
@@ -330,7 +330,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         row.get_by_role("button", name="Sil").click()
         expect(page.get_by_text("Henüz set yok.")).to_be_visible()
         # genel bakışta sağ üstten ekip seçimi: kenar menüyle aynı seçim
-        page.get_by_role("link", name="Genel bakış").click()
+        page.get_by_role("link", name="Raporlar").click()
         tests_card = page.locator(".card", has_text="Test sayısı").locator("b")
         page.get_by_label("Ekip süzgeci").select_option(label="Kredi")
         expect(tests_card).to_have_text("0")

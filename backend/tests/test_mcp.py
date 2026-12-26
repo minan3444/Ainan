@@ -35,3 +35,4 @@ def test_assistant_lists_runs_and_reads_results(app, db):  # noqa: F811
     assert not failed
     failed, status = tool("get_results", batch_id=started["batch_id"])
     assert not failed and status["total"] == 1 and status["done"] is False and "junit" not in status
+    assert outside.get("/api/mcp").status_code == 405  # akış yok: MCP standardının istediği yanıt

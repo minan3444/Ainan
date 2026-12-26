@@ -185,6 +185,11 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         with db.begin() as session:
             return batch_status(session, batch_id)
 
+    @routes.get("/mcp")
+    def mcp_stream():
+        # Sunucudan istemciye akış yok; MCP standardı bu durumda 405 ister.
+        return Response(status_code=405, headers={"Allow": "POST"})
+
     # --- MCP (dış yapay zekâ asistanları), pipeline anahtarıyla ---
     @routes.post("/mcp")
     def mcp_message(message: dict, request: Request, key: Agent = bearer(agents.PIPELINE)):
