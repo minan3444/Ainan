@@ -1,5 +1,4 @@
 import Typography from "@mui/material/Typography";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -17,6 +16,7 @@ import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import Sections, { Card, Muted } from "../components/sections.jsx";
 import { Checklist, Choice, bar } from "../components/ui.jsx";
+import { Message, problemKind } from "../components/messages.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
@@ -41,10 +41,10 @@ function useNotice() {
       await task();
       if (success) setNotice(["success", success]);
     } catch (error) {
-      setNotice(["error", error.message]);
+      setNotice([problemKind(error), error.message]);
     }
   };
-  return [notice && <Alert severity={notice[0]} role="status">{notice[1]}</Alert>, act];
+  return [notice && <Message kind={notice[0]} text={notice[1]} onClose={() => setNotice(null)} />, act];
 }
 
 function Plain({ columns, children }) {
@@ -156,7 +156,7 @@ function Allowlist({ allowlist, api }) {
           <Muted>{`${found.length} adres · sayfa ${current + 1} / ${pages}`}</Muted>
           <Button size="small" variant="outlined" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Sonraki ›</Button>
         </Box>
-        {notice && <Alert severity="info" role="status">{notice}</Alert>}
+        {notice && <Message text={notice} onClose={() => setNotice("")} />}
       </Card>
       <Card title="Adres ekle">
         {data.editable ? (

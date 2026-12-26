@@ -125,6 +125,7 @@ def test_integration_cards_in_browser(server):  # noqa: F811
         page.get_by_label("Erişim anahtarı").fill("deneme")
         page.get_by_role("button", name="Kaydet").click()
         expect(page.get_by_role("status")).to_contain_text("izinli değil")
+        page.get_by_role("button", name="Tamam").click()
         page.get_by_role("link", name="Giriş").click()
         expect(page.locator("main")).not_to_contain_text("[object")
         expect(page.get_by_label("Arama kökü (base DN)")).to_be_visible()

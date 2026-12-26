@@ -270,7 +270,7 @@ def test_devices_screen_in_the_browser(app):  # noqa: F811
         page.get_by_role("button", name="Cihazı kaydet").click()
         expect(page.get_by_text("Devre dışı", exact=True)).to_be_visible()
         page.get_by_role("button", name="Kaldır").click()
-        page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
+        page.get_by_role("dialog").get_by_role("button", name="Evet").click()
         expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()
 
 
@@ -329,7 +329,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         page.get_by_label("Ekip", exact=True).select_option(label="Tüm ekiplerim")
         expect(page.locator("th", has_text="Ekip")).to_be_visible()
         row.get_by_role("button", name="Sil").click()
-        page.get_by_role("dialog").get_by_role("button", name="Onayla").click()
+        page.get_by_role("dialog").get_by_role("button", name="Evet").click()
         expect(page.get_by_text("Henüz set yok.")).to_be_visible()
         # genel bakışta sağ üstten ekip seçimi: kenar menüyle aynı seçim
         page.get_by_role("link", name="Raporlar").click()

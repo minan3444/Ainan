@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -11,6 +10,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import Sections, { Card, Muted } from "../components/sections.jsx";
 import { Choice, bar } from "../components/ui.jsx";
+import { Message, problemKind } from "../components/messages.jsx";
 
 const Input = ({ label, value, onChange, hint, type, multiline, max }) => (
   <TextField size="small" label={label} type={type || "text"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint}
@@ -22,13 +22,15 @@ const Buttons = ({ children }) => <Box sx={bar}>{children}</Box>;
 function useStatus() {
   const [status, setStatus] = useState(null);
   const run = (task, success) => async () => {
-    setStatus(["info", "Bekleyin…"]);
+    setStatus(["wait"]);
     try {
       await task();
       setStatus(success ? ["success", success] : null);
-    } catch (error) { setStatus(["error", error.message]); }
+    } catch (error) { setStatus([problemKind(error), error.message]); }
   };
-  return [status && <Alert severity={status[0]} role="status">{status[1]}</Alert>, run];
+  const shown = status && (status[0] === "wait" ? <Muted>Bekleyin…</Muted>
+    : <Message kind={status[0]} text={status[1]} onClose={() => setStatus(null)} />);
+  return [shown, run];
 }
 
 function AiForm({ selected, current, urls, providers, api }) {

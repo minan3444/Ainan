@@ -1,5 +1,4 @@
 // Sayfaların ortak parçaları: başlık, yerel seçim kutusu, sıralanabilir tablo, işaret listesi, iki sütun.
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -15,6 +14,7 @@ import TableSortLabel from "@mui/material/TableSortLabel";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { Message, problemKind } from "./messages.jsx";
 
 export const bar = { display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" };
 export const byName = (a, b) => a.localeCompare(b, "tr");
@@ -136,16 +136,16 @@ export function Checklist({ items, chosen, onChange, row }) {
 }
 
 export function useAttempt() {
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState(null);
   const attempt = (task) => async () => {
-    setError("");
+    setProblem(null);
     try {
       await task();
-    } catch (problem) {
-      setError(problem.message);
+    } catch (caught) {
+      setProblem(caught);
     }
   };
-  return [error && <Alert severity="error">{error}</Alert>, attempt];
+  return [problem && <Message kind={problemKind(problem)} text={problem.message} onClose={() => setProblem(null)} />, attempt];
 }
 
 // Liste solda, form sağda; sayfa kaymaz, uzun içerik kendi panelinde kayar.

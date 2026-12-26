@@ -1,4 +1,5 @@
 """Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
+import os
 import re
 from dataclasses import replace
 
@@ -264,4 +265,35 @@ def test_type_tabs_separate_web_api_and_mobile(server, db):  # noqa: F811
         page.get_by_role("tab", name="Mobil (0)").click()
         expect(page.get_by_text("Test bulunamadı.")).to_be_visible()
         assert not errors
+        browser.close()
+
+
+def test_dark_theme_survives_reload_and_messages_are_popups(server, db):  # noqa: F811
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="msedge")
+        page = browser.new_page(viewport={"width": 1400, "height": 800})
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Projeler").click()
+        page.evaluate("localStorage.setItem('theme', 'dark')")
+        page.reload()
+        name = page.get_by_label("Proje adı", exact=True)
+        assert name.evaluate("e => getComputedStyle(e).color").startswith("rgb(255")  # yazı açık renk
+        name.fill("Döviz")
+        page.get_by_role("button", name="Projeyi kaydet").click()
+        expect(page.get_by_role("link", name="Döviz")).to_be_visible()
+        page.screenshot(path=os.environ.get("SHOT", os.devnull), type="png")
+        name.fill("Döviz")
+        page.get_by_role("button", name="Projeyi kaydet").click()
+        message = page.get_by_role("dialog")
+        expect(message).to_contain_text("bu ad zaten kullanılıyor")
+        expect(message).to_contain_text("Kontrol edin")
+        message.get_by_role("button", name="Tamam").click()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        expect(page.get_by_label("Ortam", exact=True)).to_have_count(1)  # tek ortam kutusu
+        expect(page.get_by_label("Senaryo adı")).to_have_count(1)
         browser.close()

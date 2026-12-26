@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -19,6 +18,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Choice, bar } from "../components/ui.jsx";
+import { Message } from "../components/messages.jsx";
 
 const KINDS = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
 const family = (test) => (["android", "ios"].includes(test.platform) ? "mobile" : test.platform);
@@ -95,7 +95,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
           {canDesign && <Button variant="contained" onClick={() => { location.hash = "#/tests/new"; }}>Yeni test</Button>}
         </Box>
       </Box>
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Message key={error} kind="error" text={error} />}
       <Tabs value={filters.kind} onChange={(_, value) => keep("kind", value)} aria-label="Test türü" sx={{ borderBottom: 1, borderColor: "divider" }}>
         {KINDS.map(([value, label]) => (
           <Tab key={value} value={value} label={`${label} (${tests.filter((t) => !value || family(t) === value).length})`} />

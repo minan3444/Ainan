@@ -7,9 +7,9 @@ import TextField from "@mui/material/TextField";
 import { useEffect, useState } from "react";
 import { FilePick, Fold } from "./parts.jsx";
 import { Card, Muted } from "./sections.jsx";
-import { Choice, DataTable, bar, useAttempt } from "./ui.jsx";
+import { DataTable, bar, useAttempt } from "./ui.jsx";
+import { Message } from "./messages.jsx";
 
-const environmentOptions = (environments) => environments.map((e) => [String(e.id), e.name]);
 export const lastEnvironment = (environments) => {
   const last = localStorage.getItem("runEnvironment");
   return String(environments.find((e) => String(e.id) === last)?.id ?? environments[0]?.id ?? "");
@@ -58,8 +58,8 @@ function RequirementDrafts({ environment, readable, api }) {
   );
 }
 
-export function DraftPanel({ environments, readable, api, onDraft }) {
-  const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
+// Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
+export function DraftPanel({ environment, readable, api, onDraft }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
@@ -72,7 +72,6 @@ export function DraftPanel({ environments, readable, api, onDraft }) {
   }, [started]);
   const produce = async () => {
     if (started) return;
-    localStorage.setItem("runEnvironment", environment);
     setSeconds(0);
     setDone(false);
     setStarted(Date.now());
@@ -89,11 +88,10 @@ export function DraftPanel({ environments, readable, api, onDraft }) {
         placeholder={"Adımları yazın, ör.\nGiriş'e tıkla\nKullanıcı adını yaz\n'Hoş geldiniz' yazısını gör\n(Ctrl+Enter ile üretilir)"}
         slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} />
       <Box sx={bar}>
-        <Choice label="Taslak ortamı" value={environment} onChange={setEnvironment} options={environmentOptions(environments)} />
         <Button variant="contained" disabled={Boolean(started)} onClick={produce}>{started ? `Üretiliyor… ${seconds} sn` : "Taslak üret"}</Button>
       </Box>
       {error}
-      {done && <Alert severity="success" role="status">Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.</Alert>}
+      {done && <Message kind="success" text="Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin." />}
       <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
       <RequirementDrafts environment={environment} readable={readable} api={api} />
     </Card>
@@ -103,8 +101,7 @@ export function DraftPanel({ environments, readable, api, onDraft }) {
 const CHECK = { found: ["Bulundu", "success"], missing: ["Bulunamadı", "error"], skipped: ["Denenemedi", "default"] };
 
 // Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır.
-export function DryRun({ environments, source, readable, api, sorting, compare }) {
-  const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
+export function DryRun({ environment, source, readable, api, sorting, compare }) {
   const [steps, setSteps] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, attempt] = useAttempt();
@@ -116,7 +113,6 @@ export function DryRun({ environments, source, readable, api, sorting, compare }
   return (
     <Card title="Kuru koşum (değiştirmeden dene)">
       <Box sx={bar}>
-        <Choice label="Deneme ortamı" value={environment} onChange={setEnvironment} options={environmentOptions(environments)} />
         <Button variant="outlined" disabled={busy} onClick={check}>Senaryoyu dene</Button>
       </Box>
       <Muted>Sayfa açılır ve öğeler aranır; yazılmaz, tıklanmaz. İlk tıklamadan sonraki adımlar denenemez.</Muted>

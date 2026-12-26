@@ -20,6 +20,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { StatusChip } from "../components/status.jsx";
 import { Choice, Header } from "../components/ui.jsx";
+import { Message } from "../components/messages.jsx";
 
 // Kart: başlık sabit, uzun içerik kartın içinde kayar.
 function Panel({ title, children, sx }) {
@@ -85,7 +86,7 @@ function QuickStart({ items, canRun, onRun }) {
   };
   return (
     <Panel title="Hızlı başlat" sx={{ flex: 1 }}>
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <Message kind="error" text={error} />}
       <Stack spacing={1} sx={{ overflow: "auto", minHeight: 0 }}>
         {items.map((item) => (
           <Row key={item.key} icon={<PlayArrowIcon color="primary" fontSize="small" />} title={item.name} note={item.note}

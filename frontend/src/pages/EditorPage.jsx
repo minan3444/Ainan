@@ -88,6 +88,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const [project, setProject] = useState(initialProject);
   const [newProject, setNewProject] = useState(false);
   const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
+  const pickEnvironment = (value) => { localStorage.setItem("runEnvironment", value); setEnvironment(value); };
   const [error, attempt] = useAttempt();
   const top = useRef(null);
   useEffect(() => { if (error) top.current?.scrollIntoView({ block: "nearest" }); }, [error]);
@@ -107,7 +108,6 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const save = attempt(async () => { await store(await source()); location.hash = "#/tests"; });
   // Listeye dönmeden çalıştırma; değişiklik varsa önce kaydeder (yoksa yeni sürüm açılmaz).
   const run = attempt(async () => {
-    localStorage.setItem("runEnvironment", environment);
     let testId = id;
     const text = readOnly ? loaded : await source();
     if (!readOnly && (text !== loaded || project !== initialProject)) testId = (await store(text)).id || id;
@@ -149,15 +149,32 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         <Button onClick={toggle}>{yaml != null ? "Form görünümü" : "YAML görünümü"}</Button>
         {!readOnly && id !== "new" && <Button onClick={copy}>Kopyala</Button>}
         {!readOnly && <Button variant="contained" onClick={save}>Kaydet</Button>}
-        {canRun && (
-          <>
-            <Choice label="Çalıştırma ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
-            <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>
-          </>
+        {(canRun || !readOnly) && (
+          <Choice label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
         )}
+        {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>}
       </Header>
       {error}
-      {ai && <DraftPanel environments={environments} readable={readable} api={api} onDraft={(result) => replace(result.case)} />}
+      {yaml == null && (
+        <Paper key={`details-${version}`} sx={{ p: 2, display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+          {field("Senaryo adı", d.name, (v) => (d.name = v))}
+          <Choice visible label="Tür" value={d.platform || "web"} onChange={platform} options={PLATFORMS} disabled={readOnly} />
+          <Choice visible label="Öncelik" value={d.priority || "P2"} onChange={(v) => { d.priority = v; redraw(); }} options={PRIORITIES} disabled={readOnly} />
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+            <Choice visible label="Proje" value={newProject ? NEW_PROJECT : project} onChange={pickProject} empty="— proje seçin —" disabled={readOnly}
+              options={[...names.map((n) => [n, n]), ...(readOnly ? [] : [[NEW_PROJECT, "+ Yeni proje…"]])]} />
+            {newProject && (
+              <TextField size="small" autoFocus value={project} onChange={(e) => setProject(e.target.value)} placeholder="Yeni proje adı"
+                slotProps={{ htmlInput: { "aria-label": "Yeni proje adı", maxLength: 100 } }} />
+            )}
+          </Box>
+          {field("Ekran / modül", d.screen, (v) => (d.screen = v), "ör. Kredi Başvurusu")}
+          {field("Test hesabı havuzu", d.account, (v) => (d.account = v), "boş: kullanılmaz")}
+          {field("Etiketler", (d.tags || []).join(", "), (v) => (d.tags = list(v)), "smoke, regresyon")}
+          {field("Gereksinimler", (d.requirements || []).join(", "), (v) => (d.requirements = list(v)), "ör. KRD-12, KRD-15")}
+        </Paper>
+      )}
+      {ai && <DraftPanel environment={environment} readable={readable} api={api} onDraft={(result) => replace(result.case)} />}
       {yaml != null ? (
         <Card title="Adımlar (YAML)">
           <TextField multiline minRows={18} value={yaml} onChange={(e) => setYaml(e.target.value)}
@@ -165,23 +182,6 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         </Card>
       ) : (
         <Box key={version} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-          <Paper sx={{ p: 2, display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-            {field("Senaryo adı", d.name, (v) => (d.name = v))}
-            <Choice visible label="Tür" value={d.platform || "web"} onChange={platform} options={PLATFORMS} disabled={readOnly} />
-            <Choice visible label="Öncelik" value={d.priority || "P2"} onChange={(v) => { d.priority = v; redraw(); }} options={PRIORITIES} disabled={readOnly} />
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <Choice visible label="Proje" value={newProject ? NEW_PROJECT : project} onChange={pickProject} empty="— proje seçin —" disabled={readOnly}
-                options={[...names.map((n) => [n, n]), ...(readOnly ? [] : [[NEW_PROJECT, "+ Yeni proje…"]])]} />
-              {newProject && (
-                <TextField size="small" autoFocus value={project} onChange={(e) => setProject(e.target.value)} placeholder="Yeni proje adı"
-                  slotProps={{ htmlInput: { "aria-label": "Yeni proje adı", maxLength: 100 } }} />
-              )}
-            </Box>
-            {field("Ekran / modül", d.screen, (v) => (d.screen = v), "ör. Kredi Başvurusu")}
-            {field("Test hesabı havuzu", d.account, (v) => (d.account = v), "boş: kullanılmaz")}
-            {field("Etiketler", (d.tags || []).join(", "), (v) => (d.tags = list(v)), "smoke, regresyon")}
-            {field("Gereksinimler", (d.requirements || []).join(", "), (v) => (d.requirements = list(v)), "ör. KRD-12, KRD-15")}
-          </Paper>
           {ZONES.map(([key, title, hint, colour]) => (
             <Paper key={key} component="section" sx={{ p: 2, borderLeft: 4, borderColor: colour }}>
               <Box component="h2" sx={{ fontWeight: 650, fontSize: 15, m: 0, mb: 0.5 }}>{title}</Box>
@@ -192,7 +192,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
           <TestData data={d} readOnly={readOnly} />
         </Box>
       )}
-      {!readOnly && (d.platform || "web") === "web" && <DryRun environments={environments} source={source} readable={readable} api={api} sorting={sorting} compare={compare} />}
+      {!readOnly && (d.platform || "web") === "web" && <DryRun environment={environment} source={source} readable={readable} api={api} sorting={sorting} compare={compare} />}
       {q && canAdmin && (q.allowed_days || q.until) && <Quarantine id={id} quarantine={q} api={api} refresh={refresh} attempt={attempt} />}
     </>
   );

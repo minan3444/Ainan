@@ -1,4 +1,3 @@
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -9,6 +8,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Choice, DataTable, Header, bar, useAttempt } from "../components/ui.jsx";
+import { Message } from "../components/messages.jsx";
 
 const STATES = { ready: ["Hazır", "success"], busy: ["Dolu", "warning"], offline: ["Kapalı", "error"], disabled: ["Devre dışı", "default"] };
 const PLATFORMS = { android: "Android", ios: "iOS" };
@@ -72,7 +72,7 @@ export default function DevicesPage({ devices, sorting, compare, onSave, onTest,
     <>
       <Header title="Cihazlar" />
       {error}
-      {info && <Alert severity="info">{info}</Alert>}
+      {info && <Message key={info} text={info} />}
       <Paper sx={paper}>
         {devices.length ? <DataTable id="devices" columns={["Cihaz", "Platform", "Durum", "Appium adresi"]} rows={rows} actions sorting={sorting} compare={compare} /> : <Steps />}
         <Typography variant="body2" color="text.secondary">"Hazır": Appium yanıt veriyor. Cihazın gerçekten bağlı olduğunu "Bağlantıyı dene" doğrular.</Typography>

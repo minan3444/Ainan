@@ -30,7 +30,9 @@ async function api(path, method = "GET", body) {
   const data = await response.json().catch(() => ({}));
   if (response.ok) return data;
   if (response.status === 401 && path !== "/login") showLogin();
-  throw new Error(typeof data.detail === "string" ? data.detail : "İstek başarısız");
+  const problem = new Error(typeof data.detail === "string" ? data.detail : "İstek başarısız");
+  problem.status = response.status; // 422 alan denetimidir: ekranda "Kontrol edin" başlığıyla gösterilir
+  throw problem;
 }
 
 const can = (role) => LEVELS.indexOf(me.role) >= LEVELS.indexOf(role);
@@ -246,7 +248,6 @@ function topBar(page) {
 }
 
 function shell(page, content) {
-  applyTheme();
   const logout = async () => { await api("/logout", "POST"); showLogin(); };
   const pinned = () => localStorage.getItem("menuPinned") === "1";
   const frame = h("div", { class: `shell${pinned() ? " pinned" : ""}${menuQuiet ? " quiet" : ""}` });
@@ -296,6 +297,7 @@ async function render() {
       me = await api("/me");
       chooseTeam();
     }
+    applyTheme(); // sayfalar çizilmeden önce: Material UI rengini o andaki temadan alır
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();
     else if (page === "runs") content = await runPage(id);

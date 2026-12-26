@@ -4,9 +4,8 @@ import { createRoot } from "react-dom/client";
 import AuditPage from "./pages/AuditPage.jsx";
 import BatchPage from "./pages/BatchPage.jsx";
 import BlocksPage from "./pages/BlocksPage.jsx";
-import Alert from "@mui/material/Alert";
 import { SideMenu, TopBar } from "./components/Chrome.jsx";
-import { ConfirmDialog } from "./components/parts.jsx";
+import { ConfirmDialog, Message } from "./components/messages.jsx";
 import Desk from "./pages/Desk.jsx";
 import DevicesPage from "./pages/DevicesPage.jsx";
 import EditorPage from "./pages/EditorPage.jsx";
@@ -40,7 +39,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
   settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage, login: LoginPage, menu: SideMenu, topbar: TopBar,
-  error: ({ message }) => <Alert severity="error">{message}</Alert> };
+  error: ({ message }) => <Message kind="error" text={message} /> };
 const CHROME = ["menu", "topbar"]; // çerçeve parçaları: sarmalayıcıları yerleşimde yer kaplamaz
 const mounted = {}; // sayfa adı -> { host, root }
 

@@ -4,11 +4,6 @@ import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 
@@ -25,18 +20,6 @@ export const FilePick = ({ label, accept, onChange, children }) => (
     {children}
     <input type="file" accept={accept} aria-label={label} onChange={onChange} style={hidden} />
   </Button>
-);
-
-// Geri alınamayan işlemlerden önce sorulur; varsayılan odak "Vazgeç"tedir.
-export const ConfirmDialog = ({ message, onClose }) => (
-  <Dialog open onClose={() => onClose(false)} maxWidth="xs" fullWidth>
-    <DialogTitle>Emin misiniz?</DialogTitle>
-    <DialogContent><DialogContentText>{message}</DialogContentText></DialogContent>
-    <DialogActions>
-      <Button autoFocus onClick={() => onClose(false)}>Vazgeç</Button>
-      <Button variant="contained" color="error" onClick={() => onClose(true)}>Onayla</Button>
-    </DialogActions>
-  </Dialog>
 );
 
 const STEPS = ["Cihazı hazırlayın: USB ile telefon takın (geliştirici modu açık) veya emülatör / simülatör başlatın.",
