@@ -122,12 +122,6 @@ function icon(name) {
   return svg;
 }
 
-function meter(percent) {
-  const fill = h("i");
-  fill.style.width = `${percent}%`;
-  return h("div", { class: "meter", title: `%${percent} geçti` }, fill);
-}
-
 const filters = { days: "14", environment: "", screen: "" };
 const listFilters = { project: "", screen: "", kind: "" }; // testler, setler ve planlar aynı seçimi kullanır
 
@@ -147,73 +141,9 @@ function buckets(trend) {
   return weeks;
 }
 
-function change(now, before, unit, lessIsBetter = false) {
-  if (now == null || before == null) return h("small", { class: "muted" }, "önceki dönem yok");
-  const diff = now - before;
-  if (!diff) return h("small", { class: "muted" }, "değişmedi");
-  const good = lessIsBetter ? diff < 0 : diff > 0;
-  return h("small", { class: good ? "passed" : "failed" }, `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit} önceki döneme göre`);
-}
-
-function svg(tag, attributes) {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
-  return node;
-}
-
-// Sonuç dağılımı halkası; sayılar yanındaki listede de yazılır (renk tek bilgi değil).
-function donut(parts, centre, caption) {
-  const total = parts.reduce((sum, p) => sum + p.value, 0);
-  const ring = svg("svg", { viewBox: "0 0 42 42", class: "donut", role: "img", "aria-label": `${caption}: ${centre}` });
-  ring.append(svg("circle", { cx: 21, cy: 21, r: 15.9, class: "track" }));
-  let offset = 25; // tepeden başla
-  parts.filter((p) => p.value).forEach((p) => {
-    const share = (100 * p.value) / total;
-    ring.append(svg("circle", { cx: 21, cy: 21, r: 15.9, class: p.kind,
-      "stroke-dasharray": `${Math.max(share - (share < 100 ? 0.8 : 0), 0.5)} ${100 - share + 0.8}`, "stroke-dashoffset": offset }));
-    offset -= share;
-  });
-  const text = svg("text", { x: 21, y: 22.5 });
-  text.textContent = centre;
-  ring.append(text);
-  return ring;
-}
-
-const CHANGES = { new: ["Yeni kaldı", "failed"], still: ["Hâlâ kalıyor", "error"], fixed: ["Düzeldi", "passed"] };
-
+// Raporlarda açık sekme ve "yalnız kalanlar" seçimi sayfa yenilense de kalır.
 let dashboardTab = 0;
-function tabs(items) {
-  const body = h("div", { class: "scroll", role: "tabpanel" });
-  const buttons = items.map(([label], index) => h("button", { type: "button", role: "tab",
-    onclick: () => show(index) }, label));
-  const show = (index) => {
-    dashboardTab = index;
-    buttons.forEach((b, i) => b.setAttribute("aria-selected", i === index ? "true" : "false"));
-    body.replaceChildren(items[index][1]);
-  };
-  show(Math.min(dashboardTab, items.length - 1));
-  return h("section", { class: "panel tabbed" }, h("div", { class: "tabs", role: "tablist" }, buttons), body);
-}
-
 let onlyFailed = false;
-function recentPanel(runs) {
-  const body = h("div", { class: "scroll" });
-  const box = h("input", { type: "checkbox" });
-  box.checked = onlyFailed;
-  const fill = () => {
-    const shown = onlyFailed ? runs.filter((r) => r.status === "failed" || r.status === "error") : runs;
-    body.replaceChildren(table(["Durum", "Test", "Ortam", "Zaman", "Süre"],
-      shown.map((r) => [h("span", {}, badge(r.status), r.healed && h("span", { class: "badge queued" }, "iyileştirildi"), r.quarantined && h("span", { class: "badge queued" }, "karantina"), r.precondition && h("span", { class: "badge queued" }, "ön koşul"),
-        r.tries > 1 && h("span", { class: "badge queued" }, `${r.tries}. deneme`)),
-      h("a", { href: `#/runs/${r.id}`, title: `Başlatan: ${r.requested_by}` }, `${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`),
-      r.environment, when(r.created_at), r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`]),
-      onlyFailed ? "Son koşumlarda kalan yok." : "Henüz koşum yok. Testler sayfasından bir test çalıştırın."));
-  };
-  box.addEventListener("change", () => { onlyFailed = box.checked; fill(); });
-  fill();
-  return h("section", { class: "panel recent" },
-    h("div", { class: "panel-head" }, h("h2", {}, "Son koşumlar"), h("label", { class: "check" }, box, "Yalnız kalanlar")), body);
-}
 
 // Genel bakış: QA çalışma masası (Material UI, frontend/ klasöründen derlenen desk.js).
 async function deskPage() {
@@ -259,113 +189,19 @@ async function reportsPage() {
   if (filters.screen) query.set("screen", filters.screen);
   const d = await api(`/dashboard?${query}`);
   if (d.queued || d.running) timer = setTimeout(render, 3000);
-  const pick = (name, label, items, empty) => {
-    const node = h("select", { "aria-label": label },
-      empty && h("option", { value: "" }, empty),
-      items.map(([value, text]) => h("option", { value, selected: String(value) === filters[name] }, text)));
-    node.addEventListener("change", () => { filters[name] = node.value; render(); });
-    return node;
-  };
-  const trend = buckets(d.trend);
-  const max = Math.max(1, ...trend.map((t) => t.passed + t.failed));
-  const bar = (kind, count) => {
-    if (!count) return null;
-    const node = h("div", { class: `bar ${kind}` });
-    node.style.height = `${(count / max) * 100}%`;
-    return node;
-  };
-  const card = (name, label, value, extra, tone) =>
-    h("div", { class: `card ${tone || ""}` }, icon(name), h("div", {}, h("span", {}, label), h("b", {}, String(value)), extra));
-  const share = (s) => (s.passed + s.failed ? Math.round((100 * s.passed) / (s.passed + s.failed)) : 0);
-  const link = (item) => h("a", { href: `#/runs/${item.last_run}`, title: "Son koşumu aç" }, item.test);
-  const past = d.previous;
-  const other = d.runs - d.passed - d.failed;
-  const mostCauses = Math.max(1, ...d.causes.map((c) => c.count));
-  const cause = (c) => {
-    const fill = h("i");
-    fill.style.width = `${(100 * c.count) / mostCauses}%`;
-    return h("li", {}, h("div", {}, h("span", {}, c.cause), h("b", {}, String(c.count))), h("div", { class: "meter bad" }, fill));
-  };
-  const environmentName = (id) => d.environments.find((e) => e.id === id)?.name;
-  const broken = d.changes.filter((c) => c.kind === "new").length;
-  const lists = [
-    [broken ? `Değişenler (${broken} yeni)` : "Değişenler", table(["Değişim", "Test", "Ortam"],
-      d.changes.map((c) => [h("span", { class: `badge ${CHANGES[c.kind][1]}` }, CHANGES[c.kind][0]),
-        h("a", { href: `#/runs/${c.last_run}` }, c.row ? `${c.test} · satır ${c.row}` : c.test), environmentName(c.environment_id)]),
-      "Bu dönemde yeni kalan, kalmaya devam eden veya düzelen test yok.")],
-    ["Ekranlar", table(["Ekran", "Başarı", "Geçti", "Kaldı"],
-      d.screens.map((s) => [s.screen, meter(share(s)), s.passed, h("span", { class: s.failed ? "failed" : "" }, String(s.failed))]),
-      "Koşum olunca ekran bazlı sonuçlar burada görünür.")],
-    ["Kapsam", table(["Ekran", "Test", "Hiç koşmayan", "Son koşum"],
-      d.coverage.map((c) => [c.screen, c.tests, h("span", { class: c.never ? "failed" : "" }, String(c.never)),
-        h("span", { class: c.days_ago == null || c.days_ago >= 7 ? "queued" : "" },
-          c.days_ago == null ? "hiç" : c.days_ago === 0 ? "bugün" : `${c.days_ago} gün önce`)]),
-      "Henüz test yok.")],
-    ["Gereksinimler", table(["Gereksinim", "Test", "Son sonuç"],
-      d.requirements.map((r) => [r.requirement, r.tests, h("span", { class: r.failed ? "failed" : r.never ? "queued" : "passed" },
-        [r.passed && `${r.passed} geçti`, r.failed && `${r.failed} kaldı`, r.never && `${r.never} koşulmadı`].filter(Boolean).join(" · "))]),
-      "Senaryolara gereksinim numarası yazınca kapsam burada görünür.")],
-    ["En çok kalan", table(["Test", "Kalan"],
-      d.top_failing.map((t) => [link(t), h("span", { class: "failed" }, `${t.failed} / ${t.runs}`)]),
-      "Bu dönemde kalan test yok.")],
-    ["Kararsız", table(["Test", "Geçti / kaldı"],
-      d.flaky.map((t) => [link(t), `${t.passed} / ${t.failed}`]),
-      "Aynı sürümü hem geçip hem kalan test yok.")],
-    ["En yavaş", table(["Test", "Ortalama"],
-      d.slowest.map((t) => [link(t), `${t.seconds} sn`]),
-      "Süre bilgisi yeni koşumlarla oluşur.")],
-  ];
-  if (d.machines.length) {
-    lists.push(["Makineler", table(["Makine", "Grup", "Platform", "Durum"],
-      d.machines.map((m) => [m.name, m.group || "—", m.platforms, h("span", { class: `badge ${m.online ? "passed" : "failed"}` }, m.online ? "Çevrimiçi" : "Çevrimdışı")]), "")]);
-  }
-  return [h("div", { class: "dash" },
-    head("Raporlar",
-      teamSelect("Ekip süzgeci"),
-      pick("days", "Dönem", [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]]),
-      pick("environment", "Ortam süzgeci", d.environments.map((e) => [e.id, e.name]), "Tüm ortamlar"),
-      pick("screen", "Ekran süzgeci", d.screen_names.map((s) => [s, s]), "Tüm ekranlar"),
-      h("button", { type: "button", onclick: () => render(), title: "Verileri yenile" }, "Yenile"),
-      can("designer") && has("recording") && h("button", { type: "button", onclick: () => { location.hash = "#/record"; } }, "Kayıt ile oluştur"),
-      can("designer") && h("button", { type: "button", class: "primary", onclick: () => { location.hash = "#/tests/new"; } }, "Yeni test")),
-    d.healing_alarm && h("p", { class: "notice", role: "alert" },
-      `Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`),
-    h("div", { class: "cards" },
-      card("tests", "Test sayısı", d.tests),
-      card("play", `Koşum (${d.days} gün)`, d.runs, change(d.runs, past.runs || null, "")),
-      card("check", "Başarı oranı", d.pass_rate == null ? "—" : `%${d.pass_rate}`,
-        change(d.pass_rate, past.pass_rate, " puan"), "good"),
-      card("alert", "Kalan / hatalı", d.failed, change(d.failed, past.runs ? past.failed : null, "", true), d.failed && "bad"),
-      card("audit", "Ortalama süre", d.avg_seconds == null ? "—" : `${d.avg_seconds} sn`),
-      card("plans", "Kuyrukta / koşuyor", `${d.queued} / ${d.running}`)),
-    h("div", { class: "insights" },
-      h("section", { class: "panel trend" },
-        h("div", { class: "panel-head" }, h("h2", {}, `Koşum eğilimi · son ${d.days} gün`),
-          h("div", { class: "legend" }, h("span", {}, "Geçti"), h("span", { class: "bad" }, "Kaldı / hata"))),
-        h("div", { class: "plot" },
-          h("div", { class: "axis" }, h("span", {}, String(max)), h("span", {}, max > 1 ? String(Math.round(max / 2)) : ""), h("span", {}, "0")),
-          h("div", { class: "chart" }, trend.map((t) =>
-            h("div", { class: "day", title: `${t.name}: ${t.passed} geçti, ${t.failed} kaldı` },
-              h("div", { class: "stack" }, bar("failed", t.failed), bar("passed", t.passed)), h("small", {}, t.label))))),
-        h("details", {}, h("summary", {}, "Tablo olarak göster"),
-          table(["Dönem", "Geçti", "Kaldı"], trend.map((t) => [t.name, t.passed, t.failed]), ""))),
-      panel("Sonuç dağılımı", h("div", { class: "ring" },
-        donut([{ kind: "passed", value: d.passed }, { kind: "failed", value: d.failed }, { kind: "queued", value: other }],
-          d.pass_rate == null ? "—" : `%${d.pass_rate}`, "Başarı oranı"),
-        h("ul", { class: "keys" },
-          h("li", { class: "passed" }, h("span", {}, "Geçti"), h("b", {}, String(d.passed))),
-          h("li", { class: "failed" }, h("span", {}, "Kaldı / hata"), h("b", {}, String(d.failed))),
-          h("li", { class: "queued" }, h("span", {}, "Bekleyen"), h("b", {}, String(other))),
-          h("li", { class: "queued" }, h("span", {}, "Kararsız test"), h("b", {}, String(d.flaky.length)))))),
-      panel("Kalma nedenleri (öneri)", d.causes.length
-        ? h("ul", { class: "causes" }, d.causes.map(cause))
-        : h("p", { class: "muted" }, "Bu dönemde kalan koşum yok."))),
-    h("div", { class: "details" }, recentPanel(d.recent), tabs(lists)))];
+  return mountPage("reports", {
+    data: { ...d, recent: d.recent.map((r) => ({ ...r, when: when(r.created_at) })) },
+    icons: ICONS, trend: buckets(d.trend), period: { ...filters }, teams: me.teams, team: selectedTeam(),
+    tab: dashboardTab, onlyFailed, canRecord: can("designer") && has("recording"),
+    onFilter: (name, value) => { filters[name] = value; render(); },
+    onTeam: selectTeam, onRefresh: () => render(),
+    onTab: (value) => { dashboardTab = value; },
+    onOnlyFailed: (value) => { onlyFailed = value; },
+  });
 }
 
 const PLATFORMS = { web: "Web", api: "API", android: "Mobil (Android)", ios: "Mobil (iOS)" };
 
-// Testler ekranı Material UI ile çizilir (frontend/src/TestsPage.jsx); veriyi ve işlemleri burası verir.
 async function testsPage() {
   const [tests, environments, projects, plans, targets] = await Promise.all(
     [api("/tests"), api("/environments"), api("/projects"), api("/plans"), api("/targets")]);
@@ -410,28 +246,19 @@ function causeLine(id, run) {
 async function runPage(id) {
   const run = await api(`/runs/${id}`);
   if (run.status === "queued" || run.status === "running") timer = setTimeout(render, 1500);
-  return [
-    head(`${run.test} (v${run.version})`, badge(run.status),
-      h("a", { href: `/api/runs/${id}/report.html`, download: "" }, "Raporu indir")),
-    h("p", { class: "muted" }, `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`),
-    run.error && h("p", { class: "notice" }, run.error),
-    causeLine(id, run),
-    ["failed", "error"].includes(run.status) && has("ai") && can("designer") && explainButton(id),
-    run.status === "queued" && ["android", "ios"].includes(run.platform) && h("p", { class: "muted" },
-      `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`),
-    run.tries > 1 && h("p", { class: "muted" }, `Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`),
-    panel("Adımlar", run.steps.length
-      ? h("ol", { class: "steps" }, run.steps.map((s) =>
-          h("li", { class: s.passed ? "passed" : "failed" },
-            h("span", { title: s.description }, `${s.passed ? "✓" : "✗"} ${s.number}. ${readableStep(s.description)}`),
-            s.error && h("div", { class: "notice" }, s.error),
-            !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && can("designer") && baselineButton(id, s.number),
-            s.healed && h("div", { class: "queued" }, `Asıl hedef bulunamadı, yedek seçici kullanıldı: ${s.healed}. Senaryoyu güncelleyin.`),
-            s.can_suggest && has("ai") && can("designer") && suggestButton(id, s.number),
-            s.evidence && h("details", {}, h("summary", {}, "Konsol ve ağ hataları"), h("pre", {}, s.evidence)),
-            s.screenshot && h("img", { src: `/api/runs/${id}/steps/${s.number}/screenshot`, alt: `Adım ${s.number} ekran görüntüsü` }))))
-      : h("p", { class: "muted" }, "Sonuç bekleniyor…")),
-  ];
+  const designer = can("designer");
+  return mountPage("run", {
+    id, run: { ...run, steps: run.steps.map((s) => ({ ...s, text: readableStep(s.description) })) },
+    meta: `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`,
+    waiting: run.status === "queued" && ["android", "ios"].includes(run.platform)
+      && `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`,
+    cause: causeLine(id, run),
+    explain: ["failed", "error"].includes(run.status) && has("ai") && designer && explainButton(id),
+    extras: run.steps.map((s) => ({
+      baseline: !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && designer && baselineButton(id, s.number),
+      suggest: s.can_suggest && has("ai") && designer && suggestButton(id, s.number),
+    })),
+  });
 }
 
 async function auditPage() {
@@ -446,21 +273,25 @@ function teamPicker() {
   return teamSelect("Ekip", "team");
 }
 
+const selectedTeam = () => (me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team")
+  : me.teams.length > 1 || !me.teams.length ? "" : String(me.teams[0].id));
+
+function selectTeam(value) {
+  localStorage.setItem("team", value);
+  filters.screen = ""; // ekran adı öbür ekipte olmayabilir
+  Object.assign(listFilters, { project: "", screen: "" });
+  // açık kayıt öbür ekibe ait olabilir: ayrıntıdan listeye dönülür
+  const [, page = "", id] = location.hash.split("/");
+  if (id) location.hash = `#/${page}`; else render();
+}
+
 // Kenar menüde ve genel bakışın süzgeçlerinde aynı seçim.
 function teamSelect(label, className) {
   if (!me.teams.length) return null;
   const picker = h("select", { class: className, "aria-label": label },
     options(me.teams.map((t) => [t.id, t.name]), me.teams.length > 1 ? "Tüm ekiplerim" : null));
-  picker.value = me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team")
-    : me.teams.length > 1 ? "" : String(me.teams[0].id);
-  picker.addEventListener("change", () => {
-    localStorage.setItem("team", picker.value);
-    filters.screen = ""; // ekran adı öbür ekipte olmayabilir
-    Object.assign(listFilters, { project: "", screen: "" });
-    // açık kayıt öbür ekibe ait olabilir: ayrıntıdan listeye dönülür
-    const [, page = "", id] = location.hash.split("/");
-    if (id) location.hash = `#/${page}`; else render();
-  });
+  picker.value = selectedTeam();
+  picker.addEventListener("change", () => selectTeam(picker.value));
   return picker;
 }
 

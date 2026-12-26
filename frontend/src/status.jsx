@@ -6,4 +6,6 @@ const STATUS = {
 };
 
 export const statusText = (status) => STATUS[status]?.[0] || status;
-export const StatusChip = ({ status }) => <Chip size="small" variant="outlined" color={STATUS[status]?.[1] || "default"} label={statusText(status)} />;
+export const StatusChip = ({ status, ...rest }) => (
+  <Chip size="small" variant="outlined" color={STATUS[status]?.[1] || "default"} label={statusText(status)} {...rest} />
+);

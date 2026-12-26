@@ -23,12 +23,15 @@ const lower = (text) => text.toLocaleLowerCase("tr");
 
 export function Header({ title, children }) {
   return (
-    <Box sx={{ ...bar, justifyContent: "space-between" }}>
+    <Box className="head" sx={{ ...bar, justifyContent: "space-between", m: 0 }}>
       <Typography component="h1" sx={{ fontSize: 22, fontWeight: 650 }}>{title}</Typography>
       <Box sx={bar}>{children}</Box>
     </Box>
   );
 }
+
+// app.js'in ürettiği hazır bir öğeyi (ör. yapay zekâ düğmesi) sayfaya koyar.
+export const Dom = ({ node }) => (node ? <div ref={(element) => { element?.replaceChildren(node); }} /> : null);
 
 // Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
 export function Choice({ label, value, onChange, options, empty, visible, sx }) {

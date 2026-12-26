@@ -9,6 +9,8 @@ import HistoryPage from "./HistoryPage.jsx";
 import PlansPage from "./PlansPage.jsx";
 import ProjectsPage from "./ProjectsPage.jsx";
 import ProposalsPage from "./ProposalsPage.jsx";
+import ReportsPage from "./ReportsPage.jsx";
+import RunPage from "./RunPage.jsx";
 import SuitesPage from "./SuitesPage.jsx";
 import { createStyleCache } from "./styles.js";
 import TestsPage from "./TestsPage.jsx";
@@ -26,7 +28,8 @@ const theme = (mode) => createTheme({
 
 const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPage,
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
-  batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage };
+  batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
+  run: RunPage, reports: ReportsPage };
 const mounted = {}; // sayfa adı -> { host, root }
 
 // Klasik sayfalar (app.js) dönen öğeyi yerleştirir; veriyi ve işlemleri o verir.

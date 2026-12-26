@@ -343,3 +343,5 @@ textarea.headers { flex: 1 1 260px; min-height: 52px; font-family: ui-monospace,
 .desk .split .scroll { overflow: auto; flex: 1; min-height: 0; }
 .desk .split .preview-list { max-height: 220px; overflow: auto; }
 @media (max-width: 1099px) { .desk-page .split { flex: none; grid-template-rows: none; } }
+@media (min-width: 1100px) { .desk .dash { flex: 1; min-height: 0; } }
+.desk .MuiTabs-scrollButtons.Mui-disabled { display: none; }

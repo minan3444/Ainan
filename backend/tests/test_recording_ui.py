@@ -293,6 +293,7 @@ def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # no
         page.set_viewport_size({"width": width, "height": height})
         page.get_by_role("link", name="Raporlar").click()
         page.locator(".dash").wait_for()
+        expect(page.get_by_label("Dönem")).to_have_value("14")  # kutu gösterilen verinin dönemini söyler
         main = page.evaluate("() => { const m = document.querySelector('main');"
                              " return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth,"
                              " document.documentElement.scrollHeight - innerHeight] }")
