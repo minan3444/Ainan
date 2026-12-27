@@ -98,7 +98,9 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         expect(page.get_by_role("button", name="Projeyi kaydet")).to_be_disabled()
         page.get_by_label("Proje adı", exact=True).fill("Döviz")
         expect(page.get_by_label("Ekip", exact=True)).not_to_have_value("")
-        page.get_by_label("Ekranlar", exact=True).fill("Kur, Çevirici")
+        for number, screen in enumerate(("Kur", "Çevirici"), 1):
+            page.get_by_role("button", name="+ Ekran ekle").click()
+            page.get_by_label(f"Ekran {number}", exact=True).fill(screen)
         page.get_by_role("button", name="Projeyi kaydet").click()
         expect(page.get_by_role("cell", name="Kur, Çevirici")).to_be_visible()
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi

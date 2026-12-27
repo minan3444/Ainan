@@ -24,6 +24,31 @@ def _named(db: Session, model, item_id: int | None, name: str, team: int | None 
     return item
 
 
+def _change_screens(db: Session, product: Product, screens: list[str], renamed: dict[str, str]) -> None:
+    """Ekran adları testte metin olarak durur: ad değişikliği testlere ve set kurallarına taşınır,
+    testlerde kullanılan bir ekran listeden çıkarılamaz."""
+    tests = db.scalars(select(Test).where(Test.product_id == product.id)).all()
+    kept = [renamed.get(t.screen, t.screen) for t in tests if t.screen]
+    for screen in kept:
+        if screen not in screens:
+            raise ValueError(f'"{screen}" ekranı {kept.count(screen)} testte kullanılıyor; '
+                             "önce o testlerin ekranını değiştirin")
+    for suite in db.scalars(select(Suite).where(Suite.project_id == product.project_id, Suite.screen.in_(renamed))):
+        if suite.product_id == product.id:
+            suite.screen = renamed[suite.screen]
+        elif suite.product_id is None:  # "tüm projeler" kuralı: öbür projeler eski adı kullanmayı sürdürebilir
+            moved = [t.id for t in tests if t.screen == suite.screen and (not suite.tag or suite.tag in t.tags)]
+            elsewhere = db.scalar(select(Test.id).where(Test.project_id == product.project_id, Test.screen == suite.screen,
+                                                        Test.product_id.is_distinct_from(product.id)).limit(1))
+            if elsewhere is None:
+                suite.screen = renamed[suite.screen]
+            else:
+                suite.test_ids = sorted({*suite.test_ids, *moved})
+    for test in tests:
+        if test.screen in renamed:
+            test.screen = renamed[test.screen]
+
+
 def new_item_team(db: Session) -> int:
     """Yeni kaydın ekibi: seçili ekip; kapsam yoksa (CLI) ilk ekip."""
     if team := scope.writing.get():
@@ -34,13 +59,20 @@ def new_item_team(db: Session) -> int:
     raise ValueError("önce bir ekip seçin")
 
 
-def save_team(db: Session, actor: str, name: str) -> Project:
-    if db.scalar(select(Project).where(Project.name == name.strip())):
+def save_team(db: Session, actor: str, name: str, team_id: int | None = None) -> Project:
+    """team_id verilirse ad değişir; kayıtlar ve üyelikler ekibe kimlikle bağlıdır."""
+    name = name.strip()
+    team = Project() if team_id is None else db.get(Project, team_id)
+    if not team:
+        raise LookupError("ekip bulunamadı")
+    other = db.scalar(select(Project).where(Project.name == name))
+    if other and other.id != team_id:
         raise ValueError("bu ekip zaten var")
-    team = Project(name=name.strip())
+    before, team.name = team.name, name
     db.add(team)
     db.flush()
-    audit.record(db, actor, "team.created", team_id=team.id, name=team.name)
+    audit.record(db, actor, "team.created" if team_id is None else "team.renamed", team_id=team.id,
+                 name=team.name, **({} if team_id is None else {"before": before}))
     return team
 
 
@@ -92,8 +124,11 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
 
 
 def save_product(db: Session, actor: str, product_id: int | None, name: str,
-                 team_id: int | None = None, screens: list[str] | None = None) -> Product:
-    """team_id yalnız yeni projede kullanılır; screens verilmezse kayıtlı ekranlar korunur."""
+                 team_id: int | None = None, screens: list[str] | None = None,
+                 renames: dict[str, str] | None = None) -> Product:
+    """team_id yalnız yeni projede kullanılır; screens verilmezse kayıtlı ekranlar korunur.
+
+    renames: eski ekran adı -> yeni ad; testler ve set kuralları birlikte güncellenir."""
     if not name.strip():
         raise ValueError("proje adı boş olamaz")
     if product_id is None and team_id is not None:
@@ -101,11 +136,18 @@ def save_product(db: Session, actor: str, product_id: int | None, name: str,
         if (allowed is not None and team_id not in allowed) or not db.get(Project, team_id):
             raise ValueError("bu ekibe proje ekleyemezsiniz")
     product = _named(db, Product, product_id, name.strip(), team_id)
+    renamed = {}
     if screens is not None:
-        product.screens = list(dict.fromkeys(s.strip()[:100] for s in screens if s.strip()))
+        screens = list(dict.fromkeys(s.strip()[:100] for s in screens if s.strip()))
+        if product_id is not None:
+            renamed = {old: new.strip()[:100] for old, new in (renames or {}).items()
+                       if new.strip() and new.strip() != old}
+            _change_screens(db, product, screens, renamed)
+        product.screens = screens
     db.add(product)
     db.flush()
-    audit.record(db, actor, "project.saved", project_id=product.id, name=product.name)
+    audit.record(db, actor, "project.saved", project_id=product.id, name=product.name,
+                 **({"renamed": renamed} if renamed else {}))
     return product
 
 

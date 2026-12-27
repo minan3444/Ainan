@@ -42,6 +42,7 @@ class ProjectBody(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     team_id: int | None = None            # yalnız yeni projede
     screens: list[str] | None = Field(default=None, max_length=100)
+    renames: dict[str, str] = Field(default={}, max_length=100)   # eski ekran adı -> yeni ad
 
 
 def scope_of(tests: list) -> dict:
@@ -117,7 +118,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
 
     @routes.put("/projects/{project_id}")
     def rename_project(project_id: int, body: ProjectBody, user: User = require("designer")):
-        return write(library.save_product, user.username, project_id, body.name, None, body.screens)
+        return write(library.save_product, user.username, project_id, body.name, None, body.screens, body.renames)
 
     @routes.delete("/projects/{project_id}")
     def delete_project(project_id: int, user: User = require("designer")):

@@ -176,13 +176,20 @@ function Allowlist({ allowlist, api }) {
 
 function Teams({ teams, api, act, onTeamAdded }) {
   const [name, setName] = useState("");
+  const [editing, setEditing] = useState(null); // adı değiştirilen ekip
+  const pick = (team) => { setEditing(team); setName(team?.name || ""); };
   return (
     <Card title="Ekipler">
       <Muted>Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür.</Muted>
-      <Box sx={bar}>{teams.map((t) => <Chip key={t.id} label={t.name} />)}</Box>
+      <Muted>Adını değiştirmek için ekibe tıklayın.</Muted>
+      <Box sx={bar}>{teams.map((t) => <Chip key={t.id} label={t.name} onClick={() => pick(t)} color={editing?.id === t.id ? "primary" : "default"} />)}</Box>
       <Box sx={bar}>
         <Field label="Ekip adı" placeholder="Ekip adı (ör. Kredi)" value={name} onChange={setName} />
-        <Button variant="contained" onClick={act(async () => { await api("/teams", "POST", { name }); onTeamAdded(); })}>Ekip ekle</Button>
+        <Button variant="contained" onClick={act(async () => {
+          await api(editing ? `/teams/${editing.id}` : "/teams", editing ? "PUT" : "POST", { name });
+          onTeamAdded();
+        })}>{editing ? "Adı değiştir" : "Ekip ekle"}</Button>
+        {editing && <Button onClick={() => pick(null)}>Vazgeç</Button>}
       </Box>
     </Card>
   );

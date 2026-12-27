@@ -44,7 +44,7 @@ class BlockBody(BaseModel):
     steps: list[dict] = Field(min_length=1, max_length=200)
 
 
-def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
+def router(db: sessionmaker, require: Callable, cookie: str, config) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     def write(action, *args):
@@ -87,6 +87,18 @@ def router(db: sessionmaker, require: Callable, cookie: str) -> APIRouter:
     @routes.post("/teams", status_code=201)
     def create_team(body: TeamBody, user: User = require("admin")):
         return write(library.save_team, user.username, body.name)
+
+    @routes.put("/teams/{team_id}")
+    def rename_team(team_id: int, body: TeamBody, user: User = require("admin")):
+        ldap = config.current_ldap()
+        with db.begin() as session:
+            team = session.get(Project, team_id)
+            old = team.name if team else None
+        # LDAP ekibi ada göre bulur: eşleme eski adı gösterirken değiştirmek üyeleri ekipsiz bırakır.
+        if ldap and old != body.name.strip() and old in ldap.group_teams.values():
+            raise HTTPException(422, f'"{old}" LDAP grup eşlemesinde kullanılıyor; önce eşlemedeki ekip adını '
+                                     "yeni adla değiştirin, hemen ardından burada değiştirin")
+        return write(library.save_team, user.username, body.name, team_id)
 
     @routes.get("/blocks")
     def blocks(user: User = require("viewer")):

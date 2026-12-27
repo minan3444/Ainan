@@ -63,7 +63,8 @@ def decide(db: Session, actor: str, proposal_id: int, approve: bool) -> HealingP
     if approve:
         test = db.get(Test, found.test_id)
         source = _replace(test.versions[-1].source, found.action, found.old_target, found.new_target)
-        repository.save_test(db, source, actor, test.id)
+        screen = test.screen  # ekran adı sonradan değişmiş olabilir; eski metin geri getirmesin
+        repository.save_test(db, source, actor, test.id).screen = screen
     found.status, found.decided_by, found.decided_at = "approved" if approve else "rejected", actor, now()
     audit.record(db, actor, f"healing.{found.status}", proposal_id=found.id, test_id=found.test_id)
     return found

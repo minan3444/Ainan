@@ -57,7 +57,8 @@ def router(db: sessionmaker, require, config: Config) -> APIRouter:
                                    "until": test.quarantine_until if repository.quarantined(test) else None},
                     "approval": approval(session, test),
                     "source": test.versions[-1].source,
-                    "case": load_yaml(test.versions[-1].source)}
+                    # ekran adının güncel hâli testtedir (sürüm metni değiştirilmez)
+                    "case": {**load_yaml(test.versions[-1].source), **({"screen": test.screen} if test.screen else {})}}
 
     @api.put("/api/tests/{test_id}/quarantine")
     def quarantine(test_id: int, body: Quarantine, user: User = require("admin")):

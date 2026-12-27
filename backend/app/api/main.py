@@ -88,7 +88,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.include_router(drafting.router(db, require, provider, config, artifacts))
     app.include_router(devices.router(db, require, config))
     app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
-    app.include_router(manage.router(db, require, auth.COOKIE))
+    app.include_router(manage.router(db, require, auth.COOKIE, config))
     app.include_router(integrations.router(db, require, config, vault))
     app.include_router(allowlist.router(db, require, config))
     app.mount("/", StaticFiles(directory=STATIC, html=True, check_dir=False))
