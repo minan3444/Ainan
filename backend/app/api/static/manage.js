@@ -1,6 +1,6 @@
 // Ayarlar sayfasının verisini toplar; ekran frontend/src/SettingsPage.jsx ile çizilir.
-const SETTING_SECTIONS = [["environments", "Ortamlar"], ["allowlist", "İzin verilen siteler"], ["teams", "Ekipler"], ["users", "Kullanıcılar"],
-  ["machines", "Koşum makineleri"], ["appearance", "Görünüm"], ["password", "Parolam"]];
+const SETTING_SECTIONS = [["environments", "Ortamlar", "Yönetim"], ["allowlist", "İzin verilen siteler", "Yönetim"], ["teams", "Ekipler", "Yönetim"],
+  ["users", "Kullanıcılar", "Yönetim"], ["machines", "Koşum makineleri", "Yönetim"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
 
 async function settingsPage(id) {
   const sections = can("admin") ? SETTING_SECTIONS
@@ -9,9 +9,8 @@ async function settingsPage(id) {
   const needs = { environments: ["environments"], allowlist: ["allowlist"], teams: ["teams"], users: ["users", "teams"], machines: ["agents", "teams"] };
   const wanted = needs[current] || [];
   const loaded = Object.fromEntries(await Promise.all(wanted.map(async (name) => [name, await api(`/${name}`)])));
-  const machines = (loaded.agents || []).map((m) => ({ ...m, seen: m.last_seen ? when(m.last_seen) : "hiç" }));
   return mountPage("settings", {
-    ...loaded, machines, sections, current, api, refresh: () => render(), theme: savedTheme(),
+    ...loaded, sections, current, api, refresh: () => render(), theme: savedTheme(), sorting, compare: compareCells,
     onTheme: (value) => { localStorage.setItem("theme", value); applyTheme(); render(); },
     onTeamAdded: () => { me = null; render(); }, // ekip listesi yenilensin
   });

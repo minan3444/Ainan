@@ -1,4 +1,5 @@
 import Typography from "@mui/material/Typography";
+import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -15,7 +16,7 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import Sections, { Card, Muted } from "../components/sections.jsx";
-import { Checklist, Choice, bar, Pager } from "../components/ui.jsx";
+import { Choice, DataTable, FormPanel, bar, Pager } from "../components/ui.jsx";
 import { Message, problemKind } from "../components/messages.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
@@ -30,7 +31,6 @@ const Field = ({ label, value, onChange, placeholder, type, grow }) => (
   <TextField size="small" type={type || "text"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder || label}
     autoComplete={type === "password" ? "new-password" : "off"} slotProps={{ htmlInput: { "aria-label": label } }} sx={grow ? { flex: 1, minWidth: 220 } : null} />
 );
-const Tick = ({ label, checked, onChange }) => <Checkbox size="small" checked={checked} onChange={(e) => onChange(e.target.checked)} slotProps={{ input: { "aria-label": label } }} />;
 
 // Sayfanın tek bildirim alanı: başarı iletisi ya da sunucunun hata metni.
 function useNotice() {
@@ -56,51 +56,73 @@ function Plain({ columns, children }) {
   );
 }
 
-function Environment({ environment: e, api, act, refresh }) {
-  const [url, setUrl] = useState(e.variables.base_url || "");
-  const [browser, setBrowser] = useState(e.variables.browser || "");
+// Her bölüm aynı kalıptadır: üstte açılır form, altta tablo; satırdaki "Düzenle" kaydı forma getirir.
+const Input = ({ label, value, onChange, ...rest }) => (
+  <TextField size="small" label={label} value={value} onChange={(e) => onChange(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} sx={{ flex: "1 1 220px" }} {...rest} />
+);
+const fields = { display: "flex", flexWrap: "wrap", gap: 2, alignItems: "flex-start" };
+const rowActions = { display: "flex", gap: 1, justifyContent: "flex-end" };
+
+function useList(initial, path, api) {
+  const [items, setItems] = useState(initial);
+  return [items, async () => setItems(await api(path))];
+}
+
+function Editor({ title, editing, onCancel, label, ready, onSave, children }) {
+  return (
+    <FormPanel title={title} collapsed={!editing} submit={
+      <Box sx={bar}>
+        <Button variant="contained" disabled={!ready} onClick={onSave}>{label}</Button>
+        {editing && <Button onClick={onCancel}>Vazgeç</Button>}
+      </Box>}>
+      <Box sx={fields}>{children}</Box>
+    </FormPanel>
+  );
+}
+
+const Edit = ({ label, onClick }) => <Button size="small" variant="outlined" aria-label={`${label} düzenle`} onClick={onClick}>Düzenle</Button>;
+const Remove = ({ label, onClick }) => <Button size="small" color="error" aria-label={label} onClick={onClick}>Sil</Button>;
+
+const Listing = ({ title, hint, ...table }) => (
+  <Card title={title}>
+    {hint}
+    <DataTable actions {...table} />
+  </Card>
+);
+
+function Environments({ environments, api, act, refresh, sorting, compare }) {
+  const [editing, setEditing] = useState(null);
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [browser, setBrowser] = useState("");
+  const pick = (e) => { setEditing(e); setName(e?.name || ""); setUrl(e?.variables.base_url || ""); setBrowser(e?.variables.browser || ""); };
   const save = act(async () => {
-    const variables = { ...e.variables, base_url: url, browser };
+    const variables = { ...editing?.variables, base_url: url, browser };
     if (!browser) delete variables.browser;
-    await api(`/environments/${e.id}`, "PUT", { name: e.name, variables });
-  }, "Ortam kaydedildi");
-  const remove = act(async () => {
+    await api(editing ? `/environments/${editing.id}` : "/environments", editing ? "PUT" : "POST", { name, variables });
+    refresh();
+  });
+  const remove = (e) => act(async () => {
     if (!await window.AinanUI.confirm(`"${e.name}" ortamı silinsin mi? Bu işlem geri alınamaz.`)) return;
     await api(`/environments/${e.id}`, "DELETE");
     refresh();
   });
+  const rows = environments.map((e) => ({
+    key: e.id,
+    cells: [{ text: e.name }, { text: e.variables.base_url || "" }, { text: BROWSERS.find(([v]) => v === (e.variables.browser || ""))?.[1] || e.variables.browser }],
+    actions: <Box sx={rowActions}><Edit label={e.name} onClick={() => pick(e)} /><Remove label={`${e.name} ortamını sil`} onClick={remove(e)} /></Box>,
+  }));
   return (
-    <TableRow>
-      <TableCell>{e.name}</TableCell>
-      <TableCell sx={{ width: "100%" }}><TextField size="small" fullWidth value={url} onChange={(event) => setUrl(event.target.value)} slotProps={{ htmlInput: { "aria-label": `${e.name} adresi` } }} /></TableCell>
-      <TableCell><Choice label={`${e.name} tarayıcısı`} value={browser} onChange={setBrowser} options={BROWSERS} /></TableCell>
-      <TableCell><Button size="small" variant="outlined" onClick={save}>Kaydet</Button></TableCell>
-      <TableCell><Button size="small" color="error" aria-label={`${e.name} ortamını sil`} onClick={remove}>Sil</Button></TableCell>
-    </TableRow>
-  );
-}
-
-function Environments({ environments, api, act, refresh }) {
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const add = act(async () => {
-    await api("/environments", "POST", { name, variables: { base_url: url } });
-    refresh();
-  });
-  return (
-    <Card title="Ortamlar">
-      <Muted>Testlerin bu adrese gidebilmesi için sunucusu ayrıca izinli olmalıdır: <Link href="#/settings/allowlist">İzin verilen siteler</Link>.</Muted>
-      {environments.length ? (
-        <Plain columns={["Ortam", "Başlangıç adresi", "Tarayıcı", "", ""]}>
-          {environments.map((e) => <Environment key={e.id} environment={e} api={api} act={act} refresh={refresh} />)}
-        </Plain>
-      ) : <Muted>Ortam yok.</Muted>}
-      <Box sx={bar}>
-        <Field label="Ortam adı" placeholder="Ortam adı (ör. test)" value={name} onChange={setName} />
-        <Field label="Başlangıç adresi" placeholder="https://uygulama.kurum.local" value={url} onChange={setUrl} grow />
-        <Button variant="contained" onClick={add}>Ortam ekle</Button>
-      </Box>
-    </Card>
+    <>
+      <Editor title={editing ? `Ortamı düzenle: ${editing.name}` : "Yeni ortam"} editing={editing} onCancel={() => pick(null)}
+        label={editing ? "Kaydet" : "Ortam ekle"} ready={name.trim() && url.trim()} onSave={save}>
+        <Input label="Ortam adı" placeholder="ör. Krediler Test" value={name} onChange={setName} disabled={Boolean(editing)} />
+        <Input label="Başlangıç adresi" placeholder="https://uygulama.kurum.local" value={url} onChange={setUrl} />
+        <Choice visible label="Tarayıcı" value={browser} onChange={setBrowser} options={BROWSERS} />
+      </Editor>
+      <Listing title="Ortamlar" id="environments" columns={["Ortam", "Başlangıç adresi", "Tarayıcı"]} rows={rows} sorting={sorting} compare={compare} empty="Ortam yok."
+        hint={<Muted>Testlerin bu adrese gidebilmesi için sunucusu ayrıca izinli olmalıdır: <Link href="#/settings/allowlist">İzin verilen siteler</Link>.</Muted>} />
+    </>
   );
 }
 
@@ -134,7 +156,18 @@ function Allowlist({ allowlist, api }) {
   });
   return (
     <>
+      {data.editable && (
+        <FormPanel title="Adres ekle" collapsed submit={<Button variant="contained" disabled={!addresses.trim()} onClick={add}>Ekle</Button>}>
+          <Box sx={fields}>
+            <TextField multiline minRows={3} value={addresses} onChange={(e) => setAddresses(e.target.value)} sx={{ flex: "1 1 320px" }}
+              placeholder={"Her satıra bir adres, isterseniz açıklama:\ntest.kurum.local Kredi test ortamı\nqa.kurum.local:8443"}
+              slotProps={{ htmlInput: { "aria-label": "Eklenecek adresler" } }} />
+            <Choice label="Eklenecek tür" value={target} onChange={setTarget} options={Object.entries(HOST_KINDS)} />
+          </Box>
+        </FormPanel>
+      )}
       <Card title="İzin verilen siteler">
+        {!data.editable && <Muted>Bu kurulumda liste yalnız config/tap.yaml dosyasından değiştirilir. Arayüzden eklemek için dosyada allowlist_editable: true yapıp uygulamayı yeniden başlatın.</Muted>}
         <Muted>Testler yalnız bu sitelere gider; Jira, e-posta ve LDAP yalnız izinli sunuculara bağlanır.</Muted>
         <Box sx={bar}>
           <Field label="Adres ara" placeholder="Adres veya açıklama ara" value={search} onChange={(v) => { setSearch(v); setPage(0); }} />
@@ -155,148 +188,143 @@ function Allowlist({ allowlist, api }) {
         <Pager count={found.length} page={current} perPage={PER_PAGE} onChange={setPage} />
         {notice && <Message text={notice} onClose={() => setNotice("")} />}
       </Card>
-      <Card title="Adres ekle">
-        {data.editable ? (
-          <>
-            <TextField multiline minRows={4} value={addresses} onChange={(e) => setAddresses(e.target.value)}
-              placeholder={"Her satıra bir adres, isterseniz açıklama:\ntest.kurum.local Kredi test ortamı\nqa.kurum.local:8443"}
-              slotProps={{ htmlInput: { "aria-label": "Eklenecek adresler" } }} />
-            <Box sx={bar}>
-              <Choice label="Eklenecek tür" value={target} onChange={setTarget} options={Object.entries(HOST_KINDS)} />
-              <Button variant="contained" onClick={add}>Ekle</Button>
-            </Box>
-          </>
-        ) : (
-          <Muted>Bu kurulumda liste yalnız config/tap.yaml dosyasından değiştirilir. Arayüzden eklemek için dosyada allowlist_editable: true yapıp uygulamayı yeniden başlatın.</Muted>
-        )}
-      </Card>
     </>
   );
 }
 
-function Teams({ teams, api, act, onTeamAdded }) {
+function Teams({ teams, api, act, onTeamAdded, sorting, compare }) {
+  const [editing, setEditing] = useState(null);
   const [name, setName] = useState("");
-  const [editing, setEditing] = useState(null); // adı değiştirilen ekip
   const pick = (team) => { setEditing(team); setName(team?.name || ""); };
-  return (
-    <Card title="Ekipler">
-      <Muted>Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür.</Muted>
-      <Muted>Adını değiştirmek için ekibe tıklayın.</Muted>
-      <Box sx={bar}>{teams.map((t) => <Chip key={t.id} label={t.name} onClick={() => pick(t)} color={editing?.id === t.id ? "primary" : "default"} />)}</Box>
-      <Box sx={bar}>
-        <Field label="Ekip adı" placeholder="Ekip adı (ör. Kredi)" value={name} onChange={setName} />
-        <Button variant="contained" onClick={act(async () => {
-          await api(editing ? `/teams/${editing.id}` : "/teams", editing ? "PUT" : "POST", { name });
-          onTeamAdded();
-        })}>{editing ? "Adı değiştir" : "Ekip ekle"}</Button>
-        {editing && <Button onClick={() => pick(null)}>Vazgeç</Button>}
-      </Box>
-    </Card>
-  );
-}
-
-function User({ user: u, teams, api, act }) {
-  const [role, setRole] = useState(u.role);
-  const [active, setActive] = useState(u.active);
-  const [members, setMembers] = useState(u.team_ids);
-  const [password, setPassword] = useState("");
-  const ldap = u.source === "ldap";
   const save = act(async () => {
-    await api(`/users/${u.id}`, "PUT", { role, active, password, team_ids: members });
-    setPassword("");
-  }, "Kullanıcı güncellendi");
+    await api(editing ? `/teams/${editing.id}` : "/teams", editing ? "PUT" : "POST", { name });
+    onTeamAdded();
+  });
+  const rows = teams.map((t) => ({ key: t.id, cells: [{ text: t.name }], actions: <Edit label={t.name} onClick={() => pick(t)} /> }));
   return (
-    <TableRow>
-      <TableCell>{ldap ? `${u.username} (LDAP)` : u.username}</TableCell>
-      <TableCell><Choice label={`${u.username} rolü`} value={role} onChange={setRole} options={ROLES} /></TableCell>
-      <TableCell><Checklist items={teams.map((t) => [t.id, t.name])} chosen={members} onChange={setMembers} /></TableCell>
-      <TableCell><Tick label={`${u.username} etkin`} checked={active} onChange={setActive} /></TableCell>
-      <TableCell>{ldap ? "LDAP'ta" : <Field label={`${u.username} için yeni parola`} type="password" value={password} onChange={setPassword} />}</TableCell>
-      <TableCell><Button size="small" variant="outlined" onClick={save}>Güncelle</Button></TableCell>
-    </TableRow>
+    <>
+      <Editor title={editing ? `Ekibi düzenle: ${editing.name}` : "Yeni ekip"} editing={editing} onCancel={() => pick(null)}
+        label={editing ? "Adı değiştir" : "Ekip ekle"} ready={name.trim().length > 1 && name !== editing?.name} onSave={save}>
+        <Input label="Ekip adı" placeholder="ör. Krediler" value={name} onChange={setName} />
+      </Editor>
+      <Listing title="Ekipler" id="teams" columns={["Ekip"]} rows={rows} sorting={sorting} compare={compare} empty="Ekip yok."
+        hint={<Muted>Her ekip yalnız kendi senaryo, set, plan ve sonuçlarını görür. Yönetici hepsini görür.</Muted>} />
+    </>
   );
 }
 
-function Users({ users, teams, api, act, refresh }) {
-  const [name, setName] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState("designer");
-  const [members, setMembers] = useState(teams.length === 1 ? [teams[0].id] : []);
-  const add = act(async () => {
-    await api("/users", "POST", { username: name, password, role, team_ids: members });
-    refresh();
+function Users({ users, teams, api, act, sorting, compare }) {
+  const [list, reload] = useList(users, "/users", api);
+  const [editing, setEditing] = useState(null);
+  const blank = { username: "", password: "", role: "designer", active: true, members: teams.length === 1 ? [teams[0].id] : [] };
+  const [form, setForm] = useState(blank);
+  const set = (key) => (value) => setForm((old) => ({ ...old, [key]: value }));
+  const pick = (u) => { setEditing(u); setForm(u ? { username: u.username, password: "", role: u.role, active: u.active, members: u.team_ids } : blank); };
+  const ldap = editing?.source === "ldap";
+  const changed = editing && (form.password || form.role !== editing.role || form.active !== editing.active
+    || [...form.members].sort().join() !== [...editing.team_ids].sort().join());
+  const save = act(async () => {
+    const { username, password, role, active, members } = form;
+    if (editing) await api(`/users/${editing.id}`, "PUT", { role, active, password, team_ids: members });
+    else await api("/users", "POST", { username, password, role, team_ids: members });
+    pick(null);
+    await reload();
+  }, editing ? "Kullanıcı güncellendi" : "Kullanıcı eklendi");
+  const rows = list.map((u) => {
+    const names = teams.filter((t) => u.team_ids.includes(t.id)).map((t) => t.name);
+    return {
+      key: u.id,
+      cells: [
+        { text: ldap_label(u) },
+        { text: ROLES.find(([v]) => v === u.role)?.[1] || u.role },
+        { text: names.join(", "), node: <span title={names.join(", ")}>{names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ")}</span> },
+        { text: u.active ? "Etkin" : "Devre dışı" },
+      ],
+      actions: <Edit label={u.username} onClick={() => pick(u)} />,
+    };
   });
   return (
-    <Card title="Kullanıcılar">
-      <Plain columns={["Kullanıcı", "Rol", "Ekipler", "Etkin", "Parola sıfırla", ""]}>
-        {users.map((u) => <User key={u.id} user={u} teams={teams} api={api} act={act} />)}
-      </Plain>
-      <Box sx={{ ...bar, alignItems: "flex-start" }}>
-        <Field label="Yeni kullanıcı adı" placeholder="Kullanıcı adı" value={name} onChange={setName} />
-        <Field label="İlk parola" type="password" value={password} onChange={setPassword} />
-        <Choice label="Yeni kullanıcı rolü" value={role} onChange={setRole} options={ROLES} />
-        <Checklist items={teams.map((t) => [t.id, t.name])} chosen={members} onChange={setMembers} />
-        <Button variant="contained" onClick={add}>Kullanıcı ekle</Button>
-      </Box>
-    </Card>
+    <>
+      <Editor title={editing ? `Kullanıcıyı düzenle: ${editing.username}` : "Yeni kullanıcı"} editing={editing} onCancel={() => pick(null)}
+        label={editing ? "Kaydet" : "Kullanıcı ekle"} ready={editing ? changed : form.username.trim() && form.password} onSave={save}>
+        {!editing && <Input label="Yeni kullanıcı adı" value={form.username} onChange={set("username")} autoComplete="off" />}
+        {!ldap && <Input label={editing ? "Yeni parola (boş: değişmez)" : "İlk parola"} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} />}
+        <Choice visible label="Rol" value={form.role} onChange={set("role")} options={ROLES} />
+        <Autocomplete multiple disableCloseOnSelect size="small" limitTags={4} options={teams} noOptionsText="Ekip yok"
+          value={teams.filter((t) => form.members.includes(t.id))} getOptionLabel={(t) => t.name} isOptionEqualToValue={(a, b) => a.id === b.id}
+          onChange={(_, picked) => set("members")(picked.map((t) => t.id))} sx={{ flex: "2 1 320px" }}
+          renderInput={(params) => <TextField {...params} label="Ekipler" />} />
+        {editing && <FormControlLabel label="Etkin" control={<Checkbox size="small" checked={form.active} onChange={(e) => set("active")(e.target.checked)} />} />}
+      </Editor>
+      <Listing title="Kullanıcılar" id="users" columns={["Kullanıcı", "Rol", "Ekipler", "Durum"]} rows={rows} sorting={sorting} compare={compare} empty="Kullanıcı yok." />
+    </>
   );
 }
+const ldap_label = (u) => (u.source === "ldap" ? `${u.username} (LDAP)` : u.username);
 
 // Ajan boştayken birkaç saniyede bir iş ister; koşum sırasında da kalp atışı yollar.
 const online = (m) => m.active && m.last_seen && Date.now() - new Date(m.last_seen) < 60000;
 
-function Machine({ machine: m, api, act }) {
-  const [group, setGroup] = useState(m.group || "");
-  const [active, setActive] = useState(m.active);
-  const skills = (m.platforms || "").split(",").map((p) => CAPABILITIES[p]).filter(Boolean).join(", ");
-  return (
-    <TableRow>
-      <TableCell>{m.name}</TableCell>
-      <TableCell>{KINDS[m.kind]}</TableCell>
-      <TableCell>{m.kind === "pipeline" ? "—" : <Chip size="small" variant="outlined" color={online(m) ? "success" : "error"} label={online(m) ? "Açık" : "Kapalı"} />}</TableCell>
-      <TableCell>{skills || "—"}</TableCell>
-      <TableCell>{m.kind !== "pipeline" && <Field label={`${m.name} grubu`} placeholder=" " value={group} onChange={setGroup} />}</TableCell>
-      <TableCell>{m.seen}</TableCell>
-      <TableCell><Tick label={`${m.name} etkin`} checked={active} onChange={setActive} /></TableCell>
-      <TableCell><Button size="small" variant="outlined" onClick={act(() => api(`/agents/${m.id}`, "PUT", { group, active }), "Makine güncellendi")}>Kaydet</Button></TableCell>
-    </TableRow>
-  );
-}
-
 // Anahtar yalnız oluşturulduğu anda gösterilir.
-function Machines({ machines, teams, api, act }) {
+function Machines({ agents, teams, api, act, sorting, compare }) {
+  const [list, reload] = useList(agents, "/agents", api);
+  const [editing, setEditing] = useState(null);
   const [kind, setKind] = useState("agent");
   const [name, setName] = useState("");
   const [group, setGroup] = useState("");
   const [team, setTeam] = useState(String(teams[0]?.id ?? ""));
+  const [active, setActive] = useState(true);
   const [created, setCreated] = useState(null);
-  const agent = kind === "agent";
-  const add = act(async () => {
-    const reply = await api("/agents", "POST", { name, kind, group: agent ? group : "", team_id: agent ? null : Number(team) });
-    const command = agent ? `tap agent --server ${location.origin}` : `tap plan "<plan adı>" --server ${location.origin} --junit sonuc.xml`;
-    setCreated(`${agent ? "TAP_AGENT_TOKEN" : "TAP_PIPELINE_TOKEN"}=${reply.token}\n${command}`);
+  const agent = (editing?.kind || kind) === "agent";
+  const pick = (m) => { setEditing(m); setName(""); setGroup(m?.group || ""); setActive(m ? m.active : true); };
+  const save = act(async () => {
+    if (editing) {
+      await api(`/agents/${editing.id}`, "PUT", { group, active });
+    } else {
+      const reply = await api("/agents", "POST", { name, kind, group: agent ? group : "", team_id: agent ? null : Number(team) });
+      const command = agent ? `tap agent --server ${location.origin}` : `tap plan "<plan adı>" --server ${location.origin} --junit sonuc.xml`;
+      setCreated(`${agent ? "TAP_AGENT_TOKEN" : "TAP_PIPELINE_TOKEN"}=${reply.token}\n${command}`);
+    }
+    pick(null);
+    await reload();
+  }, editing ? "Makine güncellendi" : null);
+  const rows = list.map((m) => {
+    const state = m.kind === "pipeline" ? "—" : online(m) ? "Açık" : "Kapalı";
+    return {
+      key: m.id,
+      cells: [
+        { text: m.name },
+        { text: KINDS[m.kind] },
+        { text: state, node: state === "—" ? state : <Chip size="small" variant="outlined" color={online(m) ? "success" : "error"} label={state} /> },
+        { text: (m.platforms || "").split(",").map((p) => CAPABILITIES[p]).filter(Boolean).join(", ") || "—" },
+        { text: m.group || "" },
+        { text: m.last_seen ? new Date(m.last_seen).toLocaleString("tr-TR") : "hiç" },
+        { text: m.active ? "Evet" : "Hayır" },
+      ],
+      actions: <Edit label={m.name} onClick={() => pick(m)} />,
+    };
   });
   return (
-    <Card title="Koşum makineleri ve pipeline anahtarları">
-      {machines.length ? (
-        <Plain columns={["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin", ""]}>
-          {machines.map((m) => <Machine key={m.id} machine={m} api={api} act={act} />)}
-        </Plain>
-      ) : <Muted>Henüz uzak makine yok; testler sunucuda koşar.</Muted>}
-      <Box sx={bar}>
-        <Choice label="Tür" value={kind} onChange={setKind} options={Object.entries(KINDS)} />
-        <Field label="Makine adı" placeholder="Ad (ör. vm01)" value={name} onChange={setName} />
-        {agent ? <Field label="Grup" placeholder="Grup (isteğe bağlı)" value={group} onChange={setGroup} />
-          : <Choice label="Anahtar ekibi" value={team} onChange={setTeam} options={teams.map((t) => [String(t.id), t.name])} />}
-        <Button variant="contained" onClick={add}>Anahtar oluştur</Button>
-      </Box>
+    <>
+      <Editor title={editing ? `Makineyi düzenle: ${editing.name}` : "Yeni makine veya pipeline anahtarı"} editing={editing} onCancel={() => pick(null)}
+        label={editing ? "Kaydet" : "Anahtar oluştur"} ready={editing || name.trim()} onSave={save}>
+        {!editing && <Choice visible label="Tür" value={kind} onChange={setKind} options={Object.entries(KINDS)} />}
+        {!editing && <Input label="Makine adı" placeholder="ör. vm01" value={name} onChange={setName} />}
+        {agent ? <Input label="Grup (isteğe bağlı)" value={group} onChange={setGroup} />
+          : !editing && <Choice visible label="Anahtar ekibi" value={team} onChange={setTeam} options={teams.map((t) => [String(t.id), t.name])} />}
+        {editing && <FormControlLabel label="Etkin" control={<Checkbox size="small" checked={active} onChange={(e) => setActive(e.target.checked)} />} />}
+      </Editor>
       {created && (
-        <div role="status">
-          <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
-          <pre>{created}</pre>
-        </div>
+        <Card title="Yeni anahtar">
+          <div role="status">
+            <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
+            <pre>{created}</pre>
+          </div>
+        </Card>
       )}
-    </Card>
+      <Listing title="Koşum makineleri ve pipeline anahtarları" id="machines" columns={["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin"]}
+        rows={rows} sorting={sorting} compare={compare} empty="Henüz uzak makine yok; testler sunucuda koşar." />
+    </>
   );
 }
 

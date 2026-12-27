@@ -39,9 +39,9 @@ export const CardTitle = ({ children, sx }) => <Typography component="h2" sx={{ 
 
 // Yeni kayıt ve düzenleme formu her ekranda aynı yerdedir: listenin üstünde, açılır panelde.
 // Başlık değişince (ör. düzenlemeye geçince) panel yeniden açık gelir; uzun form kendi içinde kayar.
-export function FormPanel({ title, children, submit }) {
+export function FormPanel({ title, children, submit, collapsed }) {
   return (
-    <Accordion key={title} defaultExpanded disableGutters variant="outlined" sx={{ flexShrink: 0 }}>
+    <Accordion key={title} defaultExpanded={!collapsed} disableGutters variant="outlined" sx={{ flexShrink: 0 }}>
       <AccordionSummary expandIcon={<span aria-hidden="true">▾</span>}><CardTitle>{title}</CardTitle></AccordionSummary>
       <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box sx={{ maxHeight: "32vh", overflow: "auto", pt: 1 }}>{children}</Box>
