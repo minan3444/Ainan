@@ -13,7 +13,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Form ile veya YAML ile senaryo; tekrar kullanılan adım blokları, veri satırlarıyla koşum
 - Adımlar: git, yaz, tıkla, listeden seç, tuşa bas, üzerine gel, dosya yükle; görünür / görünmez / metin / adres doğrulama, API yanıtı doğrulama; tarayıcı açmadan **API testi**
 - Android ve iOS: Appium üzerinden gerçek cihaz veya emülatör; cihaz havuzu (cihaz başına tek test, boş cihaza otomatik yönlendirme); **Cihazlar** ekranından ekleme, durum ve bağlantı denemesi
-- Testler ekranında işaretle → **Sete ekle ve koş**: set, plan ve koşum tek düğmeyle
+- Testler ekranında işaretle → **Sete ekle ve koş**: set, plan ve koşum tek butonla
 - Senaryo → set → plan; zamanlanmış koşum, ekran görüntülü sonuç, JUnit raporu
 - Kalan adımda konsol ve ağ hataları; isteğe bağlı otomatik tekrar; kalan plan için Teams / e-posta bildirimi
 - Ekipler: her ekip yalnız kendi kayıtlarını görür; testlerden seçerek set oluşturma, listede arama, set ve plan silme; aynı ad farklı ekiplerde kullanılabilir
@@ -21,7 +21,7 @@ LDAP henüz denenmedi. Bağımsız güvenlik incelemesi yapılmadı.
 - Kararsız test karantinası (varsayılan kapalı, `quarantine_days`): süreli ve gerekçeli; karantinadaki test koşar ve raporda görünür ama pipeline'ı düşürmez
 - Kuru koşum: senaryo kaydedilmeden, hiçbir şey yazılıp tıklanmadan öğeler sayfada aranır; test verisi CSV dosyasından yüklenebilir
 - Yapay zekâ taslağı: sayfada olmayan öğeyi kullanan taslak reddedilir; `tap eval` 20 cümlelik altın veri setiyle model kalitesini ölçer
-- Yazısı resim olan (adı olmayan) düğmeler de tanınır: seçiciyi kod üretir ve canlı sayfada görünürlüğünü doğrular. Görüntüden okuma **Entegrasyonlar > Yapay zekâ** ekranından açılır, varsayılan kapalıdır
+- Yazısı resim olan (adı olmayan) butonlar da tanınır: seçiciyi kod üretir ve canlı sayfada görünürlüğünü doğrular. Görüntüden okuma **Entegrasyonlar > Yapay zekâ** ekranından açılır, varsayılan kapalıdır
 - Test kullanıcısı havuzu (`accounts`): paralel koşumlar farklı kullanıcı alır; parolalar ortam değişkeninde kalır
 - Onaylı iyileştirme: öğe bulunamayınca "Yeni hedef öner"; yapay zekâya yalnız maskeli öğe adları gider, öneri **Öneriler** sayfasında onaylanmadan hiçbir şey değişmez ve koşum sonucu etkilenmez
 - Özellik paketleri (core / pro / enterprise): `disabled_features` ile kapatma ve imzalı lisans dosyası (`tap license`); kapalı özellik API'de 403 döner, menüde görünmez

@@ -145,7 +145,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             found = draft(model, body.sentence, seen, address(body.environment_id))
         except MissingElement as exc:
             failed(exc, page)
-            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Düğme yazı yerine resimse "
+            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Buton yazı yerine resimse "
                                      "yöneticiniz Entegrasyonlar > Yapay zekâ ekranından görüntüden "
                                      "okumayı açabilir.") from None
         except ValueError as exc:

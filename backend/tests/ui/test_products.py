@@ -169,7 +169,7 @@ def test_show_browser_choice_reaches_the_runner(app, db, tmp_path, monkeypatch, 
 
 
 def test_steps_are_shown_in_plain_words(server):  # noqa: F811
-    cases = {"click role='button' name='Giriş'": "Tıkla: “Giriş” düğmesi",
+    cases = {"click role='button' name='Giriş'": "Tıkla: “Giriş” butonu",
              "fill label='Kullanıcı adı'": "Alana yaz: “Kullanıcı adı” alanı",
              "assert_visible text=\"Ali'nin hesabı\"": "Görünür olmalı: “Ali'nin hesabı” yazısı",
              "goto http://x.test/a?b=1": "Sayfaya git: http://x.test/a?b=1",

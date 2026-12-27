@@ -116,7 +116,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
         <Typography variant="body2" color="text.secondary">{`${shown.length} / ${tests.length} test`}</Typography>
       </Box>
       {canDesign && !chosen.size && (
-        <Typography variant="body2" color="text.secondary">Birlikte koşmak istediğiniz testleri işaretleyin: set, plan ve koşum tek düğmeyle yapılır.</Typography>
+        <Typography variant="body2" color="text.secondary">Birlikte koşmak istediğiniz testleri işaretleyin: set, plan ve koşum tek butonla yapılır.</Typography>
       )}
       {chosen.size > 0 && (
         <Paper sx={{ ...bar, p: 1.5 }}>

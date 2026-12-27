@@ -26,7 +26,7 @@ const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", 
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
 // Koşum ve taslak ekranlarında adımı okunur gösterir. step: nesne veya "eylem hedef" metni.
-const TARGET_NOUN = { button: "düğmesi", link: "bağlantısı", label: "alanı", text: "yazısı" };
+const TARGET_NOUN = { button: "butonu", link: "bağlantısı", label: "alanı", text: "yazısı" };
 function readableStep(step) {
   if (typeof step === "string") {
     const [, action, rest = ""] = step.match(/^(\w+)(?: ([\s\S]*))?$/) || [];
@@ -49,7 +49,7 @@ function readableStep(step) {
 }
 const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
   drag: "Bırakılacak yerin yazısı", assert_value: "Değer", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
-const TARGETS = { button: "Düğme", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
+const TARGETS = { button: "Buton", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 
 function targetKind(target = {}) {
   if (target.role === "button" || target.role === "link") return target.role;

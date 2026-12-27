@@ -57,7 +57,7 @@ function AiForm({ selected, current, urls, providers, api }) {
       <Input label="Model" value={form.model} onChange={set("model")} />
       <Pick label="Adres" value={form.url} onChange={set("url")} options={urls.map((u) => [u, u])} />
       <Input label="API anahtarı" type="password" value={secret} onChange={setSecret} hint={form.hint} />
-      <FormControlLabel label="Yazısı resim olan düğmeleri görüntüden oku"
+      <FormControlLabel label="Yazısı resim olan butonları görüntüden oku"
         control={<Checkbox checked={form.vision} onChange={(e) => set("vision")(e.target.checked)} />} />
       <Muted>Açıkken, metinle bulunamayan öğenin küçük resmi yapay zekâ sağlayıcısına gönderilir. Varsayılan kapalı.</Muted>
       <Buttons>

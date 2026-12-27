@@ -72,6 +72,14 @@ export function BulkDraftDialog({ environment, readable, api, onClose }) {
   );
 }
 
+const RULES = [
+  "Her satıra tek işlem, yapacağınız sırayla yazın.",
+  "Buton, alan ve liste adlarını ekranda göründüğü gibi yazın.",
+  "Sonda ne görmeyi beklediğinizi yazın.",
+  "Gerçek parola veya kimlik numarası yazmayın.",
+];
+const EXAMPLE = "Kullanıcı adı alanına ornek.kullanici yaz\nŞehir listesinden Ankara seç\nGiriş butonuna tıkla\n'Hoş geldiniz' yazısını gör";
+
 // Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
 export function DraftDialog({ environment, api, onDraft, onClose }) {
   const [sentence, setSentence] = useState("");
@@ -96,14 +104,19 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
     <Dialog open onClose={close} maxWidth="sm" fullWidth>
       <DialogTitle>Yapay zekâ ile taslak</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        <Box component="ul" aria-label="Yazım kuralları" sx={{ m: 0, pl: 2.5, color: "text.secondary", typography: "body2" }}>
+          {RULES.map((rule) => <li key={rule}>{rule}</li>)}
+        </Box>
         <TextField autoFocus multiline minRows={5} value={sentence} onChange={(e) => setSentence(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
-          placeholder={"Adımları yazın, ör.\nGiriş'e tıkla\nKullanıcı adını yaz\n'Hoş geldiniz' yazısını gör\n(Ctrl+Enter ile üretilir)"}
+          placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
         <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
         {error}
       </DialogContent>
       <DialogActions>
+        <Button disabled={Boolean(started) || Boolean(sentence.trim())} onClick={() => setSentence(EXAMPLE)}>Örnek ekle</Button>
+        <Box sx={{ flex: 1 }} />
         <Button disabled={Boolean(started)} onClick={onClose}>Kapat</Button>
         <Button variant="contained" disabled={Boolean(started)} onClick={produce}>{started ? `Üretiliyor… ${seconds} sn` : "Taslak üret"}</Button>
       </DialogActions>

@@ -34,7 +34,7 @@ export default function ProposalsPage({ proposals, sorting, compare, canDesign, 
       {error}
       <Paper sx={{ p: 2, display: "flex", flexDirection: "column", flex: 1, minHeight: 320 }}>
         <DataTable id="proposals" columns={["Test", "Eski hedef", "Yeni hedef", "Güven", "Gerekçe", "Durum"]} rows={rows} actions
-          sorting={sorting} compare={compare} empty="Henüz öneri yok. Öğe bulunamayan bir koşumda 'Yeni hedef öner' düğmesini kullanın." />
+          sorting={sorting} compare={compare} empty="Henüz öneri yok. Öğe bulunamayan bir koşumda 'Yeni hedef öner' butonunu kullanın." />
       </Paper>
     </>
   );
