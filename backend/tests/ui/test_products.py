@@ -45,7 +45,7 @@ def test_project_lifecycle_and_filters(app):  # noqa: F811
     assert viewer.get("/api/plans").json()[0]["project_ids"] == [project]
     assert designer.put(f"/api/projects/{project}", json={"name": "Mobil Şube"}).status_code == 200
     assert viewer.get("/api/projects").json() == [
-        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": [], "screens": ["Giriş"]}]
+        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": ["Giriş"], "screens": ["Giriş"]}]
     # silinen projenin testi kalır, bağlantısı kalkar
     assert designer.delete(f"/api/projects/{project}").status_code == 200
     assert viewer.get("/api/tests").json()[0]["project"] == ""

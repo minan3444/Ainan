@@ -14,6 +14,7 @@ import { Choice, Header, bar, unique, useAttempt } from "../components/ui.jsx";
 const PLATFORMS = [["web", "Web"], ["api", "API (tarayıcısız)"], ["android", "Android"], ["ios", "iOS"]];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
 const NEW_PROJECT = "\u0000yeni";
+const NEW_SCREEN = "\u0000ekran";
 const list = (text) => text.split(",").map((t) => t.trim()).filter(Boolean);
 
 const ZONES = [
@@ -87,6 +88,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const [yaml, setYaml] = useState(null); // YAML görünümündeyken metin
   const [project, setProject] = useState(initialProject);
   const [newProject, setNewProject] = useState(false);
+  const [newScreen, setNewScreen] = useState(false);
   const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
   const pickEnvironment = (value) => { localStorage.setItem("runEnvironment", value); setEnvironment(value); };
   const [error, attempt] = useAttempt();
@@ -99,7 +101,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   d.teardown = d.teardown || [];
   const convert = async (body) => api("/convert", "POST", body);
   const source = async () => (yaml != null ? yaml : (await convert({ case: data.current })).source);
-  const replace = (next) => { data.current = next; setYaml(null); reload(); };
+  const replace = (next) => { data.current = next; setYaml(null); setNewScreen(false); reload(); };
   const toggle = attempt(async () => {
     if (yaml != null) replace((await convert({ source: yaml })).case);
     else setYaml((await convert({ case: data.current })).source);
@@ -138,6 +140,14 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
     setNewProject(value === NEW_PROJECT);
     setProject(value === NEW_PROJECT ? "" : value);
   };
+  // Ekran, seçili projenin listesinden gelir; serbest yazım yalnız "Yeni ekran" ile.
+  const screens = unique([...projects.filter((p) => !newProject && p.name === project).flatMap((p) => p.screens),
+    ...(d.screen && !newScreen ? [d.screen] : [])]);
+  const pickScreen = (value) => {
+    setNewScreen(value === NEW_SCREEN);
+    d.screen = value === NEW_SCREEN ? "" : value;
+    redraw();
+  };
   const q = test.quarantine;
 
   return (
@@ -171,7 +181,14 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
                 slotProps={{ htmlInput: { "aria-label": "Yeni proje adı", maxLength: 100 } }} />
             )}
           </Box>
-          {field("Ekran / modül", d.screen, (v) => (d.screen = v), "ör. Kredi Başvurusu")}
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+            <Choice visible label="Ekran / modül" value={newScreen ? NEW_SCREEN : d.screen || ""} onChange={pickScreen} empty="— ekran seçin —" disabled={readOnly}
+              options={[...screens.map((s) => [s, s]), ...(readOnly ? [] : [[NEW_SCREEN, "+ Yeni ekran…"]])]} />
+            {newScreen && (
+              <TextField size="small" autoFocus defaultValue={d.screen || ""} onChange={(e) => (d.screen = e.target.value)} placeholder="Yeni ekran adı"
+                slotProps={{ htmlInput: { "aria-label": "Yeni ekran adı", maxLength: 100 } }} />
+            )}
+          </Box>
           {field("Test hesabı havuzu", d.account, (v) => (d.account = v), "boş: kullanılmaz")}
           {field("Etiketler", (d.tags || []).join(", "), (v) => (d.tags = list(v)), "smoke, regresyon")}
           {field("Gereksinimler", (d.requirements || []).join(", "), (v) => (d.requirements = list(v)), "ör. KRD-12, KRD-15")}

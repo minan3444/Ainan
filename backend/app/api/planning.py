@@ -55,6 +55,7 @@ class SuiteBody(BaseModel):
     screen: str = Field(default="", max_length=100)
     tag: str = Field(default="", max_length=50)
     test_ids: list[int] = Field(default=[], max_length=2000)
+    product_id: int | None = None        # ekran kuralının projesi
 
 
 class PlanBody(BaseModel):
@@ -128,7 +129,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             found = []
             for s in session.scalars(select(Suite).order_by(Suite.name)):
                 tests = planning.suite_tests(session, s)
-                found.append({"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen,
+                found.append({"id": s.id, "team_id": s.project_id, "name": s.name, "screen": s.screen, "product_id": s.product_id,
                               "tag": s.tag, "test_ids": s.test_ids, "count": len(tests), "member_ids": [t.id for t in tests], **scope_of(tests)})
             return found
 

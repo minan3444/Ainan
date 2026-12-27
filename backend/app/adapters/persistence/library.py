@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.adapters.access import audit, scope, security
-from app.adapters.persistence.db import Batch, Block, Environment, Plan, Product, Project, Run, Test, User
+from app.adapters.persistence.db import Batch, Block, Environment, Plan, Product, Project, Run, Test, User, Suite
 from app.domain.model import Step
 
 
@@ -116,6 +116,9 @@ def delete_product(db: Session, actor: str, product_id: int) -> Product:
         raise LookupError("proje bulunamadı")
     for test in db.scalars(select(Test).where(Test.product_id == product_id)):
         test.product = None
+    # Projesi silinen ekran kuralı kalkar (başka projelere genişlemesin); elle seçilenler kalır.
+    for suite in db.scalars(select(Suite).where(Suite.product_id == product_id)):
+        suite.screen, suite.tag, suite.product_id = "", "", None
     audit.record(db, actor, "project.deleted", project_id=product.id, name=product.name)
     db.delete(product)
     return product
@@ -132,6 +135,8 @@ def assign_product(db: Session, actor: str, test: Test, name: str) -> None:
         db.flush()
         audit.record(db, actor, "project.saved", project_id=found.id, name=found.name)
     test.product = found or None
+    if found and test.screen and test.screen not in (found.screens or []):
+        found.screens = [*(found.screens or []), test.screen]  # testte yazılan yeni ekran listeye girer
 
 
 def add_user(db: Session, actor: str, username: str, password: str, role: str,

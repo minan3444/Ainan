@@ -14,7 +14,18 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
   const [screen, setScreen] = useState(current?.screen || "");
   const [tag, setTag] = useState(current?.tag || "");
   const [picks, setPicks] = useState(current?.test_ids || []);
-  const body = { name, screen, tag, test_ids: [...picks].sort((a, b) => a - b) };
+  const [product, setProduct] = useState(current?.product_id ?? null);
+  const body = { name, screen, product_id: screen ? product : null, tag, test_ids: [...picks].sort((a, b) => a - b) };
+  // Ekran kuralı "proje + ekran" çiftidir; aynı adlı ekranlar karışmaz.
+  const key = (id, s) => (s ? JSON.stringify([id, s]) : "");
+  const label = (id, s) => `${projects.find((p) => p.id === id)?.name ?? "Tüm projeler"} / ${s}`;
+  const rules = new Map(tests.filter((t) => t.screen).map((t) => [key(t.project_id, t.screen), label(t.project_id, t.screen)]));
+  if (screen) rules.set(key(product, screen), label(product, screen));
+  const pickRule = (value) => {
+    const [id, s] = value ? JSON.parse(value) : [null, ""];
+    setProduct(id);
+    setScreen(s);
+  };
   const [initial] = useState(() => JSON.stringify(body));
   const [error, attempt] = useAttempt();
   const by = useProjectFilter(filters, projects, suites);
@@ -24,7 +35,7 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
     cells: [
       { text: s.name, node: <Link href={`#/suites/${s.id}`} underline="hover">{s.name}</Link> },
       ...(teamColumn ? [{ text: s.team }] : []),
-      { text: [s.screen && `ekran: ${s.screen}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim" },
+      { text: [s.screen && `ekran: ${label(s.product_id, s.screen)}`, s.tag && `etiket: ${s.tag}`].filter(Boolean).join(", ") || "elle seçim" },
       { text: s.count },
     ],
     actions: (
@@ -51,7 +62,8 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <TextField size="small" label="Set adı" value={name} onChange={(e) => setName(e.target.value)} />
-              <Choice visible label="Ekrandaki tüm testler" value={screen} onChange={setScreen} empty="—" options={unique(tests.map((t) => t.screen)).map((s) => [s, s])} />
+              <Choice visible label="Ekrandaki tüm testler" value={key(product, screen)} onChange={pickRule} empty="—"
+                options={[...rules].sort((a, b) => a[1].localeCompare(b[1], "tr"))} />
               <Choice visible label="Etiketi taşıyan testler" value={tag} onChange={setTag} empty="—" options={unique(tests.flatMap((t) => t.tags)).map((t) => [t, t])} />
             </Box>
             <Box>

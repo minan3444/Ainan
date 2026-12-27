@@ -85,3 +85,20 @@ def test_quick_run_leaves_nothing_behind_on_error(app):  # noqa: F811
     assert [s["name"] for s in api.get("/api/suites").json()] == ["Eski"]
     assert client(app, "runner").post("/api/quick-runs", json={
         "name": "x", "test_ids": [test], "environment_id": 1}).status_code == 403
+
+
+def test_same_screen_name_stays_inside_its_project(app):  # noqa: F811
+    api = client(app, "designer")
+    ids = {}
+    for project in ("Mobil", "Web"):
+        ids[project] = api.post("/api/tests", json={"source": source(project, "Giriş", "[]"), "project": project}).json()["id"]
+    products = {p["name"]: p for p in api.get("/api/projects").json()}
+    assert products["Web"]["defined"] == ["Giriş"]  # testte yazılan ekran projenin listesine girer
+    body = {"name": "Web girişi", "screen": "Giriş", "product_id": products["Web"]["id"]}
+    assert api.post("/api/suites", json=body).status_code == 201
+    assert api.get("/api/suites").json()[0]["member_ids"] == [ids["Web"]]
+    shown = api.get("/api/dashboard?screen=Web / Giriş").json()
+    assert shown["tests"] == 1 and shown["screen_names"] == ["Mobil / Giriş", "Web / Giriş"]
+    # proje silinince kural kalkar; öbür projenin aynı adlı ekranına genişlemez
+    assert api.delete(f"/api/projects/{products['Web']['id']}").status_code == 200
+    assert api.get("/api/suites").json()[0]["member_ids"] == []

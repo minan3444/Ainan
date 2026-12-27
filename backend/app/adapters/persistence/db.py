@@ -326,6 +326,7 @@ class Suite(Base):
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100))
     screen: Mapped[str] = mapped_column(Label(100), default="", nullable=True)
+    product_id: Mapped[int | None]  # ekran kuralının projesi; boş: tüm projeler
     tag: Mapped[str] = mapped_column(Label(50), default="", nullable=True)
     test_ids: Mapped[list] = mapped_column(JsonText, default=list)
 

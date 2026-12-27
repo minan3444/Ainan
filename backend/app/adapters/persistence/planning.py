@@ -9,7 +9,7 @@ from app.adapters.access import audit
 from app.adapters.persistence import repository
 from app.adapters.running import agents
 from app.adapters.persistence.library import _named
-from app.adapters.persistence.db import Batch, Environment, Plan, Run, Suite, Test
+from app.adapters.persistence.db import Batch, Environment, Plan, Product, Run, Suite, Test
 from app.adapters.ops.logs import log
 
 
@@ -20,6 +20,7 @@ def suite_tests(db: Session, suite: Suite) -> list[Test]:
     for test in db.scalars(query):
         by_rule = ((suite.screen or suite.tag)
                    and suite.screen in ("", test.screen)
+                   and suite.product_id in (None, test.product_id)
                    and (not suite.tag or suite.tag in test.tags))
         if by_rule or test.id in suite.test_ids:
             chosen.append(test)
@@ -39,15 +40,17 @@ def _same_team(owner, items: list) -> None:
 
 
 def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen: str,
-               tag: str, test_ids: list[int]) -> Suite:
+               tag: str, test_ids: list[int], product_id: int | None = None) -> Suite:
     tests = _existing(db, Test, test_ids, "test")
     suite = _named(db, Suite, suite_id, name)
-    _same_team(suite, tests)
+    product = _existing(db, Product, [product_id], "proje") if product_id and screen.strip() else []
+    _same_team(suite, tests + product)
     suite.screen, suite.tag, suite.test_ids = screen.strip(), tag.strip(), test_ids
+    suite.product_id = product[0].id if product else None
     db.add(suite)
     db.flush()
     audit.record(db, actor, "suite.saved", suite_id=suite.id, screen=suite.screen,
-                 tag=suite.tag, test_ids=test_ids)
+                 project_id=suite.product_id, tag=suite.tag, test_ids=test_ids)
     return suite
 
 

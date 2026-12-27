@@ -2,10 +2,10 @@
 from collections import Counter
 from datetime import datetime, timedelta
 
-from sqlalchemy import false, func, select
+from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.adapters.persistence.db import Agent, Environment, Run, RunStep, Test, TestVersion, now
+from app.adapters.persistence.db import Agent, Environment, Product, Run, RunStep, Test, TestVersion, now
 from app.domain.failure import likely_cause
 
 PERIODS = (7, 14, 30, 90)
@@ -59,6 +59,26 @@ def changes(everything: list, start: datetime) -> list[dict]:
     return sorted(found, key=lambda c: (order.index(c["kind"]), c["test"]))
 
 
+def screen_label(project: str | None, screen: str | None) -> str:
+    """Aynı adlı ekranlar projeye göre ayrılır: "Proje / Ekran"."""
+    if not screen:
+        return "(ekransız)"
+    return f"{project} / {screen}" if project else screen
+
+
+def screen_pairs(db: Session) -> list:
+    """(proje id, proje adı, ekran): testlerde geçen her ekran."""
+    query = select(Test.product_id, Product.name, Test.screen).outerjoin(Product, Test.product_id == Product.id)
+    return db.execute(query.distinct()).all()
+
+
+def on_screen(db: Session, label: str):
+    """Ekran süzgeci koşulu."""
+    found = [and_(Test.product_id == product_id, Test.screen == screen)
+             for product_id, project, screen in screen_pairs(db) if screen_label(project, screen) == label]
+    return or_(false(), *found)
+
+
 def coverage(db: Session, environment: int | None, screen: str | None, moment: datetime) -> list[dict]:
     """Ekran başına test sayısı, hiç koşmamış testler ve son koşum (dönem süzgecinden bağımsız)."""
     last = (select(TestVersion.test_id, func.max(Run.created_at).label("at"))
@@ -67,12 +87,12 @@ def coverage(db: Session, environment: int | None, screen: str | None, moment: d
     if environment:
         last = last.where(Run.environment_id == environment)
     ran = dict(db.execute(last).all())
-    query = select(Test.id, Test.screen)
+    query = select(Test.id, Test.screen, Product.name).outerjoin(Product, Test.product_id == Product.id)
     if screen is not None:
-        query = query.where(Test.screen == screen)
+        query = query.where(on_screen(db, screen))
     found: dict[str, list] = {}
-    for test_id, name in db.execute(query):
-        found.setdefault(name or "(ekransız)", []).append(ran.get(test_id))
+    for test_id, name, project in db.execute(query):
+        found.setdefault(screen_label(project, name), []).append(ran.get(test_id))
     result = [{"screen": name, "tests": len(times), "never": sum(t is None for t in times),
                "days_ago": (moment - max(filter(None, times))).days if any(times) else None}
               for name, times in found.items()]
@@ -115,15 +135,17 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
     query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
                     Run.data_row, Run.tries, Run.error, Run.environment_id, Run.version_id, Test.id.label("test_id"),
-                    Test.name, Test.screen, Run.cause)
+                    Test.name, Test.screen, Run.cause,
+                    Product.name.label("project"))
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
              .join(Test, TestVersion.test_id == Test.id)
+             .outerjoin(Product, Test.product_id == Product.id)
              .where(Run.created_at >= start - timedelta(days=days))  # önceki dönem dahil
              .order_by(Run.created_at))
     if environment:
         query = query.where(Run.environment_id == environment)
     if screen is not None:
-        query = query.where(Test.screen == screen)
+        query = query.where(on_screen(db, screen))
     everything = db.execute(query).all()
     rows = [row for row in everything if row.created_at >= start]
 
@@ -132,7 +154,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     tests: dict[int, list] = {}
     repeats: dict[tuple, list] = {}  # aynı sürüm + veri satırı + ortam
     for row in rows:
-        screens.setdefault(row.screen or "(ekransız)", Counter())["failed" if _bad(row) else row.status] += 1
+        screens.setdefault(screen_label(row.project, row.screen), Counter())["failed" if _bad(row) else row.status] += 1
         tests.setdefault(row.test_id, []).append(row)
         repeats.setdefault((row.version_id, row.data_row, row.environment_id), []).append(row)
 
@@ -172,7 +194,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
                              .group_by(Run.status)).all())
     count = select(func.count(Test.id))
     if screen is not None:
-        count = count.where(Test.screen == screen)
+        count = count.where(on_screen(db, screen))
     result = {
         "days": days, "tests": db.scalar(count), **_totals(rows),
         "previous": _totals([row for row in everything if row.created_at < start]),
@@ -193,7 +215,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "slowest": sorted(slowest, key=lambda t: -t["seconds"])[:TOP],
         "environments": [{"id": e.id, "name": e.name}
                          for e in db.scalars(select(Environment).order_by(Environment.name))],
-        "screen_names": sorted({name for name in db.scalars(select(Test.screen)) if name}),
+        "screen_names": sorted({screen_label(project, name) for _, project, name in screen_pairs(db) if name}),
         "recent_ids": [row.id for row in reversed(rows[-30:])],
         "machines": [],
     }
