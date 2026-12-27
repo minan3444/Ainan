@@ -131,3 +131,4 @@
 [26.12] 127 Tablolarda sayfalama (25) ve arama; Testler listesinde sayfalama. Data Grid guvenlik politikasi yuzunden kullanilmadi | tam paket | Claude
 [27.12] 128 Ekran standardi: yeni kayit formu her ekranda listenin ustunde, tek sayfalama, tek kart basligi, ayni dugme adlari; hata penceresi ekran degisince kapaniyor | tam paket | Claude
 [27.12] 129 Ekran projenin listesinden seçiliyor (yeni ekran oradan eklenir); test seti kuralı ve raporlar ekranı "Proje / Ekran" olarak ayırıyor; göç 0030 | entegrasyon + ekran + birim testleri geçti, ruff temiz | Claude
+[27.12] 130 Yeni test sayfasi sadelesti: temel bilgiler + Adimlar / Test verisi / Ek bilgiler sekmeleri; yapay zeka taslagi pencerede, toplu taslak Testler listesinde, YAML ve Kopyala menude | ekran (65) + birim testleri gecti, ekran goruntusuyle bakildi | Claude

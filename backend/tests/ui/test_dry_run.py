@@ -26,7 +26,8 @@ def test_editor_dry_run_and_csv(app, tmp_path):  # noqa: F811
     csv.write_text("kullanici,beklenen\ndemo,Merhaba\n", encoding="utf-8-sig")
     with signed_in_browser(app) as page:
         page.goto(page.url.split("#")[0] + f"#/tests/{test}")
-        page.get_by_role("button", name="Senaryoyu dene").click()
+        page.get_by_role("button", name="Dene", exact=True).click()
         expect(page.get_by_text("Denenemedi")).to_be_visible()
+        page.get_by_role("tab", name="Test verisi").click()
         page.get_by_label("CSV dosyası").set_input_files(str(csv))
         expect(page.get_by_label("Test verisi")).to_have_value("kullanici;beklenen\ndemo;Merhaba\n")

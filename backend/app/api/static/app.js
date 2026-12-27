@@ -175,6 +175,7 @@ async function testsPage() {
       location.hash = "#/suites";
     },
     onQuickRun: async (body) => openBatch(await api("/quick-runs", "POST", body)),
+    ai: can("designer") && has("ai"), api, readable: readableStep, refresh: () => render(),
   }, generation))];
 }
 

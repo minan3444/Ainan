@@ -19,13 +19,14 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Choice, bar, usePages } from "../components/ui.jsx";
 import { Message } from "../components/messages.jsx";
+import { BulkDraftDialog } from "../components/drafting.jsx";
 
 const KINDS = [["", "Tümü"], ["web", "Web"], ["api", "API"], ["mobile", "Mobil"]];
 const family = (test) => (["android", "ios"].includes(test.platform) ? "mobile" : test.platform);
 const lower = (text) => text.toLocaleLowerCase("tr");
 
 export default function TestsPage({ tests, environments, projects, plans, targets, teamColumn, filters, sorting, compare,
-  canDesign, canRun, showBrowser, onShowBrowser, onRun, onCreateSet, onQuickRun }) {
+  canDesign, canRun, showBrowser, onShowBrowser, onRun, onCreateSet, onQuickRun, ai, api, readable, refresh }) {
   const [, redraw] = useState(0);
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("");
@@ -36,6 +37,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
   const [setName, setSetName] = useState("");
   const [plan, setPlan] = useState("");
   const [error, setError] = useState("");
+  const [bulk, setBulk] = useState(false);
 
   // Süzgeçler setler ve planlar sayfalarıyla ortaktır; bu yüzden ortak nesneye de yazılır.
   const keep = (key, value) => { filters[key] = value; redraw((n) => n + 1); };
@@ -93,10 +95,13 @@ export default function TestsPage({ tests, environments, projects, plans, target
               control={<Checkbox size="small" checked={show} onChange={(e) => { setShow(e.target.checked); onShowBrowser(e.target.checked); }} />} />
           )}
           {canDesign && <Button variant="outlined" onClick={() => { location.hash = "#/record"; }}>Kayıt ile oluştur</Button>}
+          {ai && <Button variant="outlined" title="Gereksinim metninden birden fazla taslak" onClick={() => setBulk(true)}>Toplu taslak</Button>}
           {canDesign && <Button variant="contained" onClick={() => { location.hash = "#/tests/new"; }}>Yeni test</Button>}
         </Box>
       </Box>
       {error && <Message key={error} kind="error" text={error} />}
+      {bulk && <BulkDraftDialog environment={environment} readable={readable} api={api}
+        onClose={(saved) => { setBulk(false); if (saved) refresh(); }} />}
       <Tabs value={filters.kind} onChange={(_, value) => keep("kind", value)} aria-label="Test türü" sx={{ borderBottom: 1, borderColor: "divider" }}>
         {KINDS.map(([value, label]) => (
           <Tab key={value} value={value} label={`${label} (${tests.filter((t) => !value || family(t) === value).length})`} />

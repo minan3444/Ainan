@@ -91,6 +91,7 @@ def test_new_step_types_can_be_written_in_the_form(app):  # noqa: F811
         expect(page.get_by_label("Cevap 3", exact=True)).to_have_value("accept")
         page.get_by_label("Eylem 3", exact=True).select_option("close_window")
         expect(page.get_by_label("Öğe 3", exact=True)).to_have_count(0)
-        page.get_by_role("button", name="YAML görünümü").click()
+        page.get_by_role("button", name="Diğer işlemler").click()
+        page.get_by_role("menuitem", name="YAML görünümü").click()
         expect(page.get_by_role("textbox").last).to_contain_text("assert_dialog")
         assert not errors

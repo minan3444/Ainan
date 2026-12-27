@@ -112,7 +112,8 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         choice.select_option(label="+ Yeni proje…")
         page.get_by_label("Yeni proje adı").fill("Sigorta")
         page.get_by_label("Açılır pencereyi kapat 1").check()
-        page.get_by_role("button", name="YAML görünümü").click()
+        page.get_by_role("button", name="Diğer işlemler").click()
+        page.get_by_role("menuitem", name="YAML görünümü").click()
         expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("close_popups: true"))
         for link in ("Setler", "Planlar", "Projeler"):  # sayfa kaymaz, paneller kendi içinde kayar
             page.get_by_role("link", name=link).click()
@@ -237,9 +238,9 @@ def test_selected_tests_run_from_the_list_in_one_step(server, db):  # noqa: F811
         expect(page.get_by_role("heading", name="Plan: Duman")).to_be_visible()
         # API testinde kuru koşum paneli görünmez
         page.goto(f"{server}/#/tests/new")
-        expect(page.get_by_text("Kuru koşum (değiştirmeden dene)")).to_be_visible()
+        expect(page.get_by_role("button", name="Dene", exact=True)).to_be_visible()
         page.locator("select:has(option[value=api])").select_option("api")
-        expect(page.get_by_text("Kuru koşum (değiştirmeden dene)")).to_be_hidden()
+        expect(page.get_by_role("button", name="Dene", exact=True)).to_be_hidden()
         assert not errors
         browser.close()
 

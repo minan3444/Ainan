@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 const KINDS = { error: "Hata", validation: "Kontrol edin", warning: "Uyarı", info: "Bilgi", success: "Başarılı" };
 
 // Pencere açıldığı ekrana aittir: başka ekrana geçilince kapanır (onay sorusu "Hayır" sayılır).
-const useCloseOnNavigate = (close) => useEffect(() => {
+export const useCloseOnNavigate = (close) => useEffect(() => {
   window.addEventListener("hashchange", close);
   return () => window.removeEventListener("hashchange", close);
 });

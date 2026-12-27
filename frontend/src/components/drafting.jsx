@@ -1,14 +1,19 @@
 // Test düzenleyicinin yardımcı kartları: yapay zekâ taslağı ve kuru koşum.
+// Test taslağı ve deneme: yapay zekâ pencereleri ile kuru koşum.
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import { useEffect, useState } from "react";
 import { FilePick, Fold } from "./parts.jsx";
-import { Card, Muted } from "./sections.jsx";
+import { Muted } from "./sections.jsx";
 import { DataTable, bar, useAttempt } from "./ui.jsx";
-import { Message } from "./messages.jsx";
+import { Message, useCloseOnNavigate } from "./messages.jsx";
 
 export const lastEnvironment = (environments) => {
   const last = localStorage.getItem("runEnvironment");
@@ -16,16 +21,15 @@ export const lastEnvironment = (environments) => {
 };
 
 // Gereksinim metninden birden fazla taslak; her biri kullanıcı "Kaydet" derse kaydedilir.
-function Draft({ draft, readable, api }) {
+function Draft({ draft, readable, api, onSaved }) {
   const [saved, setSaved] = useState(false);
   const [error, attempt] = useAttempt();
   if (draft.error) return <Alert severity="error">{`${draft.sentence} — üretilemedi: ${draft.error}`}</Alert>;
   return (
     <Fold title={draft.sentence}>
       <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
-      <Fold title="YAML"><pre>{draft.source}</pre></Fold>
       <Box sx={bar}>
-        <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source }); setSaved(true); })}>Kaydet</Button>
+        <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source }); setSaved(true); onSaved(); })}>Kaydet</Button>
         {saved && <Muted>Kaydedildi</Muted>}
       </Box>
       {error}
@@ -33,11 +37,15 @@ function Draft({ draft, readable, api }) {
   );
 }
 
-function RequirementDrafts({ environment, readable, api }) {
+// Gereksinim metninden toplu taslak: tek teste ait olmadığı için Testler listesinden açılır.
+export function BulkDraftDialog({ environment, readable, api, onClose }) {
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, attempt] = useAttempt();
+  const [saved, setSaved] = useState(false);
+  const close = () => onClose(saved);
+  useCloseOnNavigate(close);
   const load = async (e) => { if (e.target.files[0]) setText((await e.target.files[0].text()).slice(0, 8000)); };
   const produce = async () => {
     setBusy(true);
@@ -45,26 +53,33 @@ function RequirementDrafts({ environment, readable, api }) {
     setBusy(false);
   };
   return (
-    <Fold title="Gereksinim metninden birden fazla taslak">
-        <TextField multiline minRows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Gereksinimi veya kontrol listesini yapıştırın"
-          slotProps={{ htmlInput: { "aria-label": "Gereksinim metni" } }} />
-        <Box sx={bar}>
-          <FilePick label="Gereksinim dosyası" accept=".txt,.md,.csv" onChange={load}>Dosyadan yükle</FilePick>
-          <Button variant="outlined" disabled={busy} onClick={produce}>{busy ? "Üretiliyor…" : "Metinden taslaklar üret"}</Button>
-        </Box>
+    <Dialog open onClose={close} maxWidth="md" fullWidth>
+      <DialogTitle>Toplu taslak</DialogTitle>
+      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        <TextField multiline minRows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Gereksinimi veya kontrol listesini yapıştırın"
+          slotProps={{ htmlInput: { "aria-label": "Gereksinim metni" } }} sx={{ mt: 0.5 }} />
+        <Muted>Metin ve sayfanın yapısı seçili sağlayıcıya gönderilir. Yalnız “Kaydet” dediğiniz taslak eklenir.</Muted>
         {error}
-        {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} readable={readable} api={api} />)}
-    </Fold>
+        {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} readable={readable} api={api} onSaved={() => setSaved(true)} />)}
+      </DialogContent>
+      <DialogActions>
+        <FilePick label="Gereksinim dosyası" accept=".txt,.md,.csv" onChange={load}>Dosyadan yükle</FilePick>
+        <Box sx={{ flex: 1 }} />
+        <Button onClick={close}>Kapat</Button>
+        <Button variant="contained" disabled={busy} onClick={produce}>{busy ? "Üretiliyor…" : "Metinden taslaklar üret"}</Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 
 // Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
-export function DraftPanel({ environment, readable, api, onDraft }) {
+export function DraftDialog({ environment, api, onDraft, onClose }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
-  const [done, setDone] = useState(false);
   const [error, attempt] = useAttempt();
+  const close = () => { if (!started) onClose(); }; // üretim sürerken pencere kapanmaz
+  useCloseOnNavigate(onClose);
   useEffect(() => {
     if (!started) return undefined;
     const timer = setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000);
@@ -73,35 +88,33 @@ export function DraftPanel({ environment, readable, api, onDraft }) {
   const produce = async () => {
     if (started) return;
     setSeconds(0);
-    setDone(false);
     setStarted(Date.now());
-    await attempt(async () => {
-      onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment) }));
-      setDone(true);
-    })();
+    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment) })))();
     setStarted(null);
   };
   return (
-    <Card title="Yapay zekâ ile taslak">
-      <TextField multiline minRows={3} value={sentence} onChange={(e) => setSentence(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
-        placeholder={"Adımları yazın, ör.\nGiriş'e tıkla\nKullanıcı adını yaz\n'Hoş geldiniz' yazısını gör\n(Ctrl+Enter ile üretilir)"}
-        slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} />
-      <Box sx={bar}>
+    <Dialog open onClose={close} maxWidth="sm" fullWidth>
+      <DialogTitle>Yapay zekâ ile taslak</DialogTitle>
+      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+        <TextField autoFocus multiline minRows={5} value={sentence} onChange={(e) => setSentence(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
+          placeholder={"Adımları yazın, ör.\nGiriş'e tıkla\nKullanıcı adını yaz\n'Hoş geldiniz' yazısını gör\n(Ctrl+Enter ile üretilir)"}
+          slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
+        <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
+        {error}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={Boolean(started)} onClick={onClose}>Kapat</Button>
         <Button variant="contained" disabled={Boolean(started)} onClick={produce}>{started ? `Üretiliyor… ${seconds} sn` : "Taslak üret"}</Button>
-      </Box>
-      {error}
-      {done && <Message kind="success" text="Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin." />}
-      <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
-      <RequirementDrafts environment={environment} readable={readable} api={api} />
-    </Card>
+      </DialogActions>
+    </Dialog>
   );
 }
 
 const CHECK = { found: ["Bulundu", "success"], missing: ["Bulunamadı", "error"], skipped: ["Denenemedi", "default"] };
 
-// Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır.
-export function DryRun({ environment, source, readable, api, sorting, compare }) {
+// Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır. children: aynı satırdaki diğer düğmeler.
+export function DryRun({ web, environment, source, readable, api, sorting, compare, children }) {
   const [steps, setSteps] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, attempt] = useAttempt();
@@ -111,17 +124,21 @@ export function DryRun({ environment, source, readable, api, sorting, compare })
     setBusy(false);
   };
   return (
-    <Card title="Kuru koşum (değiştirmeden dene)">
-      <Box sx={bar}>
-        <Button variant="outlined" disabled={busy} onClick={check}>Senaryoyu dene</Button>
+    <>
+      <Box sx={{ ...bar, justifyContent: "flex-end" }}>
+        {children}
+        {web && <Button size="small" variant="outlined" disabled={busy} onClick={check}
+          title="Kaydetmeden dener: öğeler aranır; yazılmaz, tıklanmaz">{busy ? "Deneniyor…" : "Dene"}</Button>}
       </Box>
-      <Muted>Sayfa açılır ve öğeler aranır; yazılmaz, tıklanmaz. İlk tıklamadan sonraki adımlar denenemez.</Muted>
       {error}
-      {steps && (
-        <DataTable id="dry-run" columns={["#", "Adım", "Sonuç"]} sorting={sorting} compare={compare} empty="Adım yok."
-          rows={steps.map((s) => ({ key: s.number, cells: [{ text: s.number }, { text: readable(s.description) },
-            { text: CHECK[s.state][0], node: <Chip size="small" variant="outlined" color={CHECK[s.state][1]} label={CHECK[s.state][0]} /> }] }))} />
+      {web && steps && (
+        <Box>
+          <Muted>İlk tıklamadan sonraki adımlar denenemez.</Muted>
+          <DataTable id="dry-run" columns={["#", "Adım", "Sonuç"]} sorting={sorting} compare={compare} empty="Adım yok."
+            rows={steps.map((s) => ({ key: s.number, cells: [{ text: s.number }, { text: readable(s.description) },
+              { text: CHECK[s.state][0], node: <Chip size="small" variant="outlined" color={CHECK[s.state][1]} label={CHECK[s.state][0]} /> }] }))} />
+        </Box>
       )}
-    </Card>
+    </>
   );
 }

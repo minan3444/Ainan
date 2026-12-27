@@ -41,8 +41,8 @@ def test_drafts_are_checked_and_saved_only_on_request(db, tmp_path, monkeypatch)
     assert "source" in drafts[0] and "sayfada olmayan" in drafts[1]["error"]
     assert admin.get("/api/tests").json() == []  # hiçbir şey kendiliğinden kaydedilmez
     with signed_in_browser(app) as page:
-        page.goto(page.url.split("#")[0] + "#/tests/new")
-        page.get_by_text("Gereksinim metninden birden fazla taslak").click()
+        page.goto(page.url.split("#")[0] + "#/tests")
+        page.get_by_role("button", name="Toplu taslak").click()
         page.get_by_label("Gereksinim metni").fill(body["text"])
         page.get_by_role("button", name="Metinden taslaklar üret").click()
         page.get_by_text("Şifre alanını gör").click()
