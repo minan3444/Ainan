@@ -69,10 +69,11 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pic
       case "use": return choose("Blok", blocks.map((b) => [b.name, b.name]), step.value, set("value"));
       default: {
         const kind = kit.targetKind(step.target);
-        const main = kind === "button" || kind === "link" ? step.target.name : kind === "role" ? step.target.role : step.target[kind];
+        const named = (k) => kit.NAMED_ROLES.includes(k);
+        const main = named(kind) ? step.target.name : kind === "role" ? step.target.role : step.target[kind];
         const target = (k, value, name) => {
           const nth = step.target.nth;
-          step.target = k === "button" || k === "link" ? { role: k, ...(value && { name: value }) }
+          step.target = named(k) ? { role: k, ...(value && { name: value }) }
             : k === "role" ? { role: value, ...(name && { name }) } : { [k]: value };
           if (nth != null) step.target.nth = nth;
         };

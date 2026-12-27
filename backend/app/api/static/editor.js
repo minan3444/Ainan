@@ -26,7 +26,8 @@ const KEYS = ["Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", 
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const SWIPES = [["up", "yukarı"], ["down", "aşağı"], ["left", "sola"], ["right", "sağa"]];
 // Koşum ve taslak ekranlarında adımı okunur gösterir. step: nesne veya "eylem hedef" metni.
-const TARGET_NOUN = { button: "butonu", link: "bağlantısı", label: "alanı", text: "yazısı" };
+const TARGET_NOUN = { button: "butonu", link: "bağlantısı", label: "alanı", text: "yazısı", combobox: "açılır listesi",
+  checkbox: "onay kutusu", radio: "radyo butonu", tab: "sekmesi", menuitem: "menü öğesi" };
 function readableStep(step) {
   if (typeof step === "string") {
     const [, action, rest = ""] = step.match(/^(\w+)(?: ([\s\S]*))?$/) || [];
@@ -49,10 +50,13 @@ function readableStep(step) {
 }
 const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
   drag: "Bırakılacak yerin yazısı", assert_value: "Değer", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
-const TARGETS = { button: "Buton", link: "Bağlantı", label: "Alan (etiketiyle)", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
+const TARGETS = { button: "Buton", link: "Bağlantı", label: "Alan (etiketiyle)", combobox: "Açılır liste", checkbox: "Onay kutusu",
+  radio: "Radyo buton", tab: "Sekme", menuitem: "Menü öğesi", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
+// Kendi adıyla listelenen roller; öğe, ekranda görünen adıyla bulunur.
+const NAMED_ROLES = ["button", "link", "combobox", "checkbox", "radio", "tab", "menuitem"];
 
 function targetKind(target = {}) {
-  if (target.role === "button" || target.role === "link") return target.role;
+  if (NAMED_ROLES.includes(target.role)) return target.role;
   return target.role ? "role" : ["label", "text", "test_id", "css"].find((k) => target[k] != null) || "button";
 }
 
@@ -76,7 +80,7 @@ const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
   steps: [{ action: "goto", url: "{{base_url}}" }, { action: "assert_visible", target: { text: "Giriş" } }] });
 
 // Ekranlar frontend/src/EditorPage.jsx ve BlocksPage.jsx ile çizilir; veriyi burası verir.
-const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, VALUE_HINT, VALUE_ONLY, NO_FIELD, DIALOG_ANSWERS, targetKind, newStep };
+const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, NAMED_ROLES, VALUE_HINT, VALUE_ONLY, NO_FIELD, DIALOG_ANSWERS, targetKind, newStep };
 
 async function editorPage(id) {
   const [test, blocks, projects, environments] = await Promise.all([

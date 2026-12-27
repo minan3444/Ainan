@@ -135,3 +135,4 @@
 [27.12] 131 Projede ekranlar liste olarak yonetiliyor (ad degisince testler ve set kurallari da guncellenir, kullanilan ekran silinemez); ekip adi degistirilebiliyor (LDAP eslemesindeyse engellenir); Ekip kutusu Proje adinin solunda | 331 test gecti, ruff temiz | Claude
 [27.12] 132 Ayarlar ayni kaliba getirildi: Yonetim / Hesabim gruplari; Ortamlar, Ekipler, Kullanicilar, Makineler icin ustte form + aramali tablo; ekip secimi yazarak | ekran (65) + birim testleri gecti, ekran goruntusuyle bakildi | Claude
 [27.12] 133 Taslak penceresine yazim kurallari ve Ornek ekle; ekranda dugme yerine buton; eski textarea stili silindi (yazi kutulari cok uzun aciliyordu) | ekran, birim ve yapay zeka testleri gecti (121), ekran goruntusuyle bakildi | Claude
+[27.12] 134 Öğe türü listesine Açılır liste, Onay kutusu, Radyo buton, Sekme ve Menü öğesi eklendi | UI + birim 98 geçti, ruff temiz | Claude

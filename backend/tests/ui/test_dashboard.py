@@ -102,6 +102,9 @@ def test_user_journey(server, monkeypatch):
         page.get_by_label("Ekran / modül").select_option(label="+ Yeni ekran…")
         page.get_by_label("Yeni ekran adı").fill("Login")
         page.get_by_label("Eylem 1").select_option("use")
+        # adı listede olan roller ayrıca "Başka rol" yazdırmaz
+        page.get_by_label("Öğe türü 2").select_option("checkbox")
+        expect(page.get_by_label("Öğe türü 2").locator("option:checked")).to_have_text("Onay kutusu")
         page.get_by_label("Öğe türü 2").select_option("button")
         page.get_by_label("Öğe 2").fill("Giriş")
         page.get_by_role("button", name="Kaydet").click()
