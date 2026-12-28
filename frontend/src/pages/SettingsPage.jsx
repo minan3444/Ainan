@@ -20,6 +20,12 @@ import { Choice, DataTable, FormPanel, bar, Pager } from "../components/ui.jsx";
 import { Message, problemKind } from "../components/messages.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
+const ROLE_HELP = {
+  viewer: "Yalnız görür.",
+  runner: "Görür ve test, set, plan çalıştırır.",
+  designer: "Test, proje, set ve plan hazırlar, onaylar, çalıştırır.",
+  admin: "Her şeyi yapar: kullanıcı, ekip, ayar ve entegrasyon yönetimi dahil.",
+};
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
 const CAPABILITIES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt" };
 const BROWSERS = [["", "Varsayılan"], ["chromium", "Chrome / Edge"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]];
@@ -249,12 +255,15 @@ function Users({ users, teams, api, act, sorting, compare }) {
         label={editing ? "Kaydet" : "Kullanıcı ekle"} ready={editing ? changed : form.username.trim() && form.password} onSave={save}>
         {!editing && <Input label="Yeni kullanıcı adı" value={form.username} onChange={set("username")} autoComplete="off" />}
         {!ldap && <Input label={editing ? "Yeni parola (boş: değişmez)" : "İlk parola"} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} />}
-        <Choice visible label="Rol" value={form.role} onChange={set("role")} options={ROLES} />
-        <Autocomplete multiple disableCloseOnSelect size="small" limitTags={4} options={teams} noOptionsText="Ekip yok"
+        <Choice visible label="Rol" value={form.role} onChange={set("role")} options={ROLES} disabled={ldap} />
+        <Autocomplete multiple disableCloseOnSelect size="small" limitTags={4} options={teams} noOptionsText="Ekip yok" disabled={ldap}
           value={teams.filter((t) => form.members.includes(t.id))} getOptionLabel={(t) => t.name} isOptionEqualToValue={(a, b) => a.id === b.id}
           onChange={(_, picked) => set("members")(picked.map((t) => t.id))} sx={{ flex: "2 1 320px" }}
           renderInput={(params) => <TextField {...params} label="Ekipler" />} />
         {editing && <FormControlLabel label="Etkin" control={<Checkbox size="small" checked={form.active} onChange={(e) => set("active")(e.target.checked)} />} />}
+        <Box sx={{ flexBasis: "100%" }}>
+          <Muted>{ldap ? "Rol ve ekipler LDAP grubundan gelir." : ROLE_HELP[form.role]}</Muted>
+        </Box>
       </Editor>
       <Listing title="Kullanıcılar" id="users" columns={["Kullanıcı", "Rol", "Ekipler", "Durum"]} rows={rows} sorting={sorting} compare={compare} empty="Kullanıcı yok." />
     </>

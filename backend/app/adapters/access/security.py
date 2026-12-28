@@ -41,6 +41,8 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
     teams_changed = teams is not None and set(teams) != set(team_ids(db, user.id))
     if password and user.source != "local":
         raise ValueError("LDAP hesabının parolası burada değiştirilemez")
+    if user.source != "local" and (role != user.role or teams_changed):
+        raise ValueError("LDAP hesabının rolü ve ekibi LDAP grubundan gelir")
     changed = (role, active) != (user.role, user.active) or bool(password) or teams_changed
     if teams_changed:
         set_teams(db, user.id, teams)
@@ -48,6 +50,7 @@ def update_user(db: Session, actor: str, user_id: int, role: str, active: bool,
     if password:
         _set_password(user, password)
         user.failed_logins, user.locked_until = 0, None
+        user.must_change_password = user.username != actor
     if changed:  # yetkisi değişenin açık oturumları kapanır
         db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     audit.record(db, actor, "user.updated", username=user.username, role=role, active=active,
@@ -63,7 +66,10 @@ def change_password(db: Session, user_id: int, old: str, new: str, token: str) -
         _hasher.verify(user.password_hash, old)
     except VerifyMismatchError:
         raise ValueError("mevcut parola hatalı") from None
+    if new == old:
+        raise ValueError("yeni parola eskisinden farklı olmalı")
     _set_password(user, new)
+    user.must_change_password = False
     db.execute(delete(LoginSession).where(LoginSession.user_id == user.id,
                                           LoginSession.token_hash != _hash_token(token)))
     audit.record(db, user.username, "user.password_changed")

@@ -11,6 +11,8 @@ from app.adapters.persistence.db import Project, User
 from app.api.throttle import LoginThrottle
 
 COOKIE = "tap_session"
+# Parolasını değiştirmesi gereken kullanıcıya yalnız bunlar açıktır.
+BEFORE_NEW_PASSWORD = ("/api/me", "/api/password", "/api/logout")
 
 
 class Credentials(BaseModel):
@@ -21,11 +23,13 @@ class Credentials(BaseModel):
 def requirer(db: sessionmaker):
     """require("rol"): uç noktaya giriş ve rol şartı ekler."""
     def require(minimum: str):
-        def load(token: str | None):
+        def load(token: str | None, path: str):
             with db.begin() as session:
                 user = security.session_user(session, token)
                 if not user:
                     raise HTTPException(401, "giriş gerekli")
+                if user.must_change_password and path not in BEFORE_NEW_PASSWORD:
+                    raise HTTPException(403, "önce parolanızı değiştirin")
                 if not security.has_role(user, minimum):
                     raise HTTPException(403, "bu işlem için yetkiniz yok")
                 teams = security.team_ids(session, user.id)
@@ -34,7 +38,7 @@ def requirer(db: sessionmaker):
 
         # async: ekip kapsamı isteğin bağlamında kalsın ve uç noktaya taşınsın.
         async def check(request: Request) -> User:
-            user, teams = await run_in_threadpool(load, request.cookies.get(COOKIE))
+            user, teams = await run_in_threadpool(load, request.cookies.get(COOKIE), request.url.path)
             selected = request.headers.get("x-project", "")
             scope.use(teams, int(selected) if selected.isdigit() else None, user.role == "admin")
             return user
@@ -88,6 +92,7 @@ def router(db: sessionmaker, require, config: Config) -> APIRouter:
                 query = query.where(Project.id.in_(mine))
             teams = [{"id": p.id, "name": p.name} for p in session.scalars(query)]
         return {"username": user.username, "role": user.role, "teams": teams,
-                "features": sorted(config.features)}
+                "features": sorted(config.features),
+                "must_change_password": user.must_change_password}
 
     return api

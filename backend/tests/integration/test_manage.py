@@ -90,3 +90,16 @@ def test_unused_environment_can_be_deleted_but_used_one_is_kept(app, db):  # noq
     admin.post("/api/environments", json={"name": "diger", "variables": {"base_url": "https://d.kurum.local"}})
     refused = admin.delete(f"/api/environments/{first}")
     assert refused.status_code == 422 and "silinemez" in refused.json()["detail"]
+
+
+def test_admin_given_password_must_be_changed_first(app):  # noqa: F811
+    admin = client(app, "admin")
+    body = {"username": "yeni", "password": PASSWORD, "role": "designer"}
+    assert admin.post("/api/users", json=body).status_code == 201
+    user = client(app)
+    assert user.post("/api/login", json={"username": "yeni", "password": PASSWORD}).status_code == 200
+    assert user.get("/api/me").json()["must_change_password"]
+    assert user.get("/api/tests").status_code == 403
+    assert user.post("/api/password", json={"old": PASSWORD, "new": PASSWORD}).status_code == 422
+    assert user.post("/api/password", json={"old": PASSWORD, "new": PASSWORD + "-yeni"}).status_code == 200
+    assert user.get("/api/tests").status_code == 200

@@ -248,8 +248,12 @@ function topBar(page) {
   });
 }
 
+async function logout() {
+  await api("/logout", "POST");
+  showLogin();
+}
+
 function shell(page, content) {
-  const logout = async () => { await api("/logout", "POST"); showLogin(); };
   const pinned = () => localStorage.getItem("menuPinned") === "1";
   const frame = h("div", { class: `shell${pinned() ? " pinned" : ""}${menuQuiet ? " quiet" : ""}` });
   const quiet = (value) => { menuQuiet = value; frame.classList.toggle("quiet", value); };
@@ -279,12 +283,14 @@ function shell(page, content) {
   return frame;
 }
 
-function showLogin() {
+// mustChange: oturum açık ama kullanıcı önce kendi parolasını belirlemeli.
+function showLogin(mustChange = false) {
   me = null;
   clearTimeout(timer);
   applyTheme("dark"); // logo ve uzay sahnesi koyu zemin için çizildi
   const scenery = ["sky", "orbit", "planet"].map((part) => h("div", { class: part, "aria-hidden": "true" }));
-  const form = window.AinanUI.show("login", { api, onSignedIn: () => render() }, ++generation);
+  const form = window.AinanUI.show(mustChange ? "newPassword" : "login",
+    { api, onSignedIn: () => render(), onLogout: logout }, ++generation);
   root.replaceChildren(h("div", { class: "login-page" }, scenery, form));
 }
 
@@ -298,6 +304,7 @@ async function render() {
       me = await api("/me");
       chooseTeam();
     }
+    if (me.must_change_password) return showLogin(true);
     applyTheme(); // sayfalar çizilmeden önce: Material UI rengini o andaki temadan alır
     let content;
     if (page === "tests") content = id ? await editorPage(id) : await testsPage();

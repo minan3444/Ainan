@@ -184,6 +184,7 @@ def assign_product(db: Session, actor: str, test: Test, name: str) -> None:
 def add_user(db: Session, actor: str, username: str, password: str, role: str,
              teams: list[int] | None = None) -> User:
     user = security.create_user(db, username, password, role, teams)
+    user.must_change_password = True  # parolayı yönetici de biliyor
     db.flush()
     audit.record(db, actor, "user.created", username=username, role=role)
     return user

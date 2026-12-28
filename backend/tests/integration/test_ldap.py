@@ -90,7 +90,9 @@ def test_local_account_wins_and_disabled_stays_out(app, db):  # noqa: F811
     admin, _ = login(app, "admin", PASSWORD)
     ali = next(u for u in admin.get("/api/users").json() if u["username"] == "ali")
     assert ali["source"] == "ldap"
-    body = {"role": "designer", "active": False}
+    other = "viewer" if ali["role"] != "viewer" else "runner"
+    assert admin.put(f"/api/users/{ali['id']}", json={"role": other, "active": True}).status_code == 422
+    body = {"role": ali["role"], "active": False}
     assert admin.put(f"/api/users/{ali['id']}", json=body).status_code == 200
     assert login(app, "ali", "test-ali-pass")[1].status_code == 401
 
