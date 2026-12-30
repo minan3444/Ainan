@@ -138,3 +138,4 @@
 [27.12] 134 Öğe türü listesine Açılır liste, Onay kutusu, Radyo buton, Sekme ve Menü öğesi eklendi | UI + birim 98 geçti, ruff temiz | Claude
 [28.12] 135 Yöneticinin verdiği parola ilk girişte değiştirilir (migration 0031); LDAP kullanıcısında rol ve ekip kilitli; rol açıklaması | tüm testler 332 geçti, ruff temiz | Claude
 [28.12] 136 Fonksiyonel testler: F-129/F-130 adim adim yazildi, F-131..F-134 eklendi (parola, rol aciklamasi, kilit) | Excel yeniden okundu | Claude
+[30.12] 137 user-manual.docx: yeni baslayan testci icin resimli kullanim kilavuzu (19 sayfa) | Word ile PDF e cevrilip sayfalar gozle bakildi; yol ve site adlari maskelendi | Claude
