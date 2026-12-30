@@ -14,7 +14,7 @@ from app.application.evaluate import evaluate_healing, patient
 from app.application.heal import propose
 from app.domain.model import Target
 from app.domain.page import interactive_summary
-from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
+from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 
 def test_summary_keeps_only_masked_element_names():
@@ -37,7 +37,7 @@ def test_proposal_must_exist_on_page_and_is_retried():
 
 def test_nothing_changes_until_a_person_approves(db, tmp_path, monkeypatch):  # noqa: F811
     config = replace(load_config(), timeout_ms=1500, healing=False)
-    app = create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "k"))
+    app = create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "k"))  # noqa: F811
     admin = client(app, "admin")
     broken = SOURCE.replace('name: "Giriş"}', 'name: "Devam"}')
     assert broken != SOURCE
@@ -113,3 +113,19 @@ def test_evaluation_waits_on_rate_limit_only():
     with pytest.raises(LLMError):
         ask("s", "u")
     assert waits == [20]
+
+
+def test_healed_pass_waits_for_review(app, db):  # noqa: F811
+    with db.begin() as session:
+        test = repository.save_test(session, SOURCE, "t").id
+        job = repository.enqueue(session, test, 1, "t")[0]
+        job.status, run_id = "passed", job.id
+        session.add(RunStep(run_id=run_id, number=1, description="click x", passed=True, healed="css"))
+    designer = client(app, "designer")
+    assert designer.get(f"/api/runs/{run_id}").json()["review"]
+    assert client(app, "runner").post(f"/api/runs/{run_id}/review").status_code == 403
+    assert "BEKLİYOR" in designer.get(f"/api/runs/{run_id}/report.html").text
+    assert designer.post(f"/api/runs/{run_id}/review").status_code == 200
+    detail = designer.get(f"/api/runs/{run_id}").json()
+    assert not detail["review"] and detail["reviewed_by"] == "designer" and detail["status"] == "passed"
+    assert designer.post(f"/api/runs/{run_id}/review").status_code == 422

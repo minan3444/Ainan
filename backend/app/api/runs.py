@@ -13,7 +13,7 @@ from app.adapters.ops.files import Config
 from app.adapters.persistence import planning as batches, retention
 from app.adapters.persistence.db import Batch, Run, User
 from app.adapters.running.runners import checks
-from app.api.views import run_summary
+from app.api.views import needs_review, run_summary
 from app.domain.failure import CAUSES, likely_cause
 
 
@@ -80,6 +80,18 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
             batch = session.scalar(select(Batch).where(Batch.id == batch_id))
             return session.scalars(select(Run).where(Run.batch_id == batch.id)).all() if batch else []
         return delete_runs(user, find)
+
+    @api.post("/api/runs/{job}/review")
+    def review(job: str, user: User = require("designer")):
+        with db.begin() as session:
+            run = session.get(Run, job)
+            if not run:
+                raise LookupError("koşum bulunamadı")
+            if not needs_review(run):
+                raise HTTPException(422, "bu koşumda onay bekleyen iyileştirme yok")
+            run.reviewed_by = user.username
+            audit.record(session, user.username, "run.healing_reviewed", run_id=job)
+        return {"ok": True}
 
     @api.put("/api/runs/{job}/cause")
     def set_cause(job: str, body: Cause, user: User = require("designer")):

@@ -198,6 +198,7 @@ class Run(Base):
     account_pool: Mapped[str | None] = mapped_column(Label(40), nullable=True)
     account: Mapped[str | None] = mapped_column(Label(100), nullable=True)
     cause: Mapped[str | None] = mapped_column(Label(100), nullable=True)  # kullanıcının düzelttiği neden
+    reviewed_by: Mapped[str | None] = mapped_column(Label(64), nullable=True)  # iyileştirmeyi onaylayan
     version: Mapped[TestVersion] = relationship()
     environment: Mapped[Environment] = relationship()
     steps: Mapped[list["RunStep"]] = relationship(order_by="RunStep.number",

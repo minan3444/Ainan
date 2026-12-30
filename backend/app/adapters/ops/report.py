@@ -56,6 +56,8 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
         facts.append(("Karantina", "Bu koşum karantinadaydı; kalması kapıyı düşürmez"))
     if run.error:
         facts.append(("Hata", run.error))
+    if any(s.healed for s in run.steps):
+        facts.append(("İyileştirmeyi kontrol eden", run.reviewed_by or "BEKLİYOR: yedek seçici kullanıldı"))
     if run.cause:
         facts.append(("Neden (kullanıcı belirledi)", run.cause))
     elif cause:

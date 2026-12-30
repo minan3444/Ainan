@@ -5,7 +5,8 @@ const STATUS = {
   queued: ["Sırada", "default"], running: ["Koşuyor", "warning"], cancelled: ["İptal", "default"],
 };
 
-export const statusText = (status) => STATUS[status]?.[0] || status;
-export const StatusChip = ({ status, ...rest }) => (
-  <Chip size="small" variant="outlined" color={STATUS[status]?.[1] || "default"} label={statusText(status)} {...rest} />
+// review: yedek seçiciyle geçti, henüz kimse onaylamadı
+export const statusText = (status, review) => (review ? "Geçti · kontrol edilmeli" : STATUS[status]?.[0] || status);
+export const StatusChip = ({ status, review, ...rest }) => (
+  <Chip size="small" variant="outlined" color={review ? "warning" : STATUS[status]?.[1] || "default"} label={statusText(status, review)} {...rest} />
 );

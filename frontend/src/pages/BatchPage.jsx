@@ -13,7 +13,7 @@ export default function BatchPage({ id, batch, summary, sorting, compare }) {
   const rows = batch.runs.map((r) => ({
     key: r.id,
     cells: [
-      { text: statusText(r.status), node: (<><StatusChip status={r.status} />{r.healed && tag("iyileştirildi")}{r.quarantined && tag("karantina")}
+      { text: statusText(r.status, r.review), node: (<><StatusChip status={r.status} review={r.review} />{r.healed && tag("iyileştirildi")}{r.quarantined && tag("karantina")}
         {r.precondition && tag("ön koşul")}{r.tries > 1 && tag(`${r.tries}. deneme`)}</>) },
       { text: r.code, node: <Link href={`#/runs/${r.id}`} underline="hover">{`${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`}</Link> },
       { text: r.priority }, { text: r.environment }, { text: r.requested_by }, { text: r.when },

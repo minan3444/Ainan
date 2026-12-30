@@ -74,7 +74,7 @@ function Recent({ runs, onlyFailed, setOnlyFailed, sorting, compare }) {
   const rows = shown.map((r) => ({
     key: r.id,
     cells: [
-      { text: statusText(r.status), node: (<><StatusChip status={r.status} />{r.healed && tag("iyileştirildi")}{r.quarantined && tag("karantina")}
+      { text: statusText(r.status, r.review), node: (<><StatusChip status={r.status} review={r.review} />{r.healed && tag("iyileştirildi")}{r.quarantined && tag("karantina")}
         {r.precondition && tag("ön koşul")}{r.tries > 1 && tag(`${r.tries}. deneme`)}</>) },
       { text: r.code, node: <Link href={`#/runs/${r.id}`} title={`Başlatan: ${r.requested_by}`} underline="hover">{`${r.code} ${r.test} (v${r.version})${r.row ? ` · satır ${r.row}` : ""}`}</Link> },
       { text: r.environment }, { text: r.when }, { text: r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn` },

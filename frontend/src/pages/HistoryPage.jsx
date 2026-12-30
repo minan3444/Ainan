@@ -67,7 +67,7 @@ export default function HistoryPage({ plans, planId, sorting, compare, load, rem
     label: `${item.code} ${item.test}`,
     actions: action("runs", item, `${item.code} ${item.test}`),
     cells: [
-      { text: statusText(item.status), node: <><StatusChip status={item.status} />{item.precondition && <Chip size="small" color="warning" variant="outlined" label="ön koşul" sx={{ ml: 0.5 }} />}</> },
+      { text: statusText(item.status, item.review), node: <><StatusChip status={item.status} review={item.review} />{item.precondition && <Chip size="small" color="warning" variant="outlined" label="ön koşul" sx={{ ml: 0.5 }} />}</> },
       { text: item.code, node: <Link href={`#/runs/${item.id}`} underline="hover">{`${item.code} ${item.test} (v${item.version})${item.row ? ` · satır ${item.row}` : ""}`}</Link> },
       { text: item.priority }, { text: item.environment }, { text: item.requested_by }, { text: item.when },
       { text: item.seconds == null ? "—" : `${item.seconds.toFixed(1)} sn` }, report("runs", item.id),

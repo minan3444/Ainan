@@ -86,14 +86,23 @@ function Step({ id, step: s, canDesign, ai, api }) {
 }
 
 export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, refresh }) {
+  const [approveError, attempt] = useAttempt();
+  const approve = attempt(async () => { await api(`/runs/${id}/review`, "POST"); refresh(); });
   return (
     <>
       <Header title={`${run.code} · ${run.test} (v${run.version})`}>
-        <StatusChip status={run.status} className="badge" />
+        <StatusChip status={run.status} review={run.review} className="badge" />
         {!["queued", "running"].includes(run.status) && <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>}
       </Header>
       <Typography color="text.secondary">{meta}</Typography>
       {run.error && <Alert severity="error">{run.error}</Alert>}
+      {run.review && (
+        <Alert severity="warning" action={canDesign && <Button color="inherit" size="small" onClick={approve}>Kontrol ettim, onayla</Button>}>
+          Bir öğe yedek seçiciyle bulundu. Aşağıdaki adımda doğru öğeye gidildiğini kontrol edin.
+        </Alert>
+      )}
+      {run.reviewed_by && <Typography color="text.secondary">{`İyileştirmeyi ${run.reviewed_by} kontrol edip onayladı.`}</Typography>}
+      {approveError}
       <Cause id={id} run={run} canDesign={canDesign} api={api} refresh={refresh} />
       {failedStatus(run.status) && ai && canDesign && <Explain id={id} api={api} />}
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}

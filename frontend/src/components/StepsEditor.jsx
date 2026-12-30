@@ -21,7 +21,7 @@ const parseHeaders = (text) => Object.fromEntries(text.split("\n").filter((line)
   return at < 0 ? [line.trim(), ""] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
 }));
 
-function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pick, tools }) {
+function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replace, pick, tools }) {
   const n = index + 1;
   const input = (label, value, onInput, hint, extra) => (
     <TextField size="small" value={value ?? ""} placeholder={hint || label} disabled={readOnly} sx={{ flex: 1, minWidth: 150 }}
@@ -96,7 +96,13 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, replace, pic
   return (
     <Box sx={{ ...bar, mb: 1 }}>
       {pick}
-      <Box component="b" sx={{ minWidth: 20, color: "text.secondary" }}>{n}</Box>
+      {readOnly ? <Box component="b" sx={{ minWidth: 20, color: "text.secondary" }}>{n}</Box> : (
+        // Numarayı değiştirmek adımı o sıraya taşır (Enter ya da başka yere tıklayınca).
+        <TextField key={n} size="small" defaultValue={n} title="Sırayı değiştirmek için yeni numarayı yazın" sx={{ width: 52 }}
+          onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }}
+          onBlur={(e) => { const to = Math.trunc(Number(e.target.value)); if (to >= 1 && to !== n) move(index, to - 1); else e.target.value = n; }}
+          slotProps={{ htmlInput: { "aria-label": `${n}. adımın sırası`, inputMode: "numeric", style: { textAlign: "center" } } }} />
+      )}
       {choose("Eylem", actions, step.action, (action) => replace(kit.newStep(action, blocks)))}
       {fields()}
       {tools}
@@ -109,7 +115,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
   const [chosen, setChosen] = useState([]);
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
-  const move = (from, to) => { steps.splice(to, 0, ...steps.splice(from, 1)); update(); };
+  const move = (from, to) => { steps.splice(Math.min(to, steps.length - 1), 0, ...steps.splice(from, 1)); update(); };
   const add = (step) => { steps.push(step); update(); };
   const share = async () => {
     try {
@@ -130,7 +136,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
   return (
     <div>
       {steps.map((step, i) => (
-        <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update}
+        <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update} move={move}
           replace={(next) => { steps[i] = next; }}
           pick={shareable && !readOnly && step.action !== "use" && (
             <Checkbox size="small" checked={chosen.includes(step)} slotProps={{ input: { "aria-label": `${i + 1}. adımı seç` } }}
@@ -138,8 +144,6 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
           )}
           tools={!readOnly && (
             <Box sx={{ ml: "auto", whiteSpace: "nowrap" }}>
-              {tool(`${i + 1}. adımı yukarı al`, "↑", () => i && move(i, i - 1))}
-              {tool(`${i + 1}. adımı aşağı al`, "↓", () => i < steps.length - 1 && move(i, i + 1))}
               {tool(`${i + 1}. adımı sil`, "✕", () => { steps.splice(i, 1); setChosen(chosen.filter((s) => s !== step)); update(); })}
             </Box>
           )} />

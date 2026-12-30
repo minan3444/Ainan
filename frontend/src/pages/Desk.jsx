@@ -115,7 +115,7 @@ function Recent({ runs }) {
               return (
                 <TableRow key={r.id} hover>
                   <TableCell><Link href={`#/runs/${r.id}`} underline="hover">{`${r.code} ${r.test}${r.row ? ` · satır ${r.row}` : ""}`}</Link></TableCell>
-                  <TableCell><StatusChip status={r.status} /></TableCell>
+                  <TableCell><StatusChip status={r.status} review={r.review} /></TableCell>
                   <TableCell>{r.environment}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{new Date(r.created_at).toLocaleString("tr-TR")}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{r.seconds == null ? "—" : `${r.seconds.toFixed(1)} sn`}</TableCell>
