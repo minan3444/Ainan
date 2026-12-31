@@ -10,6 +10,8 @@ from sqlalchemy import exists, false, func, not_, select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.ops import report
+from app.adapters.ops.config import Config
+from app.adapters.running import agents
 from app.adapters.persistence import planning
 from app.adapters.persistence import library
 from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
@@ -93,7 +95,7 @@ class SuiteRun(BaseModel):
     browser: Browser = ""
 
 
-def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRouter:
+def router(db: sessionmaker, require: Callable, run_summary: Callable, config: Config) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     def write(action, *args):
@@ -254,7 +256,10 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             if page:
                 page = min(page, max(1, -(-found // PAGE_SIZE)))
                 query = query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+            waiting = session.scalars(select(Run).where(Run.batch_id == batch_id, Run.status == "queued",
+                                                        Run.browser.is_not(None))).all()
             return {**batch_summary(session, batch), "found": found, "page": page,
+                    "browser_warning": agents.browser_warning(session, config, waiting),
                     "runs": [run_summary(r) for r in session.scalars(query)]}
 
     @routes.get("/batches/{batch_id}/junit.xml")

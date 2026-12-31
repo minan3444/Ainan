@@ -13,6 +13,7 @@ from app.adapters.ops import report
 from app.adapters.ops.config import Config
 from app.adapters.persistence import planning as batches, repository, retention
 from app.adapters.persistence.db import Batch, Run, User
+from app.adapters.running import agents
 from app.adapters.running.runners import checks
 from app.api.views import Browser, needs_review, run_summary
 from app.domain.failure import CAUSES, likely_cause
@@ -53,7 +54,8 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
             cause = likely_cause(run.status, [run.error, *(s.error for s in run.steps if not s.passed)],
                                  run.tries)
             return {**run_summary(run), "error": run.error, "cause": run.cause or cause,
-                    "cause_by_user": bool(run.cause), "causes": list(CAUSES), "steps": [
+                    "cause_by_user": bool(run.cause), "causes": list(CAUSES),
+                    "browser_warning": agents.browser_warning(session, config, [run]), "steps": [
                 {"number": s.number, "description": s.description, "passed": s.passed,
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
                  "evidence": s.evidence, "can_suggest": bool(not s.passed and s.page and s.target)}

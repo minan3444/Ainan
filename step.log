@@ -152,3 +152,4 @@
 [31.12] 148 Tarayici secimi inceleme duzeltmeleri: kuru kosum ortam tarayicisinda, eslesmesiz ortam tarayicisi kullanilmaz, raporda makine yetenekleri, bekleme nedeni yazilir | test_browser_choice, tam paket | Claude
 [31.12] 149 Denenmemis ozellikler icin adim adim elle testler eklendi (fonksiyonel-testler.xlsx F-149..F-162); kod degismedi.
 [31.12] 150 Test siniri 2000 -> 10000 (SQL Server 2100 parametre siniri icin among()); MySQL uzun sutunlar (0034); 16 makine ve 2150 test olcek testi.
+[31.12] 151 Istenen tarayici hicbir makinede yoksa kosum ve toplu kosum sayfalarinda uyari | test_browser_choice, planning, agents, scale: 21 gecti

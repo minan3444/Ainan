@@ -1,8 +1,11 @@
 """Tarayıcı seçimi: koşum > ortam > makine; iş yalnız o tarayıcının kurulu olduğu makineye gider."""
 from types import SimpleNamespace
 
+from sqlalchemy import select
+
 from app.adapters.ops.config import load_config
 from app.adapters.persistence import repository
+from app.adapters.persistence.db import Agent
 from app.adapters.running import browsers
 from app.adapters.running.runners.web import WebRunner
 from test_data_reports import make_plan
@@ -65,3 +68,24 @@ def test_runner_opens_branded_browser_and_machine_lists_it(tmp_path, monkeypatch
     for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
         monkeypatch.setenv(key, str(tmp_path))
     assert browsers.installed() == ["chrome"]
+
+
+def test_warning_when_no_machine_has_the_browser(app, db, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(browsers, "installed", lambda: ["chrome"])
+    admin = client(app, "admin")
+    make_plan(admin)
+
+    def warning(browser):
+        test_id = admin.get("/api/tests").json()[0]["id"]
+        reply = admin.post("/api/runs", json={"test_id": test_id, "environment_id": 1, "browser": browser}).json()
+        path = f"/api/batches/{reply['batch_id']}" if reply["batch_id"] else f"/api/runs/{reply['id']}"
+        return admin.get(path).json()["browser_warning"]
+
+    assert warning("chrome") == ""   # sunucunun kendisinde var
+    assert "Edge kurulu bir makine" in warning("msedge")
+    token = admin.post("/api/agents", json={"name": "vm1", "kind": "agent"}).json()["token"]
+    admin.post("/api/agent/poll", json={"browsers": []}, headers={"authorization": f"Bearer {token}", "x-requested-with": "tap"})
+    assert "Edge" in warning("msedge")
+    with db.begin() as session:
+        session.scalar(select(Agent).where(Agent.name == "vm1")).platforms = "web,msedge"
+    assert warning("msedge") == ""

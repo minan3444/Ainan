@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.access import audit
 from app.adapters.persistence import library, repository
+from app.adapters.running import browsers as local
 from app.adapters.persistence.db import Agent, Locator, Project, Run, now
 from app.adapters.ops.config import Config
 from app.domain.model import StepResult
@@ -21,6 +22,7 @@ AGENT, PIPELINE = "agent", "pipeline"
 PIPELINE_DAYS = 365
 PNG = b"\x89PNG\r\n\x1a\n"
 MAX_IMAGE = 5_000_000
+BROWSER_NAMES = {"chrome": "Chrome", "msedge": "Edge"}
 
 
 def _hash(token: str) -> str:
@@ -75,6 +77,23 @@ def targets(db: Session) -> list[str]:
 def check_target(db: Session, target: str) -> None:
     if target and target not in targets(db):
         raise ValueError(f"makine veya grup yok: {target}")
+
+
+def browser_warning(db: Session, config: Config, runs: list[Run]) -> str:
+    """Sırada bekleyen koşumun istediği tarayıcı hiçbir makinede yoksa uyarı metni."""
+    wanted = {(run.browser, run.target or "") for run in runs if run.status == "queued" and run.browser}
+    if not wanted:
+        return ""
+    machines = db.scalars(select(Agent).where(Agent.kind == AGENT, Agent.active)).all()
+    here = local.installed() if config.server_runs else []
+    missing = sorted({BROWSER_NAMES[browser] for browser, target in wanted
+                      if not (not target and browser in here)
+                      and not any(target in ("", a.name, a.group) and browser in (a.platforms or "").split(",")
+                                  for a in machines)})
+    if not missing:
+        return ""
+    return (f"{', '.join(missing)} kurulu bir makine bulunamadı; bu koşumlar bekliyor. "
+            "Tarayıcıyı bir makineye kurun veya koşumu durdurup başka tarayıcı seçin.")
 
 
 def take_job(db: Session, agent: Agent, config: Config,

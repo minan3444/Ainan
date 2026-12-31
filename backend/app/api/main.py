@@ -85,7 +85,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.include_router(runs.router(db, require, config, artifacts))
     app.include_router(ai_settings.router(db, require, config, vault, provider))
     app.include_router(recording.router(db, require, config, artifacts, app.state.recordings))
-    app.include_router(planning.router(db, require, run_summary))
+    app.include_router(planning.router(db, require, run_summary, config))
     app.include_router(healing.router(db, require, provider))
     app.include_router(drafting.router(db, require, provider, config, artifacts))
     app.include_router(devices.router(db, require, config))

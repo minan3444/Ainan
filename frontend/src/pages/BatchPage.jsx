@@ -1,3 +1,4 @@
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -66,7 +67,7 @@ export default function BatchPage({ id, api, when, line, sorting, compare, canRu
       {batch && <Typography color="text.secondary">{`${batch.total} test · ${line(batch)}`}</Typography>}
       {error}
       {cancelError}
-      {(batch?.runs || []).some((r) => r.status === "queued" && r.browser) && <Typography color="text.secondary">Tarayıcı seçili koşumlar, o tarayıcının kurulu olduğu bir makineyi bekler.</Typography>}
+      {batch?.browser_warning && <Alert severity="warning">{batch.browser_warning}</Alert>}
       <Paper sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 320 }}>
         <Box sx={bar}>
           <TextField size="small" value={view.search} onChange={(e) => filter("search")(e.target.value)} placeholder="Test adı veya TC-00001"

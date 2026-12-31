@@ -115,6 +115,7 @@ export default function RunPage({ id, run, meta, waiting, canDesign, canRun, ai,
       <Cause id={id} run={run} canDesign={canDesign} api={api} refresh={refresh} />
       {run.status === "queued" && run.browser && <Muted>{`${run.browser === "msedge" ? "Edge" : "Chrome"} kurulu bir makine bekleniyor.`}</Muted>}
       {failedStatus(run.status) && ai && canDesign && <Explain id={id} api={api} />}
+      {run.browser_warning && <Alert severity="warning">{run.browser_warning}</Alert>}
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}
       {run.tries > 1 && <Typography color="text.secondary">{`Test ${run.tries} kez denendi; aşağıdaki adımlar son denemenindir.`}</Typography>}
       <Paper sx={{ p: 2, flex: "none" }}>
