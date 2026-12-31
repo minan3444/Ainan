@@ -47,10 +47,10 @@ FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"t
           "assert_enabled": {"target"}, "assert_disabled": {"target"}, "assert_checked": {"target"},
           "assert_unchecked": {"target"}, "assert_value": {"target", "value"},
           "assert_not_text": {"target", "value"}, "assert_count": {"target", "value"}, "assert_title": {"value"},
-          "assert_number": {"target", "value"},
+          "assert_number": {"target", "value"}, "assert_exact_text": {"target", "value"},
           "db_value": {"value"}}  # value: sorgu; source: bağlantı adı; save_as: sonucun değişken adı
 # Sorgudan alınan {{ad}} yalnız bu adımların değerinde kullanılabilir: açıklama ve günlüklere değer sızmaz.
-TAKES_SAVED = ("fill", "select", "assert_text", "assert_not_text", "assert_value", "assert_number")
+TAKES_SAVED = ("fill", "select", "assert_text", "assert_exact_text", "assert_not_text", "assert_value", "assert_number")
 MAX_WAIT_SECONDS = 30
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
@@ -59,7 +59,8 @@ KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End",
 SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
 WEB_ONLY = set(FIELDS) - {"goto", "click", "fill", "press", "back", "swipe", "use",
-                          "assert_visible", "assert_hidden", "assert_text", "db_value"}
+                          "assert_visible", "assert_hidden", "assert_text", "assert_exact_text",
+                          "db_value"}
 IMPACTS = ("minor", "moderate", "serious", "critical")  # erişilebilirlik ihlal düzeyi
 HTTP_ONLY = ("method", "body", "headers", "status")  # yalnız assert_response
 HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")

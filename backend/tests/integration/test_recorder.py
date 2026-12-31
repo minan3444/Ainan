@@ -77,3 +77,16 @@ def test_alt_click_on_numbers_and_repeated_text_checks_the_value(tmp_path):
         assert not run_test(parse_test(source.replace("record.html", "record.html#degisti"), {}), runner,
                             results.append)
     assert [r.passed for r in results] == [True, False]
+
+
+def test_exact_text_does_not_accept_a_part_of_the_text(tmp_path):
+    source = ("name: tam\nsteps:\n"
+              f"  - {{action: goto, url: '{PAGE}'}}\n"
+              "  - {action: assert_exact_text, target: {css: '#t'}, value: '$1692.67'}\n"
+              "  - {action: assert_text, target: {css: '#t'}, value: '1692'}\n"
+              "  - {action: assert_exact_text, target: {css: '#t'}, value: '1692'}\n")
+    config = dataclasses.replace(load_config(), timeout_ms=2000)
+    results = []
+    with WebRunner(config, tmp_path) as runner:
+        assert not run_test(parse_test(source, {}), runner, results.append)
+    assert [r.passed for r in results] == [True, True, True, False]

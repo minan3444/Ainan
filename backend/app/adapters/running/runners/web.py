@@ -293,6 +293,8 @@ class WebRunner(Targets, Inspection):
                 expect(self._find(step.target)).to_have_value(step.value, timeout=self.timeout)
             elif step.action == "assert_not_text":
                 expect(self._find(step.target)).not_to_contain_text(step.value, timeout=self.timeout)
+            elif step.action == "assert_exact_text":  # baştaki, sondaki ve art arda boşluklar sayılmaz
+                expect(self._find(step.target)).to_have_text(step.value, timeout=self.timeout)
             elif step.action == "assert_number":
                 self._expect_amount(self._find(step.target), step.value)
             elif step.action == "assert_count":

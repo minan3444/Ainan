@@ -10,6 +10,7 @@ const ACTIONS = {
   dialog_answer: "Sıradaki uyarı kutusunu yanıtla",
   // doğrulamalar
   assert_visible: "Görünür olmalı", assert_hidden: "Görünmemeli", assert_text: "Metni içermeli",
+  assert_exact_text: "Metin birebir aynı olmalı",
   assert_not_text: "Metni içermemeli", assert_value: "Alanın değeri olmalı", assert_count: "Öğe sayısı olmalı",
   assert_enabled: "Etkin olmalı", assert_disabled: "Pasif olmalı", assert_checked: "İşaretli olmalı",
   assert_unchecked: "İşaretsiz olmalı", assert_dialog: "Uyarı kutusunda yazmalı", assert_title: "Sayfa başlığı içermeli",
@@ -50,7 +51,7 @@ function readableStep(step) {
   const extra = url || (["switch_window", "switch_frame", "dialog_answer"].includes(action) && VALUE_NAMES[value]) || value || "";
   return [ACTIONS[action] || action, [what, extra].filter(Boolean).join(" → ")].filter(Boolean).join(": ");
 }
-const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
+const VALUE_HINT = { fill: "Değer", assert_text: "Değer", assert_exact_text: "Metnin tamamı", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
   drag: "Bırakılacak yerin yazısı", assert_value: "Değer",
   assert_number: "Tutar veya {{ad}}", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
 const TARGETS = { button: "Buton", link: "Bağlantı", label: "Alan (etiketiyle)", combobox: "Açılır liste", checkbox: "Onay kutusu",

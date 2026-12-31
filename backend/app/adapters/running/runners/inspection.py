@@ -62,6 +62,8 @@ class Inspection:
                         expect(self._find(step.target)).to_be_hidden(timeout=self.timeout)
                     elif step.action == "assert_text" and "{{" not in step.value:
                         expect(self._find(step.target)).to_contain_text(step.value, timeout=self.timeout)
+                    elif step.action == "assert_exact_text" and "{{" not in step.value:
+                        expect(self._find(step.target)).to_have_text(step.value, timeout=self.timeout)
                     elif step.target:
                         expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
                     if step.action not in ("back", "swipe", "assert_response"):

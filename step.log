@@ -173,3 +173,4 @@
 [31.12] 169 Test ekraninda Kayit ile doldur dugmesi; ortak adim yok uyarisi acilir pencere; F-178 | ilgili testler gecti
 [31.12] 170 Kayitta Alt+tik rakamli veya tekrar eden yazida metni icermeli adimi uretir (yalniz gorunurluk degere bakmiyordu); F-179 | kayit testleri 5 gecti
 [31.12] 171 Veritabanindan deger alma: Ayarlar > Veritabanlari (kullanici + baglanti, ekip kisiti), db_value ve assert_number adimlari, salt okunur sorgu denetimi, uzak makine sorguyu merkeze sorar; F-180..F-183 | yeni testler gecti, yerel SQL Server 2022 ile denendi
+[31.12] 172 'Metin birebir ayni olmali' adimi (assert_exact_text); 'Metni icermeli' aynen kaldi; F-184 | birebir metin testi ve tam paket calistirildi

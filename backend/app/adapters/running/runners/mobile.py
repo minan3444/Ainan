@@ -200,6 +200,9 @@ class MobileRunner:
                 self._fill(step, element)
             elif step.action == "press":
                 self._element_call(element, "value", {"text": KEYS[step.value]})
+            elif step.action == "assert_exact_text":
+                self._wait(lambda: " ".join((self._element_call(element, "text") or "").split())
+                           == " ".join(step.value.split()), "metin birebir aynı değil")
             elif step.action == "assert_text":
                 self._wait(lambda: step.value in (self._element_call(element, "text") or ""),
                            "beklenen metin yok")
