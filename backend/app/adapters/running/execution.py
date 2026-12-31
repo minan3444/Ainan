@@ -12,7 +12,24 @@ from app.adapters.running.runners.api import ApiRunner
 from app.adapters.running.runners.mobile import MobileRunner
 from app.adapters.running.runners.web import WebRunner
 from app.application.run_test import Cancelled, PreconditionFailed, run_test
-from app.domain.model import StepResult
+from app.domain.model import Step, StepResult, TestCase
+
+
+def _variables(job: dict) -> dict:
+    account = job.get("account")
+    return {**job["variables"], "account_user": account["user"]} if account else job["variables"]
+
+
+def job_test(job: dict) -> TestCase:
+    return parse_test(job["source"], _variables(job), blocks=job["blocks"], row=job["row"])
+
+
+def step_at(test: TestCase, number: int) -> Step:
+    """Koşum sonucundaki adım numarasının adımı (ön koşul, test, temizlik sırasıyla)."""
+    steps = [*test.setup, *test.steps, *test.teardown]
+    if not 1 <= number <= len(steps):
+        raise ValueError("adım bulunamadı")
+    return steps[number - 1]
 
 
 @contextmanager
@@ -32,17 +49,16 @@ def open_runner(config: Config, platform: str, folder: Path, known: dict | None 
 
 
 def execute(job: dict, config: Config, folder: Path,
-            on_step: Callable[[StepResult], bool | None]) -> tuple[str, str | None, dict, int]:
+            on_step: Callable[[StepResult], bool | None],
+            query: Callable[[int, Step], str] | None = None) -> tuple[str, str | None, dict, int]:
     """job: source, variables, blocks, row, known, account. Döner: (durum, hata, öğrenilen bulucular, deneme sayısı). Kalan test retries kadar
     baştan denenir; hata (error) tekrar denenmez.
 
     İzinli adresler ve gizli değerler koşan makinenin kendi ayarından gelir.
     """
     try:
-        account, variables = job.get("account"), job["variables"]
-        if account:
-            variables = {**variables, "account_user": account["user"]}
-        test = parse_test(job["source"], variables, blocks=job["blocks"], row=job["row"])
+        account, test = job.get("account"), job_test(job)
+        variables = _variables(job)
         if test.account and not account:
             raise ValueError(f"tanımsız test hesabı havuzu: {test.account} (config/tap.yaml: accounts)")
         local = dataclasses.replace(config, variables=variables)
@@ -51,7 +67,7 @@ def execute(job: dict, config: Config, folder: Path,
         for tries in range(1, config.retries + 2):
             with open_runner(local, test.platform, folder, job["known"], job.get("team", 0),
                              job.get("visible", False)) as runner:
-                passed = run_test(test, runner, on_step)
+                passed = run_test(test, runner, on_step, query)
             if passed:
                 break
     except Cancelled:

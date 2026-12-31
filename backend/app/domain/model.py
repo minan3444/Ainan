@@ -4,7 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.domain.values import SECRET
+from app.domain.data_checks import check_read_only
+from app.domain.values import SECRET, VARIABLE
 
 
 class Strict(BaseModel):
@@ -45,7 +46,11 @@ FIELDS = {"goto": {"url"}, "click": {"target"}, "hover": {"target"}, "fill": {"t
           "dialog_answer": {"value"}, "assert_dialog": {"value"},
           "assert_enabled": {"target"}, "assert_disabled": {"target"}, "assert_checked": {"target"},
           "assert_unchecked": {"target"}, "assert_value": {"target", "value"},
-          "assert_not_text": {"target", "value"}, "assert_count": {"target", "value"}, "assert_title": {"value"}}
+          "assert_not_text": {"target", "value"}, "assert_count": {"target", "value"}, "assert_title": {"value"},
+          "assert_number": {"target", "value"},
+          "db_value": {"value"}}  # value: sorgu; source: bağlantı adı; save_as: sonucun değişken adı
+# Sorgudan alınan {{ad}} yalnız bu adımların değerinde kullanılabilir: açıklama ve günlüklere değer sızmaz.
+TAKES_SAVED = ("fill", "select", "assert_text", "assert_not_text", "assert_value", "assert_number")
 MAX_WAIT_SECONDS = 30
 KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End", "PageUp", "PageDown",
         "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight")
@@ -54,7 +59,7 @@ KEYS = ("Enter", "Tab", "Escape", "Space", "Backspace", "Delete", "Home", "End",
 SWIPES = ("up", "down", "left", "right")
 # Mobilde karşılığı olmayanlar senaryo kaydedilirken reddedilir, koşumda değil.
 WEB_ONLY = set(FIELDS) - {"goto", "click", "fill", "press", "back", "swipe", "use",
-                          "assert_visible", "assert_hidden", "assert_text"}
+                          "assert_visible", "assert_hidden", "assert_text", "db_value"}
 IMPACTS = ("minor", "moderate", "serious", "critical")  # erişilebilirlik ihlal düzeyi
 HTTP_ONLY = ("method", "body", "headers", "status")  # yalnız assert_response
 HEADER_NAME = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -74,6 +79,8 @@ class Step(Strict):
     status: int | None = Field(default=None, ge=100, le=599)                # beklenen kod, boşsa 200
     optional: bool = False  # öğe yoksa atla (ör. her zaman çıkmayan açılır pencere)
     close_popups: bool = False  # goto: sayfada açılır pencere çıkarsa kapat
+    source: str | None = Field(default=None, max_length=60)           # db_value: veritabanı bağlantısı
+    save_as: str | None = Field(default=None, pattern=r"^[A-Za-z_]\w{0,39}$")  # db_value: {{ad}}
 
     @model_validator(mode="after")
     def fields_match_action(self):
@@ -85,6 +92,12 @@ class Step(Strict):
             raise ValueError(f"{self.action}: {', '.join(HTTP_ONLY)} yalnız assert_response içindir")
         if needed != given:
             raise ValueError(f"{self.action}: gerekli alanlar {sorted(needed)}, verilen {sorted(given)}")
+        if self.action == "db_value":
+            if not self.source or not self.save_as:
+                raise ValueError("db_value: veritabanı bağlantısı (source) ve değişken adı (save_as) gerekli")
+            check_read_only(self.value)
+        elif self.source or self.save_as:
+            raise ValueError("source ve save_as yalnız db_value içindir")
         for name, value in (self.headers or {}).items():
             if not HEADER_NAME.fullmatch(name) or name.lower() in ("host", "content-length"):
                 raise ValueError(f"başlık adı geçersiz: {name[:64]}")
@@ -133,6 +146,24 @@ class TestCase(Strict):
     teardown: list[Step] = []  # test geçse de kalsa da çalışır; sonucu değiştirmez
     # Her satır ayrı bir koşumdur; sütun adları adımlarda {{ad}} olarak kullanılır.
     data: list[dict[str, str]] = Field(default=[], max_length=200)
+
+    @model_validator(mode="after")
+    def saved_values_are_defined_first(self):
+        steps = [*self.setup, *self.steps, *self.teardown]
+        names = {step.save_as for step in steps if step.save_as}
+        known: set[str] = set()
+        for step in steps:
+            texts = [step.url, step.body, step.target and step.target.describe(), *(step.headers or {}).values()]
+            if any(names & set(VARIABLE.findall(text)) for text in texts if text):
+                raise ValueError("sorgudan alınan değer yalnız değer alanında kullanılabilir")
+            used = names & set(VARIABLE.findall(step.value or ""))
+            if used and step.action not in TAKES_SAVED:
+                raise ValueError(f"{step.action}: sorgudan alınan değer bu adımda kullanılamaz")
+            if used - known:
+                raise ValueError(f"{{{{{sorted(used - known)[0]}}}}} henüz alınmadı: sorgu adımını öne taşıyın")
+            if step.save_as:
+                known.add(step.save_as)
+        return self
 
     @field_validator("data", mode="before")
     @classmethod

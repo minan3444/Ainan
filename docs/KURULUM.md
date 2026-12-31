@@ -242,3 +242,31 @@ Uzak koşum makineleri kendi `tap.yaml` listesini kullanır. Banka kurulumunda b
 Anahtar ve parolalar veritabanında şifreli durur ve ekranda bir daha gösterilmez. `config/tap.yaml` içinde `ldap` veya
 `notify.smtp` bölümü varsa ekrandaki ayar yerine o kullanılır. Gerçek sunucularla henüz denenmedi.
 
+## Testte veritabanından değer alma
+
+**1. Salt okunur kullanıcı (veritabanı yöneticisi yapar).** SQL Server örneği (parolayı kendiniz belirleyin):
+```sql
+CREATE LOGIN ainan_okuyucu WITH PASSWORD = '<güçlü parola>';
+USE kredi;
+CREATE USER ainan_okuyucu FOR LOGIN ainan_okuyucu;
+ALTER ROLE db_datareader ADD MEMBER ainan_okuyucu;
+```
+SQL kullanıcısıyla giriş için sunucuda "SQL Server ve Windows kimlik doğrulaması" (karışık mod) açık olmalıdır.
+Kullanıcı seçilmezse SQL Server'a **sunucuyu çalıştıran Windows hesabıyla** bağlanılır; o hesabın yetkisi
+geniş olabileceğinden salt okunur bir kullanıcı tercih edin.
+
+**2. Ayarlar → Veritabanları** (yalnız yönetici): önce veritabanı kullanıcısı (parola şifreli saklanır, geri
+okunmaz), sonra bağlantılar. Bağlantıyı hangi ekiplerin kullanacağı seçilir. **Dene** düğmesi bağlantıyı sınar.
+
+**3. Testte:** "Veritabanından değer al" adımında bağlantı, `SELECT` sorgusu ve değişken adı yazılır; sonraki
+adımların **değer** alanında `{{ad}}` kullanılır. Tutarlar için "Tutar eşit olmalı" ("1.692,67 TL" = 1692.67).
+
+**Kurallar ve sınırlar**
+- Tutarda yalnız eksi işareti ve parantez eksi sayılır; "(B)" gibi borç harfleri okunmaz. Tek ayraçtan sonra üç
+  rakam binlik sayılır ("125,500" = 125500).
+- Sorgu tek satır ve tek sütun döndürmelidir; yalnız `SELECT` / `WITH`. Asıl koruma kullanıcının yalnız okuma
+  yetkisidir; program ayrıca yazma komutlarını reddeder ve her sorguyu geri alır.
+- Sorgudan gelen değer koşum kaydına ve loglara yazılmaz. Ekranda zaten görünen değer ekran görüntüsünde kalabilir.
+- Sorguyu merkez sunucu çalıştırır; uzak koşum makinesi veritabanına bağlanmaz.
+- Desteklenen: SQL Server (ODBC Driver 17 veya 18) ve PostgreSQL. Oracle henüz yok.
+- `tap run <dosya>` komut satırı koşumunda veritabanı adımı çalışmaz; testi ekrandan veya plandan koşun.

@@ -318,6 +318,28 @@ class Integration(Base):
     options: Mapped[dict | None] = mapped_column(JsonText, nullable=True)  # gizli olmayan ek alanlar
 
 
+class DbAccount(Base):
+    """Testlerin sorgu çalıştırdığı veritabanı kullanıcısı; parola bir kez girilir, birçok bağlantı kullanır."""
+    __tablename__ = "db_accounts"
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(60), unique=True)
+    username: Mapped[str] = mapped_column(Unicode(100))
+    secret: Mapped[str] = mapped_column(UnicodeText)  # şifreli
+
+
+class DbConnection(Base):
+    __tablename__ = "db_connections"
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(60), unique=True)
+    kind: Mapped[str] = mapped_column(Unicode(16))  # mssql | postgresql
+    host: Mapped[str] = mapped_column(Unicode(200))
+    port: Mapped[int | None] = mapped_column(nullable=True)
+    database: Mapped[str] = mapped_column(Unicode(128))
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("db_accounts.id"), nullable=True)  # boş: Windows kimliği
+    verify: Mapped[bool] = mapped_column(default=True, server_default=true())  # sunucu sertifikası doğrulansın
+    teams: Mapped[list | None] = mapped_column(LongJson, nullable=True)  # ekip kimlikleri; boş: tüm ekipler
+
+
 class AllowedHost(Base):
     """Arayüzden izin verilen sunucu (dosyadaki listeye ek)."""
     __tablename__ = "allowed_hosts"

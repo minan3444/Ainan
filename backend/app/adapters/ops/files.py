@@ -53,6 +53,13 @@ def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
         if not 0 <= row < len(rows) or not isinstance(rows[row], dict):
             raise ValueError("veri satırı bulunamadı")
         variables = {**variables, **{str(k): str(v) for k, v in rows[row].items()}}
+    # Sorgudan alınacak değerler koşum sırasında yerine konur: burada {{ad}} olarak kalır.
+    for section in ("setup", "steps", "teardown"):
+        for step in data.get(section) if isinstance(data.get(section), list) else []:
+            if isinstance(step, dict) and isinstance(name := step.get("save_as"), str):
+                if variables.get(name, "{{" + name + "}}") != "{{" + name + "}}":
+                    raise ValueError(f"'{name}' hem değişken (ortam / test verisi) hem sorgu değişkeni; adını değiştirin")
+                variables = {**variables, name: "{{" + name + "}}"}
     data = render(data, variables)
     if rows is not None:
         data["data"] = rows

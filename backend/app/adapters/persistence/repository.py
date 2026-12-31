@@ -1,4 +1,5 @@
 """Test kaydetme ve koşum kuyruğu."""
+import re
 import uuid
 from datetime import date, timedelta
 
@@ -33,7 +34,8 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
     blocks = library.block_steps(db, team)
     used = str(expand(load_yaml(source), blocks))
     placeholders = {name: "x" for name in VARIABLE.findall(used)}
-    case = parse_test(source, placeholders, blocks=blocks)
+    saved = set(re.findall(r"""save_as['"]?\s*:\s*['"]?([A-Za-z_]\w*)""", used))
+    case = parse_test(source, {k: v for k, v in placeholders.items() if k not in saved}, blocks=blocks)
     if test_id is None:
         test = Test(project_id=team, name=case.name)
         db.add(test)

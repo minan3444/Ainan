@@ -64,7 +64,8 @@ def run_plan(name: str, junit: Path | None) -> int:
     db, config = connect(common.database_url()), common.load_config()
     db.configure(info={"four_eyes": config.four_eyes})
     registry = plugins.load(common.ROOT / "plugins", config.plugins)
-    config = integrations.connect_events(db, config, Vault(common.ROOT / "data" / "master.key"), registry)
+    vault = Vault(common.ROOT / "data" / "master.key")
+    config = integrations.connect_events(db, config, vault, registry)
     with db.begin() as session:
         found = session.scalars(select(Plan).where(Plan.name == name)).all()
         if len(found) > 1:
@@ -79,7 +80,7 @@ def run_plan(name: str, junit: Path | None) -> int:
         batch, not_run = queued.id, list(queued.skipped or [])
     idle_since = time.monotonic()
     while True:
-        while run_one(db, config, common.ROOT / "artifacts", registry):
+        while run_one(db, config, common.ROOT / "artifacts", registry, vault):
             idle_since = time.monotonic()
         with db.begin() as session:  # başka bir worker'ın aldığı işleri bekle
             statuses = session.scalars(select(Run.status).where(Run.batch_id == batch)).all()

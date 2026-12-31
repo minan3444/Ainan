@@ -11,6 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
+from app.adapters.access.vault import Vault
+from app.adapters.persistence import datasources
 from app.adapters.access import scope
 from app.adapters.connectors import notify, plugins
 from app.adapters.ops import report
@@ -60,12 +62,19 @@ class FinishBody(BaseModel):
     tries: int = Field(default=1, ge=1, le=4)
 
 
+class QueryBody(BaseModel):
+    number: int = Field(ge=1, le=10_000)
+    source: str = Field(max_length=60)
+    value: str = Field(max_length=20_000)
+
+
 class PipelineRun(BaseModel):
     plan: str = Field(min_length=1, max_length=100)
 
 
 def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
-           registry: Registry | None = None, recordings: Store | None = None) -> APIRouter:
+           registry: Registry | None = None, recordings: Store | None = None,
+           vault: Vault | None = None) -> APIRouter:
     routes = APIRouter(prefix="/api")
 
     def bearer(kind: str):
@@ -154,6 +163,14 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         result = StepResult(**body.model_dump(exclude={"image"}))
         cancel = act(agents.save_step, agent, job, result, image, artifacts)
         return {"ok": True, "cancel": cancel}
+
+    @routes.post("/agent/jobs/{job}/query")
+    def query(job: str, body: QueryBody, agent: Agent = bearer(agents.AGENT)):
+        team, source, sql = act(agents.query_of, agent, job, body.number, body.source, body.value, config)
+        try:
+            return {"value": datasources.query(db, vault, team, source, sql)}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
 
     @routes.post("/agent/jobs/{job}/finish")
     def finish(job: str, body: FinishBody, agent: Agent = bearer(agents.AGENT)):

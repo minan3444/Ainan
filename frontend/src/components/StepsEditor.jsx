@@ -66,6 +66,15 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replac
           {optional("status", "Durum kodu", "200", Number)}
           {optional("value", "Yanıtta geçmeli", "Yanıtta geçmeli")}</>);
       case "swipe": return choose("Yön", kit.SWIPES, step.value, set("value"));
+      case "db_value": {
+        // Listede olmayan (başka ekibin ya da silinmiş) bağlantı adı görünür kalır.
+        const names = !step.source || kit.sources.includes(step.source) ? kit.sources : [...kit.sources, step.source];
+        return (<>
+          {choose("Veritabanı", [["", names.length ? "Bağlantı seçin" : "Tanımlı bağlantı yok"], ...names.map((x) => [x, x])], step.source, set("source"))}
+          {input("Sorgu", step.value, set("value"), "SELECT bakiye FROM hesap WHERE hesap_no = '12345'", { multiline: true, sx: { flex: "3 1 320px" } })}
+          {input("Değişken adı", step.save_as, set("save_as"), "Değişken adı (ör. bakiye)")}
+        </>);
+      }
       case "use": return choose("Blok", blocks.map((b) => [b.name, b.name]), step.value, set("value"));
       default: {
         const kind = kit.targetKind(step.target);

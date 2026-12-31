@@ -14,7 +14,8 @@ const ACTIONS = {
   assert_enabled: "Etkin olmalı", assert_disabled: "Pasif olmalı", assert_checked: "İşaretli olmalı",
   assert_unchecked: "İşaretsiz olmalı", assert_dialog: "Uyarı kutusunda yazmalı", assert_title: "Sayfa başlığı içermeli",
   assert_url: "Adres içermeli", assert_response: "API yanıtı doğru olmalı", assert_screenshot: "Görüntü aynı olmalı",
-  assert_accessible: "Erişilebilirlik uygun olmalı", use: "Ortak adım kullan" };
+  assert_accessible: "Erişilebilirlik uygun olmalı", assert_number: "Tutar eşit olmalı",
+  db_value: "Veritabanından değer al", use: "Ortak adım kullan" };
 // yalnız değer isteyen / hiçbir alan istemeyen adımlar
 const VALUE_ONLY = { wait: "Kaç saniye (1-30)", switch_window: "new (yeni), main (ilk) veya adresin / başlığın parçası",
   switch_frame: "iframe CSS seçicisi veya main", assert_dialog: "Uyarı kutusundaki yazı", assert_title: "Başlığın içereceği metin",
@@ -45,11 +46,13 @@ function readableStep(step) {
     what = TARGET_NOUN[kind] ? `“${name}” ${TARGET_NOUN[kind]}` : `${kind}: ${name}`;
     if (target.nth != null && target.nth !== "") what += ` (sıra ${target.nth})`;
   }
+  if (action === "db_value") return [ACTIONS[action], step.source && `${step.source} → {{${step.save_as}}}`].filter(Boolean).join(": ");
   const extra = url || (["switch_window", "switch_frame", "dialog_answer"].includes(action) && VALUE_NAMES[value]) || value || "";
   return [ACTIONS[action] || action, [what, extra].filter(Boolean).join(" → ")].filter(Boolean).join(": ");
 }
 const VALUE_HINT = { fill: "Değer", assert_text: "Değer", select: "Seçenek adı", upload: "Dosya yolu (izinli klasörde)",
-  drag: "Bırakılacak yerin yazısı", assert_value: "Değer", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
+  drag: "Bırakılacak yerin yazısı", assert_value: "Değer",
+  assert_number: "Tutar veya {{ad}}", assert_not_text: "Geçmemesi gereken metin", assert_count: "Sayı" };
 const TARGETS = { button: "Buton", link: "Bağlantı", label: "Alan (etiketiyle)", combobox: "Açılır liste", checkbox: "Onay kutusu",
   radio: "Radyo buton", tab: "Sekme", menuitem: "Menü öğesi", text: "Yazı", test_id: "Test kimliği", css: "CSS seçici", role: "Başka rol" };
 // Kendi adıyla listelenen roller; öğe, ekranda görünen adıyla bulunur.
@@ -69,6 +72,7 @@ function newStep(action, blocks) {
   if (action === "dialog_answer") return { action, value: "accept" };
   if (action === "assert_response") return { action, url: "{{base_url}}" };
   if (action === "swipe") return { action, value: "up" };
+  if (action === "db_value") return { action, source: "", value: "", save_as: "" };
   const labelled = ["fill", "select", "upload", "check", "uncheck", "assert_value", "assert_checked", "assert_unchecked"];
   const step = { action, target: labelled.includes(action) ? { label: "" } : { role: "button" } };
   if (action === "press") step.value = "Enter";
@@ -96,6 +100,7 @@ function startProject(projects, testCase) {
 }
 
 async function editorPage(id) {
+  const sources = can("designer") ? await api("/data-sources/names") : [];
   const [test, blocks, projects, environments] = await Promise.all([
     id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : api(`/tests/${id}`),
     api("/blocks"), api("/projects"), api("/environments")]);
@@ -109,16 +114,17 @@ async function editorPage(id) {
   return mountPage("editor", {
     id, test, blocks, projects, environments, readOnly, loaded, initialProject: project,
     canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), canRecord: !readOnly && has("recording"), unsavedStart, team: test.team_id || Number(selectedTeam()) || null,
-    kit: STEP_KIT, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
+    kit: { ...STEP_KIT, sources }, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
   });
 }
 
 async function blocksPage(id) {
   const blocks = await api("/blocks");
+  const sources = can("designer") ? await api("/data-sources/names") : [];
   const current = blocks.find((b) => String(b.id) === id);
   return mountPage("blocks", {
     blocks: blocks.map((b) => ({ ...b, team: teamName(b.team_id) })), current,
-    steps: current ? structuredClone(current.steps) : [], kit: STEP_KIT, api,
+    steps: current ? structuredClone(current.steps) : [], kit: { ...STEP_KIT, sources }, api,
     onSave: (name, steps) => saveItem("blocks", current)({ name, steps }),
   });
 }

@@ -65,6 +65,13 @@ def run_next(api: httpx.Client, config: Config, work_dir: Path, recording: bool 
         body = {**result.model_dump(exclude={"screenshot"}), "image": image}
         return api.post(f"{base}/steps", json=body).raise_for_status().json().get("cancel")
 
+    def query(number, step):
+        body = {"number": number, "source": step.source, "value": step.value}
+        reply = api.post(f"{base}/query", json=body, timeout=60)  # bağlanma + sorgu süresinden uzun
+        if reply.status_code == 422:
+            raise ValueError(reply.json()["detail"])
+        return reply.raise_for_status().json()["value"]
+
     done = threading.Event()
 
     def heartbeat():
@@ -77,7 +84,7 @@ def run_next(api: httpx.Client, config: Config, work_dir: Path, recording: bool 
     beat = threading.Thread(target=heartbeat, daemon=True)
     beat.start()
     try:
-        status, error, learned, tries = execute(job, config, folder, send_step)
+        status, error, learned, tries = execute(job, config, folder, send_step, query)
         api.post(f"{base}/finish", json={"status": status, "error": error,
                                          "learned": learned, "tries": tries}).raise_for_status()
         log.info("agent_job_finished", extra={"data": {"job": job["id"], "status": status}})

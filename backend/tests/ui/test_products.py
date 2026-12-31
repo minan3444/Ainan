@@ -1,4 +1,5 @@
 """Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
+from pathlib import Path
 import os
 import re
 import time
@@ -437,5 +438,62 @@ def test_record_fill_adds_the_recorded_steps_in_the_editor(server, db, monkeypat
         page.get_by_role("button", name="Kayıt ile doldur").click()  # eski kayıt bırakıldı: yenisi başlar
         expect(page.get_by_text("Tarayıcı açıldı")).to_be_visible()
         page.get_by_role("button", name="Vazgeç").click()
+        assert not errors
+        browser.close()
+
+
+def test_database_settings_and_query_step(server, db, tmp_path):  # noqa: F811
+    shots = Path(os.environ.get("AINAN_EKRAN") or tmp_path)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.goto(f"{server}/#/settings/databases")
+        page.get_by_role("button", name="1. Veritabanı kullanıcısı ekle").click()
+        page.get_by_label("Kullanıcı tanım adı").fill("Test okuyucu")
+        page.get_by_label("Veritabanı kullanıcı adı").fill("ro_user")
+        page.get_by_label("Veritabanı parolası").fill("db-parolasi-123")
+        page.screenshot(path=shots / "1-kullanici.png")
+        page.get_by_role("button", name="Veritabanı kullanıcısı ekle", exact=True).click()
+        expect(page.get_by_text("Veritabanı kullanıcısı kaydedildi")).to_be_visible()
+        page.get_by_role("button", name="Tamam").click()
+        page.get_by_role("button", name="2. Bağlantı ekle").click()
+        page.get_by_label("Bağlantı adı").fill("Kredi Test")
+        page.get_by_label("Sunucu", exact=True).fill("dbtest.kurum.local")
+        page.get_by_label("Veritabanı", exact=True).fill("kredi")
+        page.get_by_label("Veritabanı kullanıcısı", exact=True).select_option(label="Test okuyucu")
+        page.screenshot(path=shots / "2-baglanti.png")
+        page.get_by_role("button", name="Bağlantı ekle", exact=True).click()
+        expect(page.get_by_text("Bağlantı kaydedildi")).to_be_visible()
+        page.get_by_role("button", name="Tamam").click()
+        expect(page.get_by_role("cell", name="Kredi Test", exact=True)).to_be_visible()
+        assert "db-parolasi-123" not in page.content()
+        page.screenshot(path=shots / "3-liste.png", full_page=True)
+
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Eylem 2").select_option("db_value")
+        page.get_by_label("Veritabanı 2").select_option("Kredi Test")
+        page.get_by_label("Sorgu 2").fill("SELECT bakiye FROM hesap WHERE no = 1")
+        page.get_by_label("Değişken adı 2").fill("bakiye")
+        page.get_by_role("button", name="+ Adım ekle").nth(1).click()
+        page.get_by_label("Eylem 3").select_option("assert_number")
+        page.get_by_label("Öğe türü 3").select_option("css")
+        page.get_by_label("Öğe 3").fill("#bakiye")
+        page.get_by_label("Değer 3").fill("{{bakiye}}")
+        page.screenshot(path=shots / "4-adimlar.png", full_page=True)
+        page.get_by_role("button", name="Kaydet", exact=True).click()
+        expect(page).to_have_url(re.compile(r"#/tests$"))
+        page.get_by_role("link", name=re.compile("Yeni test")).first.click()
+        expect(page.get_by_label("Veritabanı 2")).to_have_value("Kredi Test")
+        expect(page.get_by_label("Değişken adı 2")).to_have_value("bakiye")
+        expect(page.get_by_label("Değer 3")).to_have_value("{{bakiye}}")
+        page.set_viewport_size({"width": 390, "height": 844})  # telefon
+        page.screenshot(path=shots / "5-telefon.png", full_page=True)
         assert not errors
         browser.close()

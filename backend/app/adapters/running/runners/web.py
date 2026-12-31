@@ -13,6 +13,7 @@ from app.adapters.running.runners import checks, popups
 from app.adapters.running.runners.api import check_response
 from app.adapters.running.runners.inspection import Inspection
 from app.adapters.running.runners.targets import Targets
+from app.domain.data_checks import amount, expected_amount
 from app.domain.model import Step, StepResult
 from app.domain.page import interactive_summary
 from app.domain.values import CHANNELS
@@ -126,6 +127,27 @@ class WebRunner(Targets, Inspection):
         self.page, self.frame = found, None
         found.wait_for_load_state()
         found.bring_to_front()
+
+    def _expect_amount(self, locator, value: str):
+        """Ekrandaki tutar beklenenle aynı sayı olana kadar bekler (yazım biçimi önemsiz)."""
+        try:
+            wanted = expected_amount(value)
+        except ValueError:
+            raise AssertionError("beklenen değer bir tutar değil") from None
+        expect(locator).to_be_visible(timeout=self.timeout)
+
+        def same():
+            tag = locator.evaluate("e => e.tagName")
+            text = (locator.input_value() if tag in ("INPUT", "TEXTAREA") else
+                    locator.evaluate("e => e.selectedOptions[0]?.text || ''") if tag == "SELECT" else
+                    locator.inner_text())
+            try:
+                return True if amount(text) == wanted else None
+            except ValueError:
+                return None
+
+        if not self._wait_for(same):
+            raise AssertionError("ekrandaki tutar beklenenle aynı değil")
 
     def _expect_dialog(self, text: str):
         found = self._wait_for(lambda: next((i for i, m in enumerate(self.dialogs) if text in m), None))
@@ -271,6 +293,8 @@ class WebRunner(Targets, Inspection):
                 expect(self._find(step.target)).to_have_value(step.value, timeout=self.timeout)
             elif step.action == "assert_not_text":
                 expect(self._find(step.target)).not_to_contain_text(step.value, timeout=self.timeout)
+            elif step.action == "assert_number":
+                self._expect_amount(self._find(step.target), step.value)
             elif step.action == "assert_count":
                 expect(self._match(step.target)).to_have_count(int(step.value), timeout=self.timeout)
             else:
@@ -278,9 +302,10 @@ class WebRunner(Targets, Inspection):
             self._check_location()
         except (Error, AssertionError, PermissionError) as exc:
             # Yalnızca ilk satır: ayrıntılı Playwright günlüğü girilen değeri içerebilir.
-            error = redact((str(exc).strip() or type(exc).__name__).splitlines()[0])
-            if step.value and step.action not in PLAIN_VALUE:
-                error = error.replace(step.value, "***")
+            message = str(exc).strip() or type(exc).__name__
+            if step.value and step.action not in PLAIN_VALUE:  # çok satırlı değer bölünmeden önce silinir
+                message = message.replace(step.value, "***")
+            error = redact(message.splitlines()[0])
             if several := re.search(r"strict mode violation.*?resolved to (\d+) elements", str(exc), re.S):
                 error = (f"bu hedeften sayfada {several[1]} öğe eşleşti; "
                          "başlık veya daha belirgin bir öğe seçin (ya da sıra: nth)")

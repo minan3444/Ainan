@@ -15,6 +15,7 @@ from app.adapters.persistence import library, repository
 from app.adapters.running import browsers as local
 from app.adapters.persistence.db import Agent, Locator, Project, Run, now
 from app.adapters.ops.config import Config
+from app.adapters.running.execution import job_test, step_at
 from app.domain.model import StepResult
 from tap_sdk import RunFinished
 
@@ -105,13 +106,29 @@ def take_job(db: Session, agent: Agent, config: Config,
     if not run:
         return None
     test_id = run.version.test_id
-    return {"id": run.id, "row": run.data_row or 0, "team": run.project_id, "visible": run.visible,
-            "source": repository.source_of(db, run.version),
-            "variables": repository.variables_of(run, config.variables),
-            "blocks": library.block_steps(db, run.project_id),
-            "account": repository.account_of(run, config.accounts),
+    return {**_definition(db, run, config), "id": run.id, "team": run.project_id, "visible": run.visible,
             "known": {item.step_key: item.saved for item in
                       db.scalars(select(Locator).where(Locator.test_id == test_id))}}
+
+
+def _definition(db: Session, run: Run, config: Config) -> dict:
+    """Testin kendisi: ajana verilen ile merkezin sorgu için yeniden okuduğu aynı olmalı."""
+    return {"row": run.data_row or 0, "source": repository.source_of(db, run.version),
+            "variables": repository.variables_of(run, config.variables),
+            "blocks": library.block_steps(db, run.project_id),
+            "account": repository.account_of(run, config.accounts)}
+
+
+def query_of(db: Session, agent: Agent, job: str, number: int, source: str, sql: str,
+             config: Config) -> tuple[int, str, str]:
+    """Çalışan sorgu testin kayıtlı halinden okunur; ajanın gönderdiği yalnız aynı mı diye karşılaştırılır."""
+    run = _own_job(db, agent, job)
+    step = step_at(job_test(_definition(db, run, config)), number)
+    if step.action != "db_value":
+        raise ValueError("bu adım bir sorgu adımı değil")
+    if (step.source, step.value) != (source, sql):
+        raise ValueError("test koşum sırasında değişti; yeniden çalıştırın")
+    return run.project_id, step.source, step.value
 
 
 def _own_job(db: Session, agent: Agent, job: str) -> Run:

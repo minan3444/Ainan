@@ -8,7 +8,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import directory, security
 from app.adapters.connectors import notify, plugins
-from app.adapters.persistence import inventory, library, planning, repository, retention
+from app.adapters.access.vault import Vault
+from app.adapters.persistence import datasources, inventory, library, planning, repository, retention
 from app.adapters.running import browsers, devices
 from app.adapters.persistence.db import Locator, Run, now
 from app.adapters.running.execution import execute
@@ -18,7 +19,7 @@ from tap_sdk import Registry, RunFinished
 
 
 def run_one(db: sessionmaker, config: Config, artifacts,
-            registry: Registry | None = None) -> bool:
+            registry: Registry | None = None, vault: Vault | None = None) -> bool:
     """Bir iş çalıştırır. Kuyruk boşsa False döner."""
     config = inventory.effective(db, config)  # uygulamadan eklenen cihazlar dahil
     with db.begin() as session:
@@ -45,10 +46,13 @@ def run_one(db: sessionmaker, config: Config, artifacts,
             current.lease_until = now() + repository.LEASE
             return current.status == "cancelling"
 
-    status, error, learned, tries = execute(
-        {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known,
-         "account": account, "team": team, "visible": visible},
-        config, artifacts / job, save_step)
+    work_item = {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known,
+                 "account": account, "team": team, "visible": visible}
+
+    def query(number, step):
+        return datasources.query(db, vault, team, step.source, step.value)
+
+    status, error, learned, tries = execute(work_item, config, artifacts / job, save_step, vault and query)
     with db.begin() as session:
         status = repository.finish(session, job, status, error, tries)
         run = session.get(Run, job)
@@ -79,7 +83,7 @@ def recheck_directory(db: sessionmaker, config: Config) -> None:
 
 
 def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
-         registry: Registry | None = None, housekeeping: bool = True) -> None:
+         registry: Registry | None = None, housekeeping: bool = True, vault: Vault | None = None) -> None:
     log.info("worker_started")
     cleaned_on, checked_at = None, 0.0
     while not stop.is_set():
@@ -93,7 +97,7 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
                 recheck_directory(db, config)
             if housekeeping:
                 planning.run_due(db, datetime.now())  # zamanlanmış planlar (sunucu saati)
-            busy = config.server_runs and run_one(db, config, artifacts, registry)
+            busy = config.server_runs and run_one(db, config, artifacts, registry, vault)
         except Exception:
             log.exception("worker_error")
             busy = False
@@ -102,9 +106,9 @@ def work(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
 
 
 def start_workers(db: sessionmaker, config: Config, artifacts, stop: threading.Event,
-                  registry: Registry | None = None) -> list[threading.Thread]:
+                  registry: Registry | None = None, vault: Vault | None = None) -> list[threading.Thread]:
     """Koşucu iş parçacıklarını başlatır; bakım işleri (temizlik, zamanlama) yalnız ilkinde."""
-    threads = [threading.Thread(target=work, args=(db, config, artifacts, stop, registry, index == 0))
+    threads = [threading.Thread(target=work, args=(db, config, artifacts, stop, registry, index == 0, vault))
                for index in range(config.server_parallel)]
     for thread in threads:
         thread.start()

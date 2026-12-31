@@ -50,7 +50,7 @@ class Inspection:
         for number, step in enumerate(steps, 1):
             what = step.url if step.action == "goto" else step.target.describe() if step.target else step.value or ""
             state = "skipped"
-            if not unknown and step.action not in RUN_ONLY:
+            if not unknown and step.action not in RUN_ONLY and step.action != "db_value":  # sorgu koşumda çalışır
                 try:
                     if step.action == "goto":
                         if not self.policy.allows(step.url):
@@ -60,7 +60,7 @@ class Inspection:
                         expect(self.page).to_have_url(re.compile(re.escape(step.value)), timeout=self.timeout)
                     elif step.action == "assert_hidden":
                         expect(self._find(step.target)).to_be_hidden(timeout=self.timeout)
-                    elif step.action == "assert_text":
+                    elif step.action == "assert_text" and "{{" not in step.value:
                         expect(self._find(step.target)).to_contain_text(step.value, timeout=self.timeout)
                     elif step.target:
                         expect(self._find(step.target)).to_be_visible(timeout=self.timeout)

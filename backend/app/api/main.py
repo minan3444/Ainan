@@ -14,8 +14,8 @@ from app.adapters.assistant.llm import LLMError
 from app.adapters.connectors import integrations as integrations_store
 from app.adapters.ops.config import Config
 from app.adapters.ops.logs import log
-from app.api import (agents, ai_settings, allowlist, auth, cases, devices, drafting, healing, integrations, manage,
-                     monitoring, planning, recording, runs)
+from app.api import (agents, ai_settings, allowlist, auth, cases, datasources, devices, drafting, healing,
+                     integrations, manage, monitoring, planning, recording, runs)
 from app.api.throttle import BodyLimit
 from app.api.views import run_summary
 from app.domain.features import blocked
@@ -89,7 +89,8 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.include_router(healing.router(db, require, provider))
     app.include_router(drafting.router(db, require, provider, config, artifacts))
     app.include_router(devices.router(db, require, config))
-    app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings))
+    app.include_router(agents.router(db, require, config, artifacts, registry, app.state.recordings, vault))
+    app.include_router(datasources.router(db, require, vault))
     app.include_router(manage.router(db, require, auth.COOKIE, config))
     app.include_router(integrations.router(db, require, config, vault))
     app.include_router(allowlist.router(db, require, config))

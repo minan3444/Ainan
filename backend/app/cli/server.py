@@ -55,7 +55,7 @@ def serve(port: int, host: str = "127.0.0.1", cert: Path | None = None,
     registry = plugins.load(common.ROOT / "plugins", config.plugins)
     vault = Vault(common.ROOT / "data" / "master.key")
     config = integrations.connect_events(db, config, vault, registry)
-    workers = start_workers(db, config, artifacts, stop, registry)
+    workers = start_workers(db, config, artifacts, stop, registry, vault)
     names = ["127.0.0.1", "localhost", *config.server_names]
     scheme = "https" if cert else "http"
     if cert:  # sertifikanın kendi adları da kabul edilir (bilgisayarın adresi değişince sertifika yenilenir)
