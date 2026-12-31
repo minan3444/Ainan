@@ -1,4 +1,5 @@
 """Tarayıcı seçimi: koşum > ortam > makine; iş yalnız o tarayıcının kurulu olduğu makineye gider."""
+import os
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -61,12 +62,14 @@ def test_runner_opens_branded_browser_and_machine_lists_it(tmp_path, monkeypatch
     config = load_config()
     runner = WebRunner(SimpleNamespace(**{**config.__dict__, "variables": {"browser": "chrome"}}), tmp_path)
     assert (runner.engine, runner.channel) == ("chromium", "chrome")
-    chrome = tmp_path / browsers._WINDOWS["chrome"]  # Linux'ta ters bölü dosya adının parçasıdır
-    chrome.parent.mkdir(parents=True, exist_ok=True)
-    chrome.write_text("x")
-    monkeypatch.setattr(browsers.os, "name", "nt")
-    for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
-        monkeypatch.setenv(key, str(tmp_path))
+    if os.name == "nt":  # her sistem kendi arama yoluyla denenir: Linux'ta Windows yolu taklit edilemez
+        chrome = tmp_path / browsers._WINDOWS["chrome"]
+        chrome.parent.mkdir(parents=True)
+        chrome.write_text("x")
+        for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            monkeypatch.setenv(key, str(tmp_path))
+    else:
+        monkeypatch.setattr(browsers.shutil, "which", lambda name: name if name == "google-chrome" else None)
     assert browsers.installed() == ["chrome"]
 
 
