@@ -19,6 +19,11 @@ PAGE_SIZE = 25
 Result = Literal["", "passed", "failed", "running", "cancelled"]
 
 
+# Sonuç süzgeci -> koşum durumları
+STATUSES = {"passed": ("passed",), "failed": ("failed", "error"),
+            "running": ("queued", "running", "cancelling"), "cancelled": ("cancelled",)}
+
+
 def paged(session, model, conditions: list, page: int, summary) -> dict:
     total = session.scalar(select(func.count(model.id)).where(*conditions))
     pages = max(1, -(-total // PAGE_SIZE))
@@ -215,9 +220,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     def run_history(q: str = Query("", max_length=200), result: Result = "",
                     days: int = Query(0, ge=0, le=3650), page: int = Query(1, ge=1),
                     user: User = require("viewer")):
-        statuses = {"passed": ("passed",), "failed": ("failed", "error"),
-                    "running": ("queued", "running", "cancelling"), "cancelled": ("cancelled",)}
-        conditions = [Run.status.in_(statuses[result])] if result else []
+        conditions = [Run.status.in_(STATUSES[result])] if result else []
         if days:
             conditions.append(Run.created_at >= now() - timedelta(days=days))
         with db.begin() as session:
@@ -227,14 +230,26 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             return paged(session, Run, conditions, page, run_summary)
 
     @routes.get("/batches/{batch_id}")
-    def batch_detail(batch_id: str, user: User = require("viewer")):
+    def batch_detail(batch_id: str, page: int = Query(0, ge=0), result: Result = "",
+                     q: str = Query("", max_length=200), user: User = require("viewer")):
+        """page=0: bütün koşumlar. Sayılar her zaman grubun tamamınındır; "found" süzgece uyan."""
         with db.begin() as session:
             batch = session.get(Batch, batch_id)
             if not batch:
                 raise LookupError("koşum grubu bulunamadı")
-            runs = session.scalars(select(Run).where(Run.batch_id == batch_id)
-                                   .order_by(Run.created_at)).all()
-            return {**batch_summary(session, batch), "runs": [run_summary(r) for r in runs]}
+            conditions = [Run.batch_id == batch_id]
+            if result:
+                conditions.append(Run.status.in_(STATUSES[result]))
+            if q.strip():
+                versions = select(TestVersion.id).where(TestVersion.test_id.in_(matching_tests(session, q)))
+                conditions.append(Run.version_id.in_(versions))
+            found = session.scalar(select(func.count(Run.id)).where(*conditions))
+            query = select(Run).where(*conditions).order_by(Run.version_id, Run.data_row, Run.created_at, Run.id)
+            if page:
+                page = min(page, max(1, -(-found // PAGE_SIZE)))
+                query = query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+            return {**batch_summary(session, batch), "found": found, "page": page,
+                    "runs": [run_summary(r) for r in session.scalars(query)]}
 
     @routes.get("/batches/{batch_id}/junit.xml")
     def batch_junit(batch_id: str, user: User = require("viewer")):

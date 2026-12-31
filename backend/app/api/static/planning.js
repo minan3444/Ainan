@@ -63,11 +63,9 @@ async function plansPage(id) {
   });
 }
 
+// Sayfalama, süzme ve süren koşumun yenilenmesi ekranın içinde (BatchPage).
 async function batchPage(id) {
-  const batch = await api(`/batches/${id}`);
-  if (batch.queued + batch.running + batch.cancelling) timer = setTimeout(render, 2000);
-  return mountPage("batch", { id, api, canRun: can("runner"), refresh: () => render(), summary: `${batch.total} test · ${batchLine(batch)}`,
-    batch: { ...batch, runs: batch.runs.map((r) => ({ ...r, when: when(r.created_at) })) } });
+  return mountPage("batch", { id, api, when, line: batchLine });
 }
 
 async function historyPage(planId) {
