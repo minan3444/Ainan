@@ -108,7 +108,7 @@ async function editorPage(id) {
   const loaded = id === "new" || !can("runner") ? null : (await api("/convert", "POST", { case: test.case })).source;
   return mountPage("editor", {
     id, test, blocks, projects, environments, readOnly, loaded, initialProject: project,
-    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), unsavedStart, team: test.team_id || Number(selectedTeam()) || null,
+    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), canRecord: !readOnly && has("recording"), unsavedStart, team: test.team_id || Number(selectedTeam()) || null,
     kit: STEP_KIT, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
   });
 }

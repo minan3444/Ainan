@@ -1,6 +1,7 @@
 """Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
 import os
 import re
+import time
 from dataclasses import replace
 
 import pytest
@@ -9,10 +10,11 @@ from sqlalchemy import select
 from playwright.sync_api import expect, sync_playwright
 
 from app.adapters.persistence import repository
-from app.adapters.running import execution, worker
+from app.adapters.running import execution, recorder, worker
 from app.adapters.persistence.db import TestVersion
 from app.adapters.ops.config import ROOT, load_config
 from app.adapters.running.runners.web import WebRunner
+from app.api import recording
 from app.domain.model import Step, TestCase
 from test_dashboard import server  # noqa: F401
 from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
@@ -397,5 +399,43 @@ def test_leaving_an_unsaved_test_asks_first(server, db):  # noqa: F811
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Evet").click()
         expect(page.get_by_role("button", name="Yeni test")).to_be_visible()
+        assert not errors
+        browser.close()
+
+
+def test_record_fill_adds_the_recorded_steps_in_the_editor(server, db, monkeypatch):  # noqa: F811
+    def fake(config, url, name, work_dir):
+        return recorder.to_yaml({"name": name, "steps": [{"action": "goto", "url": url},
+                                                         {"action": "click", "target": {"role": "button", "name": "Kaydedilen"}}]})
+
+    monkeypatch.setattr(recording, "record", fake)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 1440, "height": 860})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("button", name="+ Ortak adım ekle").first.click()  # ortak adım yokken açılır pencere
+        expect(page.get_by_role("dialog")).to_contain_text("Henüz ortak adım yok")
+        page.get_by_role("button", name="Tamam").click()
+        page.get_by_role("button", name="Kayıt ile doldur").click()
+        expect(page.get_by_label("Eylem 2")).to_have_value("click")  # hazır adımların yerine geçer
+        expect(page.get_by_label("Eylem 3")).to_have_count(0)
+        page.get_by_role("button", name="Kayıt ile doldur").click()
+        expect(page.get_by_label("Eylem 4")).to_have_value("click")  # dolu testte sona eklenir
+        monkeypatch.setattr(recording, "record", lambda *args: time.sleep(8) or fake(*args))
+        page.get_by_role("button", name="Kayıt ile doldur").click()
+        expect(page.get_by_role("button", name="Kaydet", exact=True)).to_be_disabled()
+        page.get_by_role("link", name="Testler").click()  # süren kayıt varken sorulur
+        page.get_by_role("button", name="Evet").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("button", name="Kayıt ile doldur").click()  # eski kayıt bırakıldı: yenisi başlar
+        expect(page.get_by_text("Tarayıcı açıldı")).to_be_visible()
+        page.get_by_role("button", name="Vazgeç").click()
         assert not errors
         browser.close()

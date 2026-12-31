@@ -170,3 +170,4 @@
 [31.12] 166 Kullanici onayiyla eski testler, kosumlar, setler, planlar, 3 ortam ve 5 izinli adres silindi; ParaBank ve XYZ Bank eklendi (yalniz yerel veritabani)
 [31.12] 167 Cumlede yazmayan alan degeri bos birakilir ve bildirilir (draft_v7); kaydedilmemis degisiklikle sayfadan cikarken sorulur; inceleme duzeltmeleri (YAML gorunumu, onay/karantina, cikis, cift kutu, sozcuk parcasi); F-175..F-176
 [31.12] 168 Secici iyilestirme icin uctan uca test eklendi (demo_login / demo_login_v2); F-177 | 8 test gecti
+[31.12] 169 Test ekraninda Kayit ile doldur dugmesi; ortak adim yok uyarisi acilir pencere; F-178 | ilgili testler gecti

@@ -6,8 +6,8 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
 import { useReducer, useState } from "react";
-import { Muted } from "./sections.jsx";
 import { Choice, bar } from "./ui.jsx";
+import { Message } from "./messages.jsx";
 
 const ids = new WeakMap(); // satır kimliği adım nesnesine bağlı: taşınan satır içeriğini korur
 let lastId = 0;
@@ -157,7 +157,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
               else setNotice('Henüz ortak adım yok. Adımları işaretleyip "ortak adım yap" diyerek oluşturun.');
             }}>+ Ortak adım ekle</Button>
           )}
-          {notice && <Box role="status"><Muted>{notice}</Muted></Box>}
+          {notice && <Message text={notice} onClose={() => setNotice("")} />}
         </Box>
       )}
       {shareable && !readOnly && chosen.length > 0 && (

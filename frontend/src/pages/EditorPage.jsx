@@ -15,6 +15,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import StepsEditor from "../components/StepsEditor.jsx";
 import { DraftDialog, DryRun, lastEnvironment } from "../components/drafting.jsx";
 import { FilePick } from "../components/parts.jsx";
+import { useRecordFill } from "../components/recording.jsx";
 import { Message } from "../components/messages.jsx";
 import { Muted } from "../components/sections.jsx";
 import { bar, BrowserChoice, CardTitle, Choice, Header, unique, useAttempt } from "../components/ui.jsx";
@@ -90,7 +91,7 @@ function Quarantine({ mayDiscard, id, quarantine: q, api, refresh, attempt }) {
   );
 }
 
-export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, unsavedStart, team, initialProject, loaded,
+export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, canRecord, unsavedStart, team, initialProject, loaded,
   kit, newCase, readable, api, refresh, sorting, compare }) {
   const data = useRef(test.case); // form doğrudan bu nesneyi değiştirir
   const [version, reload] = useReducer((n) => n + 1, 0); // veri tümden değişince form baştan kurulur
@@ -181,6 +182,13 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
     d.screen = value === NEW_SCREEN ? "" : value;
     redraw();
   };
+  // Kayıttan gelen adımlar: dokunulmamış yeni testin hazır adımlarının yerine, değilse sonuna.
+  const recording = useRecordFill({ environment, projectId: product?.id ?? null, api, here: top, onSteps: (recorded) => {
+    const current = data.current;
+    const untouched = id === "new" && JSON.stringify(current.steps) === JSON.stringify(newCase.steps);
+    replace({ ...current, steps: untouched ? recorded : [...current.steps, ...recorded] });
+    setTab("steps");
+  } });
   const q = test.quarantine;
 
   // Ekrandaki hâl, açıldığı (veya kaydedildiği) hâlden farklıysa sayfadan çıkarken sorulur.
@@ -193,7 +201,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   useEffect(() => { clean.current = unsavedStart ? "" : snapshot(); }, []);
   useEffect(() => {
     if (rebase.current) { rebase.current = false; clean.current = snapshot(); }
-    window.AinanUnsaved = () => Boolean(top.current?.isConnected) && dirty(); // ekrandan kalkan editör sormaz
+    window.AinanUnsaved = () => Boolean(top.current?.isConnected) && (dirty() || recording.busy); // ekrandan kalkan editör sormaz
   });
 
   return (
@@ -201,7 +209,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
       <div ref={top} />
       <Header title={test.code ? `${test.code} · ${test.name}` : test.name}>
         {test.approval === "pending" && <Chip color="warning" variant="outlined" label="Onay bekliyor" />}
-        {!readOnly && test.approval === "pending" && <Button variant="outlined" onClick={approve}>Onayla</Button>}
+        {!readOnly && test.approval === "pending" && <Button variant="outlined" disabled={recording.busy} onClick={approve}>Onayla</Button>}
         {(canRun || !readOnly) && (
           <>
             <Typography variant="body2" color="text.secondary">Ortam</Typography>
@@ -209,12 +217,12 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
           </>
         )}
         {canRun && <BrowserChoice value={browser} onChange={setBrowser} />}
-        {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>}
-        {!readOnly && <Button variant="contained" onClick={save}>Kaydet</Button>}
+        {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" disabled={recording.busy} onClick={run}>Çalıştır</Button>}
+        {!readOnly && <Button variant="contained" disabled={recording.busy} onClick={save}>Kaydet</Button>}
         <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
-          <MenuItem onClick={() => { setMenu(null); toggle(); }}>{yaml != null ? "Form görünümü" : "YAML görünümü"}</MenuItem>
-          {!readOnly && id !== "new" && <MenuItem onClick={() => { setMenu(null); copy(); }}>Kopyala</MenuItem>}
+          <MenuItem disabled={recording.busy} onClick={() => { setMenu(null); toggle(); }}>{yaml != null ? "Form görünümü" : "YAML görünümü"}</MenuItem>
+          {!readOnly && id !== "new" && <MenuItem disabled={recording.busy} onClick={() => { setMenu(null); copy(); }}>Kopyala</MenuItem>}
         </Menu>
       </Header>
       {(canRun || !readOnly) && onPage && (
@@ -223,6 +231,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         </Typography>
       )}
       {error}
+      {recording.notice}
       {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied ? "warning" : "success"} onClose={() => setDrafted(false)}
         text={<>
           Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
@@ -254,7 +263,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
                 slotProps={{ htmlInput: { "aria-label": "Yeni ekran adı", maxLength: 100 } }} />
             )}
           </Box>
-          <Choice visible label="Tür" value={d.platform || "web"} onChange={platform} options={PLATFORMS} disabled={readOnly} />
+          <Choice visible label="Tür" value={d.platform || "web"} onChange={platform} options={PLATFORMS} disabled={readOnly || recording.busy} />
           <Choice visible label="Öncelik" value={d.priority || "P2"} onChange={(v) => { d.priority = v; redraw(); }} options={PRIORITIES} disabled={readOnly} />
         </Paper>
       )}
@@ -276,6 +285,8 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
               <>
                 {!readOnly && (
                   <DryRun web={(d.platform || "web") === "web"} environment={environment} projectId={product?.id ?? null} source={source} readable={readable} api={api} sorting={sorting} compare={compare}>
+                    {canRecord && (d.platform || "web") === "web" && <Button size="small" variant="outlined" disabled={recording.busy || needsProject}
+                      title={needsProject ? "Önce proje seçin" : "Seçili ortamın adresinde yaptıklarınız adım olur"} onClick={recording.start}>⏺ Kayıt ile doldur</Button>}
                     {ai && <Button size="small" variant="outlined" onClick={() => setDrafting(true)}>✨ Yapay zekâ ile doldur</Button>}
                   </DryRun>
                 )}
