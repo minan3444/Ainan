@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import AuditPage from "./pages/AuditPage.jsx";
 import BatchPage from "./pages/BatchPage.jsx";
 import BlocksPage from "./pages/BlocksPage.jsx";
+import DataPage from "./pages/DataPage.jsx";
 import { SideMenu, TopBar } from "./components/Chrome.jsx";
 import { ConfirmDialog, Message } from "./components/messages.jsx";
 import Desk from "./pages/Desk.jsx";
@@ -39,7 +40,7 @@ const PAGES = { desk: Desk, tests: TestsPage, suites: SuitesPage, plans: PlansPa
   projects: ProjectsPage, history: HistoryPage, audit: AuditPage,
   batch: BatchPage, proposals: ProposalsPage, devices: DevicesPage,
   run: RunPage, reports: ReportsPage,
-  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, record: RecordPage, editor: EditorPage, login: LoginPage, newPassword: NewPasswordPage, menu: SideMenu, topbar: TopBar,
+  settings: SettingsPage, integrations: IntegrationsPage, blocks: BlocksPage, data: DataPage, record: RecordPage, editor: EditorPage, login: LoginPage, newPassword: NewPasswordPage, menu: SideMenu, topbar: TopBar,
   error: ({ message }) => <><Header title="Sayfa açılamadı" /><Message kind="error" text={message} /></> };
 const CHROME = ["menu", "topbar"]; // çerçeve parçaları: sarmalayıcıları yerleşimde yer kaplamaz
 const mounted = {}; // sayfa adı -> { host, root }

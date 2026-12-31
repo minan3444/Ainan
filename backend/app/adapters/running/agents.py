@@ -113,7 +113,8 @@ def take_job(db: Session, agent: Agent, config: Config,
 
 def _definition(db: Session, run: Run, config: Config) -> dict:
     """Testin kendisi: ajana verilen ile merkezin sorgu için yeniden okuduğu aynı olmalı."""
-    return {"row": run.data_row or 0, "source": repository.source_of(db, run.version),
+    source, row = repository.definition_of(db, run)
+    return {"row": row, "source": source,
             "variables": repository.variables_of(run, config.variables),
             "blocks": library.block_steps(db, run.project_id),
             "account": repository.account_of(run, config.accounts)}

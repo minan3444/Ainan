@@ -12,6 +12,7 @@ from app.adapters.persistence.db import Batch, Run, now
 from app.domain.failure import likely_cause
 from app.domain.model import test_code
 from app.application.run_test import PRECONDITION
+from app.domain.values import row_name
 
 STATUS = {"queued": "Sırada", "running": "Koşuyor", "passed": "Geçti", "failed": "Kaldı", "error": "Hata",
           "cancelling": "İptal ediliyor", "cancelled": "İptal"}
@@ -52,7 +53,7 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
              ("Sürümü yazan", f"{version.created_by} ({_when(version.created_at)})"),
              ("Sürümü onaylayan", version.approved_by or "onay kaydı yok")]
     if run.data_row is not None:
-        facts.insert(3, ("Veri satırı", run.data_row + 1))
+        facts.insert(3, ("Veri satırı", row_name(run.data_row, run.data_label)))
     if run.quarantined:
         facts.append(("Karantina", "Bu koşum karantinadaydı; kalması kapıyı düşürmez"))
     if run.error:
@@ -131,7 +132,7 @@ def junit(db: Session, batch_id: str) -> str:
         test = run.version.test
         name = f"{test_code(test.id)} {test.name}"
         if run.data_row is not None:
-            name = f"{name} [satır {run.data_row + 1}]"
+            name = f"{name} [satır {row_name(run.data_row, run.data_label)}]"
         seconds = (run.finished_at - run.created_at).total_seconds() if run.finished_at else 0
         case = xml.SubElement(suite, "testcase", name=name, classname=test.screen or "genel",
                               time=f"{seconds:.1f}")

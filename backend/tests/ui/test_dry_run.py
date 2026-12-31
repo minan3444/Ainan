@@ -1,4 +1,6 @@
 """Kuru koşum: öğeleri arar, hiçbir şeyi değiştirmez; CSV yükleme tarayıcıda denenir."""
+import os
+
 from playwright.sync_api import expect
 
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
@@ -30,4 +32,48 @@ def test_editor_dry_run_and_csv(app, tmp_path):  # noqa: F811
         expect(page.get_by_text("Denenemedi")).to_be_visible()
         page.get_by_role("tab", name="Test verisi").click()
         page.get_by_label("CSV dosyası").set_input_files(str(csv))
-        expect(page.get_by_label("Test verisi")).to_have_value("kullanici;beklenen\ndemo;Merhaba\n")
+        expect(page.get_by_label("2. sütun adı")).to_have_value("beklenen")
+        expect(page.get_by_label("1. satır 2. sütun")).to_have_value("Merhaba")
+
+
+def test_shared_data_table_screen(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Veri tabloları").click()
+        page.get_by_label("Tablo adı").fill("Kullanıcılar")
+        page.get_by_label("1. sütun adı").click()
+        # Excel'den yapıştırma: sekmeli metin, tıklanan kutudan başlayarak dolar
+        page.get_by_label("1. sütun adı").evaluate(
+            "(box) => { const data = new DataTransfer(); data.setData('text', 'kullanici\\ttoplam\\nayse\\t10\\n');"
+            " box.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true})) }")
+        expect(page.get_by_label("1. satır 2. sütun")).to_have_value("10")
+        page.get_by_label("1. satır adı").fill("zengin müşteri")
+        # veri hücresine yapıştırılan ";" yandaki hücreye taşmaz
+        page.get_by_label("1. satır 1. sütun").evaluate(
+            "(box) => { const data = new DataTransfer(); data.setData('text', 'a=1;b=2\\nc');"
+            " box.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true})) }")
+        expect(page.get_by_label("1. satır 1. sütun")).to_have_value("a=1;b=2")
+        expect(page.get_by_label("1. satır 2. sütun")).to_have_value("10")
+        page.get_by_role("button", name="2. satırı sil").click()
+        page.get_by_label("1. satır 1. sütun").fill("ayse")
+        page.get_by_role("button", name="Tabloyu kaydet").click()
+        page.get_by_role("link", name="Kullanıcılar").click()
+        expect(page.get_by_label("1. satır adı")).to_have_value("zengin müşteri")
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("tab", name="Test verisi").click()
+        page.get_by_label("1. sütun adı").fill("kelime")  # satır yokken de başlık sekme değişince kalır
+        page.get_by_role("tab", name="Adımlar").click()
+        page.get_by_role("tab", name="Test verisi").click()
+        expect(page.get_by_label("1. sütun adı")).to_have_value("kelime")
+        page.get_by_label("Veri kaynağı").select_option("Kullanıcılar")
+        expect(page.get_by_label("1. satır 1. sütun")).to_have_value("ayse")
+        if folder := os.environ.get("AINAN_EKRAN"):
+            page.screenshot(path=f"{folder}/ortak-tablo.png")
+        page.get_by_role("link", name="Veri tabloları").click()
+        page.get_by_role("button", name="Evet").click()  # kaydedilmemiş yeni testten çıkılıyor
+        page.get_by_role("link", name="Kullanıcılar").click()
+        if folder := os.environ.get("AINAN_EKRAN"):
+            page.screenshot(path=f"{folder}/veri-tablolari.png")
+        page.get_by_role("button", name="Tabloyu sil").click()
+        page.get_by_role("button", name="Evet").click()
+        expect(page.get_by_text("Henüz tablo yok.")).to_be_visible()

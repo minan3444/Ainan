@@ -197,9 +197,12 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         with db.begin() as session:
             environment = environment_of(session, body.environment_id)
             variables = variables_for(session, environment, body.project_id)
-            blocks = library.block_steps(session, library.new_item_team(session))
+            team = library.new_item_team(session)
+            blocks = library.block_steps(session, team)
             audit.record(session, user.username, "test.dry_run", environment_id=environment.id)
         try:
+            with db.begin() as session:
+                body.source = library.with_table(session, body.source, team)
             case = parse_test(body.source, variables, blocks=blocks)
             if case.platform != "web":
                 raise ValueError("kuru koşum yalnız web senaryolarında")

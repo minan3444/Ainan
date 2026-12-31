@@ -84,6 +84,12 @@ class Step(Strict):
     save_as: str | None = Field(default=None, pattern=r"^[A-Za-z_]\w{0,39}$")  # db_value: {{ad}}
 
     @model_validator(mode="after")
+    def text_checks_need_text(self):
+        if self.action in CONTAINS and self.value is not None and not self.value.strip():
+            raise ValueError("boş metinle doğrulama anlamsız: beklenen yazıyı girin")
+        return self
+
+    @model_validator(mode="after")
     def fields_match_action(self):
         needed = FIELDS[self.action]
         given = {k for k in ("url", "target", "value") if getattr(self, k) is not None}
@@ -133,6 +139,23 @@ def test_code(number: int) -> str:
     return f"TC-{number:05d}"
 
 
+ROW_NAME = "satir_adi"  # bu sütun doluysa koşum sonucunda satır bu adla görünür
+
+
+# "İçerir" türü doğrulamalar: boş beklenen değer her zaman geçer. (Boş alan / boş hücre kontrolü
+# "alanın değeri olmalı" ve "birebir aynı" ile yapılabilir.)
+CONTAINS = ("assert_text", "assert_not_text", "assert_url", "assert_title", "assert_dialog")
+
+
+def check_rows(rows: list[dict[str, str]]) -> None:
+    """Teste özel ve ortak veri tablolarının ortak kuralı."""
+    for row in rows:
+        if row.keys() != rows[0].keys():
+            raise ValueError("veri satırlarının sütunları aynı olmalı")
+        if "base_url" in row or not all(name.isidentifier() for name in row):
+            raise ValueError("veri sütun adı geçersiz (harf/rakam/_ ; boşluk ve base_url olamaz)")
+
+
 class TestCase(Strict):
     __test__ = False  # pytest bunu test sınıfı sanmasın
     name: str
@@ -175,11 +198,7 @@ class TestCase(Strict):
 
     @model_validator(mode="after")
     def check_data(self):
-        for row in self.data:
-            if row.keys() != self.data[0].keys():
-                raise ValueError("veri satırlarının sütunları aynı olmalı")
-            if "base_url" in row or not all(name.isidentifier() for name in row):
-                raise ValueError("veri sütun adı geçersiz (harf/rakam/_ ; base_url olamaz)")
+        check_rows(self.data)
         return self
 
     @model_validator(mode="after")

@@ -174,3 +174,4 @@
 [31.12] 170 Kayitta Alt+tik rakamli veya tekrar eden yazida metni icermeli adimi uretir (yalniz gorunurluk degere bakmiyordu); F-179 | kayit testleri 5 gecti
 [31.12] 171 Veritabanindan deger alma: Ayarlar > Veritabanlari (kullanici + baglanti, ekip kisiti), db_value ve assert_number adimlari, salt okunur sorgu denetimi, uzak makine sorguyu merkeze sorar; F-180..F-183 | yeni testler gecti, yerel SQL Server 2022 ile denendi
 [31.12] 172 'Metin birebir ayni olmali' adimi (assert_exact_text); 'Metni icermeli' aynen kaldi; F-184 | birebir metin testi ve tam paket calistirildi
+[01.01] 173 Hucreli test verisi tablosu, satir adi, ortak veri tablolari (Veri tablolari ekrani, migration 0037), bos hucreli dogrulama reddi; F-185..F-187 | yeni testler gecti, tam paket calistirildi

@@ -63,6 +63,7 @@ const ICONS = {
   logout: "M10 4H4v16h6M15 8l4 4-4 4M19 12H9",
   projects: "M3 6h6l2 2h10v11H3z",
   tests: "M9 6h11M9 12h11M9 18h11M4 6l.5.5L6 5M4 12l.5.5L6 11M4 18l.5.5L6 17",
+  data: "M3 5h18v14H3zM5 7v3h6V7zm8 0v3h6V7zM5 12v5h6v-5zm8 0v5h6v-5z",
   blocks: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   suites: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   plans: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
@@ -244,7 +245,7 @@ function chooseTeam() {
 let moves = 0;
 window.addEventListener("hashchange", () => { moves += 1; });
 function goBack(page) {
-  const parents = { projects: "#/projects", runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
+  const parents = { projects: "#/projects", runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks", data: "#/data",
     suites: "#/suites", plans: "#/plans", history: "#/history" };
   const detail = page === "record" || location.hash.split("/")[2];
   if (!detail || !parents[page]) return null;
@@ -281,7 +282,7 @@ function shell(page, content) {
   frame.addEventListener("mousemove", (event) => { if (menuQuiet && !event.target.closest(".side")) quiet(false); });
   const groups = [
     [null, [["#/", "home", "Genel bakış"]]],
-    ["1 · Hazırla", [["#/projects", "projects", "Projeler"], ["#/tests", "tests", "Testler"], ["#/blocks", "blocks", "Ortak adımlar"]]],
+    ["1 · Hazırla", [["#/projects", "projects", "Projeler"], ["#/tests", "tests", "Testler"], ["#/blocks", "blocks", "Ortak adımlar"], ["#/data", "data", "Veri tabloları"]]],
     ["2 · Koştur", [["#/suites", "suites", "Test setleri"], ["#/plans", "plans", "Planlar"]]],
     ["3 · Sonuçlar", [["#/reports", "reports", "Raporlar"], ["#/history", "history", "Koşum geçmişi"], has("ai") && ["#/proposals", "check", "Öneriler"]]],
     ["Yönetim", [can("admin") && has("mobile") && ["#/devices", "devices", "Cihazlar"], can("admin") && ["#/audit", "audit", "Denetim kaydı"],
@@ -330,6 +331,7 @@ async function render() {
     else if (page === "record") content = await recordPage();
     else if (page === "devices") content = await devicesPage();
     else if (page === "blocks") content = await blocksPage(id);
+    else if (page === "data") content = await dataPage(id);
     else if (page === "settings") content = await settingsPage(id);
     else if (page === "suites") content = await suitesPage(id);
     else if (page === "plans") content = await plansPage(id);

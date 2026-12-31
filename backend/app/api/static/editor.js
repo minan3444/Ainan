@@ -102,9 +102,9 @@ function startProject(projects, testCase) {
 
 async function editorPage(id) {
   const sources = can("designer") ? await api("/data-sources/names") : [];
-  const [test, blocks, projects, environments] = await Promise.all([
+  const [test, blocks, projects, environments, tables] = await Promise.all([
     id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : api(`/tests/${id}`),
-    api("/blocks"), api("/projects"), api("/environments")]);
+    api("/blocks"), api("/projects"), api("/environments"), api("/data-tables")]);
   // Kayıttan gelen senaryoda tahmin yok: adımlar hangi projenin adresiyle kaydedildiyse o.
   const project = test.project || (id === "new" && (recorded ? recorded.project : startProject(projects, test.case))) || "";
   const unsavedStart = id === "new" && Boolean(recorded?.case); // kayıttan gelen adımlar henüz kaydedilmedi
@@ -113,9 +113,20 @@ async function editorPage(id) {
   // Kayıtlı hâlin metni: değişmemiş senaryo çalıştırılırken yeni sürüm açılmaz.
   const loaded = id === "new" || !can("runner") ? null : (await api("/convert", "POST", { case: test.case })).source;
   return mountPage("editor", {
-    id, test, blocks, projects, environments, readOnly, loaded, initialProject: project,
+    id, test, blocks, projects, environments, tables, readOnly, loaded, initialProject: project,
     canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), canRecord: !readOnly && has("recording"), unsavedStart, team: test.team_id || Number(selectedTeam()) || null,
     kit: { ...STEP_KIT, sources }, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
+  });
+}
+
+async function dataPage(id) {
+  const list = () => { if (location.hash === "#/data") render(); else location.hash = "#/data"; };
+  const tables = await api("/data-tables");
+  const current = tables.find((t) => String(t.id) === id);
+  return mountPage("data", {
+    tables: tables.map((t) => ({ ...t, team: teamName(t.team_id) })), current, api,
+    onSave: async (name, rows) => { await api(current ? `/data-tables/${current.id}` : "/data-tables", current ? "PUT" : "POST", { name, rows }); list(); },
+    onDeleted: () => list(),
   });
 }
 

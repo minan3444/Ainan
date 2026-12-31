@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.persistence.db import Agent, Environment, Product, Run, RunStep, Test, TestVersion, now
 from app.domain.failure import likely_cause
+from app.domain.values import row_name
 
 PERIODS = (7, 14, 30, 90)
 TOP = 5
@@ -54,7 +55,7 @@ def changes(everything: list, start: datetime) -> list[dict]:
         else:
             continue
         found.append({"kind": kind, "test": last.name, "test_id": last.test_id, "last_run": last.id,
-                      "environment_id": last.environment_id, "row": None if last.data_row is None else last.data_row + 1})
+                      "environment_id": last.environment_id, "row": row_name(last.data_row, last.data_label)})
     order = ("new", "still", "fixed")
     return sorted(found, key=lambda c: (order.index(c["kind"]), c["test"]))
 
@@ -134,7 +135,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
     moment = now()
     start = datetime.combine(moment.date() - timedelta(days=days - 1), datetime.min.time())
     query = (select(Run.id, Run.status, Run.created_at, Run.started_at, Run.finished_at,
-                    Run.data_row, Run.tries, Run.error, Run.environment_id, Run.version_id, Test.id.label("test_id"),
+                    Run.data_row, Run.data_label, Run.tries, Run.error, Run.environment_id, Run.version_id, Test.id.label("test_id"),
                     Test.name, Test.screen, Run.cause,
                     Product.name.label("project"))
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)

@@ -5,6 +5,7 @@ from app.adapters.persistence import stats
 from app.adapters.persistence.db import Run, Test
 from app.application.run_test import PRECONDITION
 from app.domain.model import test_code
+from app.domain.values import row_name
 
 
 def approval(db_session, test: Test) -> str | None:
@@ -27,7 +28,7 @@ def run_summary(run: Run) -> dict:
             "priority": run.version.test.priority or "P2",
             "precondition": (run.error or "").startswith(PRECONDITION), "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
-            "row": None if run.data_row is None else run.data_row + 1,
+            "row": row_name(run.data_row, run.data_label),
             "healed": any(s.healed for s in run.steps), "review": needs_review(run), "reviewed_by": run.reviewed_by,
             "tries": run.tries, "quarantined": run.quarantined, "platform": run.platform,
             "browser": run.browser or "",

@@ -3,7 +3,8 @@ from pathlib import Path
 
 import yaml
 
-from app.domain.model import TestCase
+from app.domain.model import CONTAINS, TestCase
+from app.domain.values import VARIABLE
 from app.domain.values import render
 
 
@@ -48,7 +49,10 @@ def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
                blocks: dict[str, list] | None = None, row: int = 0) -> TestCase:
     """Göreli url'ler yalnızca dosyadan okunan testlerde (base verilince) çözülür."""
     data = expand(load_yaml(text), blocks or {})
+    if "data_table" in data:
+        raise ValueError("ortak veri tablosu kullanan test yalnız Ainan ekranından koşulur")
     rows = data.pop("data", None)
+    _refuse_blank_checks(data, rows)
     if isinstance(rows, list) and rows:
         if not 0 <= row < len(rows) or not isinstance(rows[row], dict):
             raise ValueError("veri satırı bulunamadı")
@@ -70,6 +74,23 @@ def parse_test(text: str, variables: dict[str, str], base: Path | None = None,
             if base and isinstance(url, str) and "://" not in url:
                 step["url"] = (base / url).resolve().as_uri()
     return TestCase.model_validate(data)
+
+
+def _refuse_blank_checks(data: dict, rows) -> None:
+    """Boş veri hücresi doğrulamayı ve hedefi anlamsız kılar (boş metin her yerde bulunur, boş adlı
+    hedef herhangi bir öğedir): kayıtta söylenir."""
+    steps = [step for part in ("setup", "steps", "teardown") if isinstance(data.get(part), list)
+             for step in data[part] if isinstance(step, dict)]
+    for number, row in enumerate(rows if isinstance(rows, list) else [], 1):
+        for step in steps if isinstance(row, dict) else []:
+            target = step.get("target")
+            texts = list(target.values()) if isinstance(target, dict) else []
+            if step.get("action") in CONTAINS:
+                texts.append(step.get("value"))
+            for text in texts:
+                used = [n for n in VARIABLE.findall(text) if n in row] if isinstance(text, str) else []
+                if used and not VARIABLE.sub(lambda m: str(row.get(m[1]) or "" if m[1] in row else m[0]), text).strip():
+                    raise ValueError(f"{number}. veri satırında '{used[0]}' boş: doğrulama anlamsız olur")
 
 
 def load_test(path: Path, variables: dict[str, str] | None = None, row: int = 0) -> TestCase:

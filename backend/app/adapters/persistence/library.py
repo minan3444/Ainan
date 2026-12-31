@@ -3,8 +3,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.adapters.access import audit, scope, security
-from app.adapters.persistence.db import Batch, Block, Environment, Plan, Product, Project, Run, Test, User, Suite
-from app.domain.model import Step
+from app.adapters.ops.files import load_yaml, to_yaml
+from app.adapters.persistence.db import Batch, Block, DataTable, Environment, Plan, Product, Project, Run, Test, User, Suite
+from app.domain.model import Step, check_rows
 
 
 def _named(db: Session, model, item_id: int | None, name: str, team: int | None = None):
@@ -132,6 +133,55 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
     db.flush()
     audit.record(db, actor, "block.saved", block_id=block.id, steps=len(parsed))
     return block
+
+
+def save_table(db: Session, actor: str, table_id: int | None, name: str,
+               rows: list[dict[str, str]]) -> DataTable:
+    check_rows(rows)
+    existing = db.get(DataTable, table_id) if table_id is not None else None
+    if existing and existing.name != name.strip():
+        raise ValueError("tablo adı değiştirilemez (testler bu adla kullanır)")
+    table = _named(db, DataTable, table_id, name.strip())
+    table.rows, table.updated_by = rows, actor
+    db.add(table)
+    db.flush()
+    audit.record(db, actor, "data_table.saved", table_id=table.id, rows=len(rows))
+    return table
+
+
+def delete_table(db: Session, actor: str, table_id: int) -> DataTable:
+    table = db.get(DataTable, table_id)
+    if not table:
+        raise LookupError("tablo bulunamadı")
+    used = [test.name for test in db.scalars(select(Test).where(Test.project_id == table.project_id))
+            if load_yaml(test.versions[-1].source).get("data_table") == table.name]
+    if used:
+        raise ValueError(f"bu tabloyu {len(used)} test kullanıyor (ör. {used[0]}); önce testlerden kaldırın")
+    audit.record(db, actor, "data_table.deleted", table_id=table.id, name=table.name)
+    db.delete(table)
+    return table
+
+
+def table_named(db: Session, team: int, name: str) -> DataTable | None:
+    return db.scalar(select(DataTable).where(DataTable.project_id == team, DataTable.name == name))
+
+
+def with_table(db: Session, source: str, team: int, row: dict | None = None) -> str:
+    """Test ortak tablo adı veriyorsa satırlar yerine konur; row verilirse yalnız o satır."""
+    data = load_yaml(source)
+    if "data_table" not in data:
+        return source
+    name = str(data.pop("data_table"))
+    if data.get("data"):
+        raise ValueError("testte hem ortak veri tablosu hem test verisi olamaz")
+    if row is None:
+        table = table_named(db, team, name)
+        if not table:
+            raise ValueError(f"ortak veri tablosu bulunamadı: {name}")
+        data["data"] = table.rows
+    else:
+        data["data"] = [row]
+    return to_yaml(data)
 
 
 def save_product(db: Session, actor: str, product_id: int | None, name: str,

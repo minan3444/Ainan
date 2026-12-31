@@ -195,6 +195,9 @@ class Run(Base):
     tries: Mapped[int] = mapped_column(default=1, server_default="1")  # otomatik tekrar dahil
     error: Mapped[str | None] = mapped_column(UnicodeText)
     data_row: Mapped[int | None]  # veriyle koşumda satır sırası (0'dan)
+    data_label: Mapped[str | None] = mapped_column(Label(100), nullable=True)  # satır adı
+    # Ortak tablodan koşumda satır kuyruğa girerken kopyalanır: tablo sonradan değişse de aynısı koşar.
+    data_values: Mapped[dict | None] = mapped_column(LongJson, nullable=True)
     platform: Mapped[str] = mapped_column(Unicode(10), default="web", server_default="web")
     visible: Mapped[bool] = mapped_column(default=False, server_default=false())  # tarayıcı penceresi açılsın
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup; "" = herhangi
@@ -287,6 +290,17 @@ class Block(Base):
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100))
     steps: Mapped[list] = mapped_column(JsonText, default=list)
+
+
+class DataTable(Base):
+    """Birden çok testin kullandığı veri tablosu (her satır bir koşum)."""
+    __tablename__ = "data_tables"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_data_tables_team_name"),)
+    project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
+    id: Mapped[int] = key_column()
+    name: Mapped[str] = mapped_column(Unicode(100))
+    rows: Mapped[list] = mapped_column(LongJson, default=list)
+    updated_by: Mapped[str] = mapped_column(Unicode(64), default="")  # çift onay: kendi verisini onaylayamaz
 
 
 class Locator(Base):
@@ -405,7 +419,7 @@ class Membership(Base):
 
 
 # Ekibe ait kayıtlar. Yeni bir tür eklenirse buraya yazılmalı.
-SCOPED = (Test, Block, Suite, Plan, Batch, Run, HealingProposal, Product)
+SCOPED = (Test, Block, DataTable, Suite, Plan, Batch, Run, HealingProposal, Product)
 
 
 @event.listens_for(Session, "do_orm_execute")

@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import { useEffect, useReducer, useRef, useState } from "react";
 import StepsEditor from "../components/StepsEditor.jsx";
 import { DraftDialog, DryRun, lastEnvironment } from "../components/drafting.jsx";
-import { FilePick } from "../components/parts.jsx";
+import DataGrid from "../components/DataGrid.jsx";
 import { useRecordFill } from "../components/recording.jsx";
 import { Message } from "../components/messages.jsx";
 import { Muted } from "../components/sections.jsx";
@@ -32,32 +32,31 @@ const ZONES = [
   ["teardown", "Bitince", "Temizlik adımları (ör. çıkış). Test kalsa da çalışır, sonucu değiştirmez."],
 ];
 
-// İlk satır sütun adları; her satır ayrı koşum. Excel'den yapıştırılabilir (sekme veya ;).
-function TestData({ data, readOnly }) {
-  const rows = data.data || [];
-  const separator = rows.some((r) => Object.values(r).some((v) => String(v).includes(";"))) ? "\t" : ";";
-  const [text, setText] = useState(() => (rows.length
-    ? [Object.keys(rows[0]), ...rows.map((r) => Object.values(r))].map((c) => c.join(separator)).join("\n") : ""));
-  const change = (value) => {
-    setText(value);
-    const lines = value.split("\n").filter((line) => line.trim());
-    const by = lines[0]?.includes("\t") ? "\t" : ";";
-    const [names, ...values] = lines.map((line) => line.split(by).map((cell) => cell.trim()));
-    if (values.length) data.data = values.map((cells) => Object.fromEntries(names.map((n, i) => [n, cells[i] ?? ""])));
-    else delete data.data;
+// Teste özel tablo ya da "Veri tabloları" ekranındaki ortak tablo; ikisi birden olmaz.
+const drafts = new WeakMap(); // test nesnesi -> sekme değişince kaybolmaması gereken tablo hâli
+
+function TestData({ data, readOnly, tables }) {
+  const [shared, setShared] = useState(data.data_table || "");
+  if (!drafts.has(data)) drafts.set(data, {});
+  const memory = drafts.get(data);
+  if (memory.saved !== data.data && !data.data_table) Object.assign(memory, { grid: null, rows: data.data, saved: data.data });
+  const keep = (rows) => { Object.assign(memory, { rows, saved: rows || undefined }); if (rows) data.data = rows; else delete data.data; };
+  const pick = (name) => {
+    setShared(name);
+    if (name) { data.data_table = name; delete data.data; } else { delete data.data_table; keep(memory.rows); }
   };
-  const load = async (e) => {
-    if (!e.target.files[0]) return;
-    const content = (await e.target.files[0].text()).replace(/^\uFEFF/, "").replace(/\r/g, "");
-    const head = content.split("\n")[0];
-    change(head.includes(";") || head.includes("\t") ? content : content.replace(/,/g, ";")); // basit CSV (tırnaksız)
-  };
+  const names = unique([...tables.map((t) => t.name), ...(shared ? [shared] : [])]);
+  const table = tables.find((t) => t.name === shared);
   return (
     <>
-      <TextField multiline minRows={4} value={text} onChange={(e) => change(e.target.value)} placeholder={"kullanici;beklenen\nayse;Hoş geldiniz"}
-        slotProps={{ htmlInput: { "aria-label": "Test verisi", spellCheck: false, readOnly } }} />
-      {!readOnly && <FilePick label="CSV dosyası" accept=".csv,.txt" onChange={load}>CSV dosyasından yükle</FilePick>}
-      <Muted>{"Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."}</Muted>
+      <Box sx={bar}>
+        <Choice visible label="Veri kaynağı" value={shared} onChange={pick} empty="Bu teste özel tablo" disabled={readOnly}
+          options={names.map((n) => [n, `Ortak tablo: ${n}`])} sx={{ minWidth: 260 }} />
+        <Button size="small" href="#/data">Ortak tabloları yönet</Button>
+      </Box>
+      {shared
+        ? (table ? <DataGrid key={shared} rows={table.rows} onChange={() => {}} readOnly /> : <Muted>Bu adda bir ortak tablo bulunamadı.</Muted>)
+        : <DataGrid rows={memory.rows} onChange={keep} readOnly={readOnly} memory={memory} />}
     </>
   );
 }
@@ -91,7 +90,7 @@ function Quarantine({ mayDiscard, id, quarantine: q, api, refresh, attempt }) {
   );
 }
 
-export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, canRecord, unsavedStart, team, initialProject, loaded,
+export default function EditorPage({ tables = [], id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, canRecord, unsavedStart, team, initialProject, loaded,
   kit, newCase, readable, api, refresh, sorting, compare }) {
   const data = useRef(test.case); // form doğrudan bu nesneyi değiştirir
   const [version, reload] = useReducer((n) => n + 1, 0); // veri tümden değişince form baştan kurulur
@@ -299,7 +298,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
                 ))}
               </>
             )}
-            {tab === "data" && <TestData data={d} readOnly={readOnly} />}
+            {tab === "data" && <TestData data={d} readOnly={readOnly} tables={tables.filter((t) => !team || t.team_id === team)} />}
             {tab === "extra" && (
               <>
                 <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>

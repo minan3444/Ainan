@@ -123,7 +123,12 @@ def test_user_journey(server, monkeypatch):
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("link", name="Formla yazıldı").click()
         page.get_by_role("tab", name="Test verisi").click()
-        page.get_by_label("Test verisi").fill("dugme;not\nGiriş;a\nGiriş;b")
+        for label, text in (("1. sütun adı", "dugme"), ("2. sütun adı", "not"), ("1. satır 1. sütun", "Giriş"),
+                            ("1. satır 2. sütun", "a")):
+            page.get_by_label(label).fill(text)
+        page.get_by_role("button", name="+ Satır").click()
+        page.get_by_label("2. satır 1. sütun").fill("Giriş")
+        page.get_by_label("2. satır 2. sütun").fill("b")
         page.get_by_role("tab", name="Adımlar").click()
         page.get_by_label("Öğe 2").fill("{{dugme}}")
         page.get_by_role("button", name="Kaydet").click()

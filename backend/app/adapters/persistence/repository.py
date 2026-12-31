@@ -11,6 +11,7 @@ from app.adapters.access import audit
 from app.adapters.persistence import library
 from app.adapters.persistence.db import AuditLock, Environment, Product, Project, Run, RunStep, Test, TestVersion, now
 from app.adapters.ops.files import expand, load_yaml, parse_test
+from app.domain.model import ROW_NAME
 from app.domain.values import CHANNELS, VARIABLE
 
 LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
@@ -32,10 +33,11 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
         raise LookupError("test bulunamadı")
     team = current.project_id if current else library.new_item_team(db)
     blocks = library.block_steps(db, team)
-    used = str(expand(load_yaml(source), blocks))
+    filled = library.with_table(db, source, team)
+    used = str(expand(load_yaml(filled), blocks))
     placeholders = {name: "x" for name in VARIABLE.findall(used)}
     saved = set(re.findall(r"""save_as['"]?\s*:\s*['"]?([A-Za-z_]\w*)""", used))
-    case = parse_test(source, {k: v for k, v in placeholders.items() if k not in saved}, blocks=blocks)
+    case = parse_test(filled, {k: v for k, v in placeholders.items() if k not in saved}, blocks=blocks)
     if test_id is None:
         test = Test(project_id=team, name=case.name)
         db.add(test)
@@ -76,7 +78,12 @@ def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
         raise ValueError("test bu arada değişti; son sürümü inceleyin")
     if version.created_by == actor:
         raise ValueError("kendi değişikliğinizi onaylayamazsınız")
-    expanded = expand(load_yaml(version.source), library.block_steps(db, test.project_id))
+    name = load_yaml(version.source).get("data_table")
+    table = name and library.table_named(db, test.project_id, str(name))
+    if table and table.updated_by == actor:
+        raise ValueError("testin veri tablosunu en son siz değiştirdiniz; başka biri onaylamalı")
+    filled = library.with_table(db, version.source, test.project_id)  # onayda tablo da sabitlenir
+    expanded = expand(load_yaml(filled), library.block_steps(db, test.project_id))
     version.approved_by = actor
     version.approved_source = yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
     audit.record(db, actor, "test.approved", test_id=test_id, version=number)
@@ -130,8 +137,10 @@ def _runs_of(db: Session, test_id: int, environment_id: int, actor: str, browser
     version = runnable(db, test)
     if not version:
         raise ValueError(f"onaylı sürüm yok: {test.name}")
-    definition = load_yaml(source_of(db, version))
-    rows = len(definition.get("data") or [])
+    original = load_yaml(source_of(db, version))
+    shared = "data_table" in original
+    definition = load_yaml(library.with_table(db, source_of(db, version), test.project_id)) if shared else original
+    rows = definition.get("data") or []
     platform = definition.get("platform", "web")
     browser = browser or environment.variables.get("browser", "")  # koşumda seçilen ortamdakinden önce gelir
     if platform != "web" or browser not in CHANNELS:
@@ -139,8 +148,18 @@ def _runs_of(db: Session, test_id: int, environment_id: int, actor: str, browser
     return [Run(id=uuid.uuid4().hex, version=version, environment_id=environment_id,
                 project_id=test.project_id, quarantined=quarantined(test),
                 account_pool=definition.get("account") or None,
-                requested_by=actor, data_row=row, platform=platform, browser=browser)
-            for row in (range(rows) if rows else [None])]
+                requested_by=actor, data_row=row, platform=platform, browser=browser,
+                data_label=(str(values.get(ROW_NAME) or "")[:100] or None) if values else None,
+                data_values=values if shared else None)
+            for row, values in (enumerate(rows) if rows else [(None, None)])]
+
+
+def definition_of(db: Session, run: Run) -> tuple[str, int]:
+    """Koşulacak metin ve satır sırası."""
+    source = source_of(db, run.version)
+    if run.data_values is not None and "data_table" in load_yaml(source):
+        return library.with_table(db, source, run.project_id, run.data_values), 0
+    return source, run.data_row or 0
 
 
 def cancel(db: Session, actor: str, runs: list[Run]) -> int:

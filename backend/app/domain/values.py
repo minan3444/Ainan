@@ -55,3 +55,10 @@ MAX_TESTS = 10_000  # bir set, koşum veya silme isteğindeki en çok test
 
 # Seçilebilen markalı tarayıcılar (Playwright "channel" adları)
 CHANNELS = ("chrome", "msedge")
+
+
+def row_name(index: int | None, label: str | None) -> int | str | None:
+    """Veri satırının ekranda görünen adı: "2" ya da "2 · bakiyesi eksi müşteri"."""
+    if index is None:
+        return None
+    return f"{index + 1} · {label}" if label else index + 1

@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import security
 from app.adapters.persistence import library
-from app.adapters.persistence.db import Block, Environment, Project, User
+from app.adapters.persistence.db import Block, DataTable, Environment, Project, User
 
 
 class EnvironmentBody(BaseModel):
@@ -42,6 +42,11 @@ class PasswordBody(BaseModel):
 class BlockBody(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     steps: list[dict] = Field(min_length=1, max_length=200)
+
+
+class TableBody(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    rows: list[dict[str, str]] = Field(min_length=1, max_length=200)
 
 
 def router(db: sessionmaker, require: Callable, cookie: str, config) -> APIRouter:
@@ -113,6 +118,24 @@ def router(db: sessionmaker, require: Callable, cookie: str, config) -> APIRoute
     @routes.put("/blocks/{block_id}")
     def update_block(block_id: int, body: BlockBody, user: User = require("designer")):
         return write(library.save_block, user.username, block_id, body.name, body.steps)
+
+    @routes.get("/data-tables")
+    def data_tables(user: User = require("viewer")):
+        with db.begin() as session:
+            return [{"id": t.id, "team_id": t.project_id, "name": t.name, "rows": t.rows}
+                    for t in session.scalars(select(DataTable).order_by(DataTable.name))]
+
+    @routes.post("/data-tables", status_code=201)
+    def create_table(body: TableBody, user: User = require("designer")):
+        return write(library.save_table, user.username, None, body.name, body.rows)
+
+    @routes.put("/data-tables/{table_id}")
+    def update_table(table_id: int, body: TableBody, user: User = require("designer")):
+        return write(library.save_table, user.username, table_id, body.name, body.rows)
+
+    @routes.delete("/data-tables/{table_id}")
+    def delete_table(table_id: int, user: User = require("runner")):
+        return write(library.delete_table, user.username, table_id)
 
     @routes.get("/users")
     def users(user: User = require("admin")):

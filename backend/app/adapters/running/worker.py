@@ -27,8 +27,8 @@ def run_one(db: sessionmaker, config: Config, artifacts,
                                     accounts=config.accounts, browsers=browsers.installed())
         if not run:
             return False
-        job, row = run.id, run.data_row or 0
-        source = repository.source_of(session, run.version)
+        job = run.id
+        source, row = repository.definition_of(session, run)
         test_id = run.version.test_id
         known = {item.step_key: item.saved for item in
                  session.scalars(select(Locator).where(Locator.test_id == test_id))}
