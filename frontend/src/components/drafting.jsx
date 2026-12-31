@@ -28,6 +28,7 @@ function Draft({ draft, project, readable, api, onSaved }) {
   return (
     <Fold title={draft.sentence}>
       <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
+      {draft.emptied && <Alert severity="warning">Değeri boş bırakılan alanlar (siz yazın): {draft.emptied.join(", ")}</Alert>}
       {draft.unchecked && <Alert severity="warning">Her cümlenin adıma dönüp dönmediği denetlenemedi; adımları cümleyle karşılaştırın.</Alert>}
       {draft.skipped?.length > 0 && <Alert severity="warning">Adıma dönüşmeyen cümleler: {draft.skipped.join(" · ")}</Alert>}
       <Box sx={bar}>

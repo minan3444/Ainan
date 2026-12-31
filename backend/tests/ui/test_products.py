@@ -119,6 +119,8 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_role("button", name="Diğer işlemler").click()
         page.get_by_role("menuitem", name="YAML görünümü").click()
         expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("close_popups: true"))
+        page.get_by_role("link", name="Setler").click()
+        page.get_by_role("button", name="Evet").click()  # kaydedilmemiş yeni testten çıkılıyor
         # sayfa kaymaz, paneller kendi içinde kayar
         for link, button in (("Setler", "Seti kaydet"), ("Planlar", "Planı kaydet"), ("Projeler", "Projeyi kaydet")):
             page.get_by_role("link", name=link).click()
@@ -368,3 +370,32 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         assert not errors
         browser.close()
 
+
+def test_leaving_an_unsaved_test_asks_first(server, db):  # noqa: F811
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 1440, "height": 860})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("link", name="Testler").click()  # dokunulmamış testte sorulmaz
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("button", name="Diğer işlemler").click()
+        page.get_by_role("menuitem", name="YAML görünümü").click()
+        expect(page.get_by_label("Test tanımı (YAML)")).to_be_visible()
+        page.get_by_role("link", name="Testler").click()  # yalnız görünüm değişti: sorulmaz
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Senaryo adı").fill("Yarım kalan")
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Hayır").click()
+        expect(page.get_by_label("Senaryo adı")).to_have_value("Yarım kalan")
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Evet").click()
+        expect(page.get_by_role("button", name="Yeni test")).to_be_visible()
+        assert not errors
+        browser.close()

@@ -101,13 +101,14 @@ async function editorPage(id) {
     api("/blocks"), api("/projects"), api("/environments")]);
   // Kayıttan gelen senaryoda tahmin yok: adımlar hangi projenin adresiyle kaydedildiyse o.
   const project = test.project || (id === "new" && (recorded ? recorded.project : startProject(projects, test.case))) || "";
+  const unsavedStart = id === "new" && Boolean(recorded?.case); // kayıttan gelen adımlar henüz kaydedilmedi
   if (id === "new") recorded = null; // kayıttan gelen senaryo bir kez açılır
   const readOnly = !can("designer");
   // Kayıtlı hâlin metni: değişmemiş senaryo çalıştırılırken yeni sürüm açılmaz.
   const loaded = id === "new" || !can("runner") ? null : (await api("/convert", "POST", { case: test.case })).source;
   return mountPage("editor", {
     id, test, blocks, projects, environments, readOnly, loaded, initialProject: project,
-    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), team: test.team_id || Number(selectedTeam()) || null,
+    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), unsavedStart, team: test.team_id || Number(selectedTeam()) || null,
     kit: STEP_KIT, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
   });
 }

@@ -61,10 +61,10 @@ function TestData({ data, readOnly }) {
   );
 }
 
-function Quarantine({ id, quarantine: q, api, refresh, attempt }) {
+function Quarantine({ mayDiscard, id, quarantine: q, api, refresh, attempt }) {
   const [reason, setReason] = useState("");
   const [days, setDays] = useState(String(Math.min(7, q.allowed_days)));
-  const set = (value) => attempt(async () => { await api(`/tests/${id}/quarantine`, "PUT", { days: value, reason }); refresh(); });
+  const set = (value) => attempt(async () => { if (!await mayDiscard()) return; await api(`/tests/${id}/quarantine`, "PUT", { days: value, reason }); refresh(); });
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Divider />
@@ -90,7 +90,7 @@ function Quarantine({ id, quarantine: q, api, refresh, attempt }) {
   );
 }
 
-export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, team, initialProject, loaded,
+export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, unsavedStart, team, initialProject, loaded,
   kit, newCase, readable, api, refresh, sorting, compare }) {
   const data = useRef(test.case); // form doğrudan bu nesneyi değiştirir
   const [version, reload] = useReducer((n) => n + 1, 0); // veri tümden değişince form baştan kurulur
@@ -118,16 +118,20 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const source = async () => (yaml != null ? yaml : (await convert({ case: data.current })).source);
   const replace = (next) => { data.current = next; setYaml(null); setNewScreen(false); reload(); };
   const toggle = attempt(async () => {
-    if (yaml != null) replace((await convert({ source: yaml })).case);
-    else setYaml((await convert({ case: data.current })).source);
+    const untouched = !dirty();
+    const converted = await convert(yaml != null ? { source: yaml } : { case: data.current });
+    rebase.current = untouched;
+    if (yaml != null) replace(converted.case);
+    else setYaml(converted.source);
   });
   const store = (text) => api(id === "new" ? "/tests" : `/tests/${id}`, id === "new" ? "POST" : "PUT", { source: text, project });
-  const save = attempt(async () => { await store(await source()); location.hash = "#/tests"; });
+  const save = attempt(async () => { await store(await source()); settled(); location.hash = "#/tests"; });
   // Listeye dönmeden çalıştırma; değişiklik varsa önce kaydeder (yoksa yeni sürüm açılmaz).
   const run = attempt(async () => {
     let testId = id;
     const text = readOnly ? loaded : await source();
     if (!readOnly && (text !== loaded || project !== initialProject)) testId = (await store(text)).id || id;
+    settled();
     const started = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(environment), browser,
       show_browser: localStorage.getItem("showBrowser") === "1" });
     location.hash = started.batch_id ? `#/batches/${started.batch_id}` : `#/runs/${started.id}`;
@@ -135,9 +139,10 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const copy = attempt(async () => {
     const text = (await convert({ case: { ...data.current, name: `${data.current.name} (kopya)` } })).source;
     const saved = await api("/tests", "POST", { source: text, project });
+    settled();
     location.hash = `#/tests/${saved.id}`;
   });
-  const approve = attempt(async () => { await api(`/tests/${id}/approve`, "POST", { version: test.version }); refresh(); });
+  const approve = attempt(async () => { if (!await mayDiscard()) return; await api(`/tests/${id}/approve`, "POST", { version: test.version }); refresh(); });
 
   const field = (label, value, onInput, hint) => (
     <TextField size="small" label={label} defaultValue={value ?? ""} placeholder={hint} disabled={readOnly} onChange={(e) => onInput(e.target.value)}
@@ -178,6 +183,19 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   };
   const q = test.quarantine;
 
+  // Ekrandaki hâl, açıldığı (veya kaydedildiği) hâlden farklıysa sayfadan çıkarken sorulur.
+  const snapshot = () => JSON.stringify([data.current, project, yaml]);
+  const clean = useRef(null);
+  const rebase = useRef(false); // görünüm değişimi tek başına değişiklik sayılmaz
+  const dirty = () => !readOnly && clean.current != null && snapshot() !== clean.current;
+  const settled = () => { clean.current = snapshot(); window.AinanUnsaved = null; };
+  const mayDiscard = async () => !dirty() || window.AinanUI.confirm("Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?");
+  useEffect(() => { clean.current = unsavedStart ? "" : snapshot(); }, []);
+  useEffect(() => {
+    if (rebase.current) { rebase.current = false; clean.current = snapshot(); }
+    window.AinanUnsaved = () => Boolean(top.current?.isConnected) && dirty(); // ekrandan kalkan editör sormaz
+  });
+
   return (
     <>
       <div ref={top} />
@@ -205,10 +223,11 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         </Typography>
       )}
       {error}
-      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked ? "warning" : "success"} onClose={() => setDrafted(false)}
+      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied ? "warning" : "success"} onClose={() => setDrafted(false)}
         text={<>
           Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
           {drafted.unchecked && <p>Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</p>}
+          {drafted.emptied && <p><b>Değeri boş bırakılan alanlar (cümlede yazmıyordu, siz yazın):</b> {drafted.emptied.join(", ")}</p>}
           {drafted.skipped?.length > 0 && <>
             <p><b>Adıma dönüşmeyen cümleler ({drafted.skipped.length}):</b></p>
             {drafted.skipped.map((line) => <div key={line}>{line}</div>)}
@@ -277,7 +296,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
                   {field("Gereksinimler", (d.requirements || []).join(", "), (v) => (d.requirements = list(v)), "ör. KRD-12, KRD-15")}
                   {field("Test hesabı havuzu", d.account, (v) => (d.account = v), "boş: kullanılmaz")}
                 </Box>
-                {q && canAdmin && (q.allowed_days || q.until) && <Quarantine id={id} quarantine={q} api={api} refresh={refresh} attempt={attempt} />}
+                {q && canAdmin && (q.allowed_days || q.until) && <Quarantine mayDiscard={mayDiscard} id={id} quarantine={q} api={api} refresh={refresh} attempt={attempt} />}
               </>
             )}
           </Box>

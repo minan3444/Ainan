@@ -168,3 +168,4 @@
 [31.12] 164 Taslak adima donusmeyen cumleleri listeler (draft_v6); 202 bos robot denetimi sayfasi 1. adimda acikca kalir; inceleme duzeltmeleri (tutar/tarih kirpilmasi, cumle bolme, toplu taslak uyarisi); F-172..F-173
 [31.12] 165 Testler ust cubugu: Ortam kalir, digerleri Kosum ayarlari altinda; proje adresi formu sade (+ Adres ekle), listede yalniz yazilan adresler; F-174
 [31.12] 166 Kullanici onayiyla eski testler, kosumlar, setler, planlar, 3 ortam ve 5 izinli adres silindi; ParaBank ve XYZ Bank eklendi (yalniz yerel veritabani)
+[31.12] 167 Cumlede yazmayan alan degeri bos birakilir ve bildirilir (draft_v7); kaydedilmemis degisiklikle sayfadan cikarken sorulur; inceleme duzeltmeleri (YAML gorunumu, onay/karantina, cikis, cift kutu, sozcuk parcasi); F-175..F-176

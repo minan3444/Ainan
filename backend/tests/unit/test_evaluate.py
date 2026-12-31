@@ -36,7 +36,7 @@ def test_elements_on_page_and_later_pages_are_accepted():
 
 
 def test_prompt_is_versioned():
-    assert PROMPT_VERSION == "draft_v6" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
+    assert PROMPT_VERSION == "draft_v7" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 
 
 def test_golden_set_is_valid_and_scored():
@@ -110,3 +110,21 @@ def test_one_step_may_cover_several_sentences():
     answer = reply().replace('"goto",', '"goto", "line": "1, 2",')
     draft_test(lambda s, u: answer, "Sayfa açılır.\nYüklendiği görülür.", PAGE, report=report)
     assert report == {"unchecked": False, "skipped": []}
+
+
+def test_values_missing_from_the_request_are_left_empty():
+    report = {}
+    fills = [{"action": "fill", "target": {"label": name}, "value": value}
+             for name, value in (("Kullanıcı", "Ayşe"), ("Şifre", "valid_password"), ("Kod", "{{kod}}"))]
+    case = draft_test(lambda s, u: reply(*fills), "Kullanıcı alanına AYŞE yaz, geçerli şifre gir", PAGE + '''
+- textbox "Kullanıcı"
+- textbox "Kod"''', report=report)
+    assert [s.value for s in case.steps if s.action == "fill"] == ["Ayşe", "", "{{kod}}"]
+    assert report["emptied"] == [case.steps[2].target.describe()]
+
+
+def test_part_of_a_word_or_number_does_not_count_as_written():
+    report = {}
+    fills = [{"action": "fill", "target": {"label": "Şifre"}, "value": value} for value in ("123", "1234", "Ayşe")]
+    case = draft_test(lambda s, u: reply(*fills), "Şifre alanına 1234 yaz, Ayşe'yi ara", PAGE, report=report)
+    assert [s.value for s in case.steps if s.action == "fill"] == ["", "1234", "Ayşe"]

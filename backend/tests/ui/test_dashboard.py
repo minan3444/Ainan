@@ -68,6 +68,7 @@ def test_user_journey(server, monkeypatch):
         expect(page.get_by_label("Senaryo adı")).to_have_value("AI taslağı", timeout=20000)
         page.get_by_role("button", name="Tamam").click()
         page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Evet").click()  # taslak kaydedilmedi
         page.get_by_role("button", name="Yeni test").click()
         page.get_by_role("button", name="Diğer işlemler").click()
         page.get_by_role("menuitem", name="YAML görünümü").click()

@@ -12,6 +12,8 @@ assert_title(value).
 API doğrulaması için: assert_response(url, method, body, status, value=yanıtta geçen metin).
 target alanlarından tam biri: role (+name, zorunlu), label, text, test_id, css (son çare).
 Kurallar:
+- fill değeri yalnız istekte yazan değerdir. İstek değeri söylemiyorsa (ör. "geçerli şifre girilir") uydurma:
+  adımı "value": "" ile yaz.
 - İstek numaralı cümlelerse her adıma, geldiği cümlenin numarasını "line" alanıyla yaz (ör. "line": 3).
   Bir adım birden çok cümleyi karşılıyorsa hepsini yaz (ör. "line": [1, 2]).
   Cümlelerin HEPSİNİ sırayla adıma çevir; ilk tıklamadan sonrakileri de yazmayı sürdür, yarıda bırakma.

@@ -203,7 +203,23 @@ async function auditPage() {
 const selectedTeam = () => (me.teams.some((t) => String(t.id) === localStorage.getItem("team")) ? localStorage.getItem("team")
   : me.teams.length > 1 || !me.teams.length ? "" : String(me.teams[0].id));
 
-function selectTeam(value) {
+// Kaydedilmemiş değişiklik: açık sayfa window.AinanUnsaved verir; çıkmadan önce sorulur.
+const unsaved = () => Boolean(window.AinanUnsaved?.());
+let asking = false; // soru açıkken ikinci kez "geri" denirse yeni kutu açılmaz
+async function mayLeave() {
+  if (unsaved()) {
+    asking = true;
+    const yes = await window.AinanUI.confirm("Kaydedilmemiş değişiklikler var. Sayfadan çıkılsın mı? Kaydetmediğiniz adımlar kaybolur.");
+    asking = false;
+    if (!yes) return false;
+  }
+  window.AinanUnsaved = null;
+  return true;
+}
+window.addEventListener("beforeunload", (event) => { if (unsaved()) event.preventDefault(); });
+
+async function selectTeam(value) {
+  if (!await mayLeave()) return;
   localStorage.setItem("team", value);
   filters.screen = ""; // ekran adı öbür ekipte olmayabilir
   Object.assign(listFilters, { project: "", screen: "" });
@@ -249,6 +265,7 @@ function topBar(page) {
 }
 
 async function logout() {
+  if (!await mayLeave()) return;
   await api("/logout", "POST");
   showLogin();
 }
@@ -329,5 +346,11 @@ async function render() {
   }
 }
 
-window.addEventListener("hashchange", render);
+let shown = location.hash;
+window.addEventListener("hashchange", async () => {
+  if (asking || location.hash === shown) return;
+  if (!await mayLeave()) { history.pushState(null, "", shown || "#/"); return; }
+  shown = location.hash;
+  render();
+});
 render();

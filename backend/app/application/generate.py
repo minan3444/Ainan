@@ -11,7 +11,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v6"
+PROMPT_VERSION = "draft_v7"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v2"
@@ -87,6 +87,24 @@ def _take_lines(data) -> set[int]:
     return covered
 
 
+def _written(value: str, sentence: str) -> bool:
+    """Değer cümlede sözcük başından yazılı mı; sayı, daha uzun bir sayının parçası sayılmaz."""
+    wanted = _fold(value)
+    tail = r"(?!\d)" if wanted[-1:].isdigit() else ""  # sona Türkçe ek gelebilir: "Ayşe'yi"
+    return bool(re.search(r"(?<!\w)" + re.escape(wanted) + tail, _fold(sentence)))
+
+
+def _blank_invented(case: TestCase, sentence: str) -> list[str]:
+    """Cümlede yazmayan alan değeri uydurulmuştur: boşaltılır, alanın adı döner."""
+    emptied = []
+    for steps in (case.setup, case.steps, case.teardown):
+        for index, step in enumerate(steps):
+            if step.action == "fill" and step.value and "{{" not in step.value and not _written(step.value, sentence):
+                steps[index] = step.model_copy(update={"value": ""})  # adım değiştirilemez; kopyası konur
+                emptied.append(step.target.describe())
+    return emptied
+
+
 def _parse(reply: str, sentence: str, page: str = "", selectors: dict[str, str] | None = None,
            covered: set[int] | None = None) -> TestCase:
     start, end = reply.find("{"), reply.rfind("}")
@@ -151,6 +169,9 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             case = _parse(complete(SYSTEM, prompt), sentence, page, selectors, covered)
             if verify:
                 verify(case)
+            emptied = _blank_invented(case, sentence)
+            if report is not None and emptied:
+                report["emptied"] = emptied
             if report is not None and len(wanted) > 1:
                 report["unchecked"] = not covered
                 report["skipped"] = [f"{n}) {text}" for n, text in enumerate(wanted, 1) if covered and n not in covered]
