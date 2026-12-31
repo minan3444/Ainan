@@ -140,3 +140,4 @@
 [28.12] 136 Fonksiyonel testler: F-129/F-130 adim adim yazildi, F-131..F-134 eklendi (parola, rol aciklamasi, kilit) | Excel yeniden okundu | Claude
 [30.12] 137 user-manual.docx: yeni baslayan testci icin resimli kullanim kilavuzu (19 sayfa) | Word ile PDF e cevrilip sayfalar gozle bakildi; yol ve site adlari maskelendi | Claude
 [30.12] 138 Yedek seciciyle gecen kosum "Gecti · kontrol edilmeli" gorunur, tasarimci/yonetici onaylar (goc 0032); adim oklari yerine sira numarasi yazilir | ekran + API testleri, tam paket | Claude
+[31.12] 139 Kosum durdurma / iptal: siradaki hemen iptal, suren kosum adim bitince durur (teardown calisir); toplu kosumda Kalanlari durdur; iptal pipeline'i gecirmez | test_cancel (gercek tarayici dahil) + ekran testi | Claude

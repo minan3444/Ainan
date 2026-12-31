@@ -83,7 +83,7 @@ def coverage(db: Session, environment: int | None, screen: str | None, moment: d
     """Ekran başına test sayısı, hiç koşmamış testler ve son koşum (dönem süzgecinden bağımsız)."""
     last = (select(TestVersion.test_id, func.max(Run.created_at).label("at"))
             .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
-            .group_by(TestVersion.test_id))
+            .where(Run.status != "cancelled").group_by(TestVersion.test_id))
     if environment:
         last = last.where(Run.environment_id == environment)
     ran = dict(db.execute(last).all())
@@ -140,7 +140,8 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
              .select_from(Run).join(TestVersion, Run.version_id == TestVersion.id)
              .join(Test, TestVersion.test_id == Test.id)
              .outerjoin(Product, Test.product_id == Product.id)
-             .where(Run.created_at >= start - timedelta(days=days))  # önceki dönem dahil
+             .where(Run.created_at >= start - timedelta(days=days),  # önceki dönem dahil
+                    Run.status != "cancelled")  # iptal edilen koşum sonuç sayılmaz
              .order_by(Run.created_at))
     if environment:
         query = query.where(Run.environment_id == environment)
@@ -190,7 +191,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
 
     durations = [s for s in map(seconds, rows) if s is not None]
     active = dict(db.execute(select(Run.status, func.count(Run.id))
-                             .where(Run.status.in_(("queued", "running")))
+                             .where(Run.status.in_(("queued", "running", "cancelling")))
                              .group_by(Run.status)).all())
     count = select(func.count(Test.id))
     if screen is not None:
@@ -205,7 +206,7 @@ def dashboard(db: Session, days: int, environment: int | None, screen: str | Non
         "healing_alarm": healing_alarm(db, rows, start, healing_limit),
         "causes": [{"cause": name, "count": n} for name, n in causes.most_common()],
         "avg_seconds": round(sum(durations) / len(durations), 1) if durations else None,
-        "queued": active.get("queued", 0), "running": active.get("running", 0),
+        "queued": active.get("queued", 0), "running": active.get("running", 0) + active.get("cancelling", 0),
         "trend": [{"day": str(day), "passed": per_day[day, "passed"], "failed": per_day[day, "failed"]}
                   for day in (start.date() + timedelta(days=i) for i in range(days))],
         "screens": sorted(({"screen": name, "passed": c["passed"], "failed": c["failed"]}

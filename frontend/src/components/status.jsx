@@ -2,7 +2,7 @@ import Chip from "@mui/material/Chip";
 
 const STATUS = {
   passed: ["Geçti", "success"], failed: ["Kaldı", "error"], error: ["Hata", "error"],
-  queued: ["Sırada", "default"], running: ["Koşuyor", "warning"], cancelled: ["İptal", "default"],
+  queued: ["Sırada", "default"], running: ["Koşuyor", "warning"], cancelling: ["İptal ediliyor", "warning"], cancelled: ["İptal", "default"],
 };
 
 // review: yedek seçiciyle geçti, henüz kimse onaylamadı

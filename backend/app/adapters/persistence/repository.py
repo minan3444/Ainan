@@ -123,6 +123,31 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[
     return runs
 
 
+def cancel(db: Session, actor: str, runs: list[Run]) -> int:
+    """Sıradaki koşum hemen iptal olur. Süren koşum "iptal ediliyor" olur; koşan makine
+    elindeki adım bitince durur. Bitmiş koşuma dokunulmaz. Döner: iptal edilen sayısı."""
+    message, count = f"{actor} tarafından iptal edildi", 0
+    for run in runs:
+        def move(old: str, **values) -> int:  # koşullu: bu arada durum değişmiş olabilir
+            return db.execute(update(Run).where(Run.id == run.id, Run.status == old)
+                              .values(error=message, **values)).rowcount
+        if move("queued", status="cancelled", finished_at=now()) or move("running", status="cancelling"):
+            audit.record(db, actor, "run.cancelled", run_id=run.id)
+            count += 1
+    return count
+
+
+def finish(db: Session, run_id: str, status: str, error: str | None, tries: int) -> str:
+    """Sonucu yazar; bu arada iptal istendiyse sonuç "iptal" olur. Döner: geçerli durum."""
+    done = {"finished_at": now(), "tries": tries}
+    if db.execute(update(Run).where(Run.id == run_id, Run.status == "running")
+                  .values(status=status, error=error, **done)).rowcount:
+        return status
+    db.execute(update(Run).where(Run.id == run_id, Run.status == "cancelling")
+               .values(status="cancelled", **done))
+    return "cancelled"
+
+
 def account_of(run: Run, accounts: dict) -> dict | None:
     """Koşuma ayrılan kullanıcı: ad ve parolanın SIR ADI (parola değil)."""
     return next(({"user": user, "password": secret} for user, secret in accounts.get(run.account_pool, ())
@@ -134,9 +159,11 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
                platforms: list[str] | None = None,
                accounts: dict | None = None) -> Run | None:
     """Yarım kalan işleri geri alır, sıradakini işaretler."""
-    stale = select(Run).where(Run.status == "running", Run.lease_until < now())
+    stale = select(Run).where(Run.status.in_(("running", "cancelling")), Run.lease_until < now())
     for run in db.scalars(stale):
-        if run.attempts < MAX_ATTEMPTS:
+        if run.status == "cancelling":  # durması istenen makine kayboldu
+            run.status, run.finished_at = "cancelled", now()
+        elif run.attempts < MAX_ATTEMPTS:
             run.status, run.agent_id = "queued", None
             run.steps.clear()
         else:
@@ -152,7 +179,7 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
         # Satır kilidi: iki worker aynı test kullanıcısını ayıramaz (işlem bitene kadar sürer).
         db.execute(update(AuditLock).where(AuditLock.id == 1).values(writes=AuditLock.writes + 1))
         for pool, user in db.execute(select(Run.account_pool, Run.account).where(
-                Run.status == "running", Run.account.is_not(None))):
+                Run.status.in_(("running", "cancelling")), Run.account.is_not(None))):
             busy.setdefault(pool, set()).add(user)
     full = [pool for pool, entries in accounts.items()
             if entries and {user for user, _ in entries} <= busy.get(pool, set())]

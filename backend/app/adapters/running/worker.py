@@ -41,17 +41,19 @@ def run_one(db: sessionmaker, config: Config, artifacts,
     def save_step(result):
         with db.begin() as session:
             repository.save_step(session, job, result.model_dump())
-            session.get(Run, job).lease_until = now() + repository.LEASE
+            current = session.get(Run, job)
+            current.lease_until = now() + repository.LEASE
+            return current.status == "cancelling"
 
     status, error, learned, tries = execute(
         {"source": source, "variables": variables, "blocks": blocks, "row": row, "known": known,
          "account": account, "team": team, "visible": visible},
         config, artifacts / job, save_step)
     with db.begin() as session:
+        status = repository.finish(session, job, status, error, tries)
         run = session.get(Run, job)
-        run.status, run.error, run.finished_at, run.tries = status, error, now(), tries
         event = RunFinished(job, run.version.test.name, status, run.batch_id)
-        for step_key, saved in learned.items():
+        for step_key, saved in (learned.items() if status == "passed" else ()):
             session.merge(Locator(test_id=test_id, step_key=step_key, saved=saved))
     log.info("run_finished", extra={"data": {"status": status}})
     plugins.run_finished(registry, event)

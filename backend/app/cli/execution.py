@@ -83,9 +83,9 @@ def run_plan(name: str, junit: Path | None) -> int:
             idle_since = time.monotonic()
         with db.begin() as session:  # başka bir worker'ın aldığı işleri bekle
             statuses = session.scalars(select(Run.status).where(Run.batch_id == batch)).all()
-        if not {"queued", "running"} & set(statuses):
+        if not {"queued", "running", "cancelling"} & set(statuses):
             break
-        if "running" in statuses:
+        if {"running", "cancelling"} & set(statuses):
             idle_since = time.monotonic()
         elif time.monotonic() - idle_since > NO_WORKER_SECONDS:
             print("HATA: sıradaki koşumları alacak makine yok (mobil cihaz veya hedef makine)",

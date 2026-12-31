@@ -11,7 +11,7 @@ async function projectsPage(id) {
   });
 }
 
-const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running} bekliyor`;
+const batchLine = (b) => `${b.passed} geçti · ${b.failed} kaldı · ${b.error} hata · ${b.queued + b.running + b.cancelling} bekliyor${b.cancelled ? ` · ${b.cancelled} iptal` : ""}`;
 
 // Setler ve planlar Material UI ile çizilir (frontend/src); veriyi ve işlemleri burası verir.
 const teamName = (id) => me.teams.find((t) => t.id === id)?.name || "—";
@@ -65,8 +65,8 @@ async function plansPage(id) {
 
 async function batchPage(id) {
   const batch = await api(`/batches/${id}`);
-  if (batch.queued + batch.running) timer = setTimeout(render, 2000);
-  return mountPage("batch", { id, summary: `${batch.total} test · ${batchLine(batch)}`,
+  if (batch.queued + batch.running + batch.cancelling) timer = setTimeout(render, 2000);
+  return mountPage("batch", { id, api, canRun: can("runner"), refresh: () => render(), summary: `${batch.total} test · ${batchLine(batch)}`,
     batch: { ...batch, runs: batch.runs.map((r) => ({ ...r, when: when(r.created_at) })) } });
 }
 

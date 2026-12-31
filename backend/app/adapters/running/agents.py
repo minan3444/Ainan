@@ -97,7 +97,7 @@ def take_job(db: Session, agent: Agent, config: Config,
 def _own_job(db: Session, agent: Agent, job: str) -> Run:
     """Ajan yalnız kendisine verilmiş ve hâlâ süren işe yazabilir."""
     run = db.get(Run, job)
-    if not run or run.agent_id != agent.id or run.status != "running":
+    if not run or run.agent_id != agent.id or run.status not in ("running", "cancelling"):
         raise LookupError("iş bulunamadı")
     run.lease_until = now() + repository.LEASE
     return run
@@ -108,7 +108,8 @@ def heartbeat(db: Session, agent: Agent, job: str) -> None:
 
 
 def save_step(db: Session, agent: Agent, job: str, result: StepResult, image: bytes | None,
-              artifacts: Path) -> None:
+              artifacts: Path) -> bool:
+    """Döner: ajan durmalı mı (kullanıcı iptal istedi)."""
     run = _own_job(db, agent, job)
     saved = None
     if image:
@@ -120,12 +121,13 @@ def save_step(db: Session, agent: Agent, job: str, result: StepResult, image: by
         path.write_bytes(image)
         saved = str(path)
     repository.save_step(db, run.id, {**result.model_dump(), "screenshot": saved})
+    return run.status == "cancelling"
 
 
 def finish(db: Session, agent: Agent, job: str, status: str, error: str | None,
            learned: dict, tries: int) -> RunFinished:
     run = _own_job(db, agent, job)
-    run.status, run.error, run.finished_at, run.tries = status, error, now(), tries
+    status = repository.finish(db, run.id, status, error, tries)
     if status == "passed":
         for step_key, saved in learned.items():
             db.merge(Locator(test_id=run.version.test_id, step_key=step_key[:64], saved=saved))

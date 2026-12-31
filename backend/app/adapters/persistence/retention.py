@@ -30,7 +30,7 @@ def clean(db: sessionmaker, artifacts: Path, days: int) -> int:
 
 def delete_runs(session: Session, actor: str, runs: list[Run]) -> None:
     """Koşumları adımları ve önerileriyle siler; boş kalan toplu koşum da gider."""
-    if any(run.status == "running" for run in runs):
+    if any(run.status in ("running", "cancelling") for run in runs):
         raise ValueError("süren koşum silinemez; bitmesini bekleyin")
     batches = {run.batch_id for run in runs if run.batch_id}
     for run in runs:

@@ -62,7 +62,7 @@ def run_next(api: httpx.Client, config: Config, work_dir: Path, recording: bool 
         if result.screenshot and Path(result.screenshot).is_file():
             image = base64.b64encode(Path(result.screenshot).read_bytes()).decode()
         body = {**result.model_dump(exclude={"screenshot"}), "image": image}
-        api.post(f"{base}/steps", json=body).raise_for_status()
+        return api.post(f"{base}/steps", json=body).raise_for_status().json().get("cancel")
 
     done = threading.Event()
 

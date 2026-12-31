@@ -8,9 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import audit
+from app.adapters.connectors import notify
 from app.adapters.ops import report
 from app.adapters.ops.files import Config
-from app.adapters.persistence import planning as batches, retention
+from app.adapters.persistence import planning as batches, repository, retention
 from app.adapters.persistence.db import Batch, Run, User
 from app.adapters.running.runners import checks
 from app.api.views import needs_review, run_summary
@@ -55,6 +56,26 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
                  "error": s.error, "screenshot": bool(s.screenshot), "healed": s.healed,
                  "evidence": s.evidence, "can_suggest": bool(not s.passed and s.page and s.target)}
                 for s in run.steps]}
+
+    def cancel(user: User, query) -> dict:
+        with db.begin() as session:
+            runs = session.scalars(query).all()  # ekip süzgeci sorguda uygulanır
+            count = repository.cancel(session, user.username, runs)
+            groups = {run.batch_id for run in runs}
+        if not count:
+            raise HTTPException(422, "iptal edilecek koşum yok; bitmiş olabilir")
+        for batch_id in groups:  # grupta süren kalmadıysa bildirim kaybolmasın
+            notify.batch_finished(db, config, batch_id)
+        return {"cancelled": count}
+
+    @api.post("/api/runs/{job}/cancel")
+    def cancel_run(job: str, user: User = require("runner")):
+        return cancel(user, select(Run).where(Run.id == job))
+
+    @api.post("/api/batches/{batch_id}/cancel")
+    def cancel_batch(batch_id: str, user: User = require("runner")):
+        return cancel(user, select(Run).where(Run.batch_id == batch_id,
+                                              Run.status.in_(("queued", "running"))))
 
     # Silme geri alınamaz; yalnız yönetici yapar ve denetim kaydına yazılır.
     def delete_runs(user: User, find) -> dict:

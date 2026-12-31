@@ -16,7 +16,7 @@ from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, 
 from app.domain.model import test_code
 
 PAGE_SIZE = 25
-Result = Literal["", "passed", "failed", "running"]
+Result = Literal["", "passed", "failed", "running", "cancelled"]
 
 
 def paged(session, model, conditions: list, page: int, summary) -> dict:
@@ -98,7 +98,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
         return {"id": batch.id, "title": batch.title, "requested_by": batch.requested_by,
                 "created_at": batch.created_at.isoformat() + "Z", "total": sum(statuses.values()),
                 **{status: statuses[status] for status in
-                   ("queued", "running", "passed", "failed", "error")}}
+                   ("queued", "running", "cancelling", "passed", "failed", "error", "cancelled")}}
 
     @routes.get("/projects")
     def projects(user: User = require("viewer")):
@@ -198,9 +198,11 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
                       page: int = Query(1, ge=1), user: User = require("viewer")):
         has = lambda *statuses: exists().where(Run.batch_id == Batch.id, Run.status.in_(statuses),
                                                Run.quarantined == false())
-        running = exists().where(Run.batch_id == Batch.id, Run.status.in_(("queued", "running")))
+        running = exists().where(Run.batch_id == Batch.id, Run.status.in_(("queued", "running", "cancelling")))
+        cancelled = exists().where(Run.batch_id == Batch.id, Run.status == "cancelled")
         failed = has("failed", "error")
-        wanted = {"passed": [not_(failed), not_(running)], "failed": [failed], "running": [running]}
+        wanted = {"passed": [not_(failed), not_(running), not_(cancelled)], "failed": [failed],
+                  "running": [running], "cancelled": [cancelled]}
         conditions = list(wanted.get(result, []))
         if plan:
             conditions.append(Batch.plan_id == plan)
@@ -213,7 +215,8 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     def run_history(q: str = Query("", max_length=200), result: Result = "",
                     days: int = Query(0, ge=0, le=3650), page: int = Query(1, ge=1),
                     user: User = require("viewer")):
-        statuses = {"passed": ("passed",), "failed": ("failed", "error"), "running": ("queued", "running")}
+        statuses = {"passed": ("passed",), "failed": ("failed", "error"),
+                    "running": ("queued", "running", "cancelling"), "cancelled": ("cancelled",)}
         conditions = [Run.status.in_(statuses[result])] if result else []
         if days:
             conditions.append(Run.created_at >= now() - timedelta(days=days))

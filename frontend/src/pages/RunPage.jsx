@@ -85,14 +85,22 @@ function Step({ id, step: s, canDesign, ai, api }) {
   );
 }
 
-export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, refresh }) {
+export default function RunPage({ id, run, meta, waiting, canDesign, canRun, ai, api, refresh }) {
   const [approveError, attempt] = useAttempt();
   const approve = attempt(async () => { await api(`/runs/${id}/review`, "POST"); refresh(); });
+  const [cancelError, attemptCancel] = useAttempt();
+  const running = run.status === "running";
+  const cancel = attemptCancel(async () => {
+    if (!await window.AinanUI.confirm(running ? "Koşum durdurulsun mu? Kalan adımlar koşulmaz." : "Sıradaki koşum iptal edilsin mi?")) return;
+    await api(`/runs/${id}/cancel`, "POST");
+    refresh();
+  });
   return (
     <>
       <Header title={`${run.code} · ${run.test} (v${run.version})`}>
         <StatusChip status={run.status} review={run.review} className="badge" />
-        {!["queued", "running"].includes(run.status) && <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>}
+        {canRun && (running || run.status === "queued") && <Button variant="outlined" color="error" onClick={cancel}>{running ? "Koşumu durdur" : "Koşumu iptal et"}</Button>}
+        {!["queued", "running", "cancelling"].includes(run.status) && <Button variant="outlined" href={`/api/runs/${id}/report.html`} download="">Raporu indir</Button>}
       </Header>
       <Typography color="text.secondary">{meta}</Typography>
       {run.error && <Alert severity="error">{run.error}</Alert>}
@@ -103,6 +111,7 @@ export default function RunPage({ id, run, meta, waiting, canDesign, ai, api, re
       )}
       {run.reviewed_by && <Typography color="text.secondary">{`İyileştirmeyi ${run.reviewed_by} kontrol edip onayladı.`}</Typography>}
       {approveError}
+      {cancelError}
       <Cause id={id} run={run} canDesign={canDesign} api={api} refresh={refresh} />
       {failedStatus(run.status) && ai && canDesign && <Explain id={id} api={api} />}
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}

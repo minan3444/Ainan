@@ -25,12 +25,13 @@ LISTED = 20
 def summary(db, batch: Batch) -> tuple[str, str] | None:
     """(konu, metin). Her şey geçtiyse None."""
     runs = list(db.scalars(select(Run).where(Run.batch_id == batch.id)))
-    failed = [r for r in runs if r.status != "passed"]
+    failed = [r for r in runs if r.status not in ("passed", "cancelled")]
+    cancelled = sum(r.status == "cancelled" for r in runs)
     skipped = batch.skipped or []
-    if not failed and not skipped:
+    if not failed and not skipped and not cancelled:
         return None
-    subject = f"Ainan: {batch.title} — {len(failed)} kaldı, {len(skipped)} atlandı"
-    lines = [subject, f"Toplam {len(runs)} koşum, {len(runs) - len(failed)} geçti."]
+    subject = f"Ainan: {batch.title} — {len(failed)} kaldı, {len(skipped)} atlandı" + (f", {cancelled} iptal" if cancelled else "")
+    lines = [subject, f"Toplam {len(runs)} koşum, {len(runs) - len(failed) - cancelled} geçti."]
     lines += [f"✗ {r.version.test.name}" for r in failed[:LISTED]]
     if len(failed) > LISTED:
         lines.append(f"… ve {len(failed) - LISTED} koşum daha")
@@ -47,7 +48,7 @@ def batch_finished(db: sessionmaker, config: Config, batch_id: str | None) -> No
             return
         with db.begin() as session:
             open_runs = session.scalar(select(Run.id).where(
-                Run.batch_id == batch_id, Run.status.in_(("queued", "running"))).limit(1))
+                Run.batch_id == batch_id, Run.status.in_(("queued", "running", "cancelling"))).limit(1))
             if open_runs:
                 return
             claimed = session.execute(update(Batch).where(

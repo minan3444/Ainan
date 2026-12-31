@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { StatusChip, statusText } from "../components/status.jsx";
 import { Choice, DataTable, Header, Pager, bar, useAttempt } from "../components/ui.jsx";
 
-const RESULTS = [["passed", "Geçti"], ["failed", "Kaldı"], ["running", "Sürüyor"]];
+const RESULTS = [["passed", "Geçti"], ["failed", "Kaldı"], ["running", "Sürüyor"], ["cancelled", "İptal"]];
 const PERIODS = [["30", "Son 30 gün"], ["7", "Son 7 gün"], ["90", "Son 90 gün"]];
 const report = (kind, id) => ({ text: "", node: <Link href={`/api/${kind}/${id}/report.html`} download="">İndir</Link> });
 

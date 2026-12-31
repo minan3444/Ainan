@@ -52,7 +52,7 @@ class StepBody(BaseModel):
 
 
 class FinishBody(BaseModel):
-    status: str = Field(pattern=r"^(passed|failed|error)$")
+    status: str = Field(pattern=r"^(passed|failed|error|cancelled)$")
     error: str | None = Field(default=None, max_length=4000)
     learned: dict[str, dict] = Field(default={}, max_length=1000)
     tries: int = Field(default=1, ge=1, le=4)
@@ -149,8 +149,8 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         except binascii.Error:
             raise HTTPException(422, "geçersiz görüntü") from None
         result = StepResult(**body.model_dump(exclude={"image"}))
-        act(agents.save_step, agent, job, result, image, artifacts)
-        return {"ok": True}
+        cancel = act(agents.save_step, agent, job, result, image, artifacts)
+        return {"ok": True, "cancel": cancel}
 
     @routes.post("/agent/jobs/{job}/finish")
     def finish(job: str, body: FinishBody, agent: Agent = bearer(agents.AGENT)):
@@ -177,7 +177,7 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         runs = list(session.scalars(select(Run).where(Run.batch_id == batch_id)))
         statuses = [r.status for r in runs]
         skipped = list(batch.skipped or [])
-        done = not {"queued", "running"} & set(statuses)
+        done = not {"queued", "running", "cancelling"} & set(statuses)
         return {"done": done, "total": len(statuses), "passed": statuses.count("passed"),
                 "skipped": skipped,
                 "ok": done and report.passes(runs, skipped),

@@ -182,10 +182,10 @@ async function testsPage() {
 // Kalma nedeni kural önerisidir; tasarımcı düzeltebilir.
 async function runPage(id) {
   const run = await api(`/runs/${id}`);
-  if (run.status === "queued" || run.status === "running") timer = setTimeout(render, 1500);
+  if (["queued", "running", "cancelling"].includes(run.status)) timer = setTimeout(render, 1500);
   const designer = can("designer");
   return mountPage("run", {
-    id, run: { ...run, steps: run.steps.map((s) => ({ ...s, text: readableStep(s.description) })) },
+    canRun: can("runner"), id, run: { ...run, steps: run.steps.map((s) => ({ ...s, text: readableStep(s.description) })) },
     meta: `${run.environment} · ${run.requested_by} · ${when(run.created_at)}`,
     waiting: run.status === "queued" && ["android", "ios"].includes(run.platform)
       && `Boş bir ${run.platform === "ios" ? "iOS" : "Android"} cihazı olan makine bekleniyor (docs/KURULUM.md, Mobil).`,

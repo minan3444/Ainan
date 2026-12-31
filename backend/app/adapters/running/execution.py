@@ -10,7 +10,7 @@ from app.adapters.ops.logs import log, redact
 from app.adapters.running.runners.api import ApiRunner
 from app.adapters.running.runners.mobile import MobileRunner
 from app.adapters.running.runners.web import WebRunner
-from app.application.run_test import PreconditionFailed, run_test
+from app.application.run_test import Cancelled, PreconditionFailed, run_test
 from app.domain.model import StepResult
 
 
@@ -31,7 +31,7 @@ def open_runner(config: Config, platform: str, folder: Path, known: dict | None 
 
 
 def execute(job: dict, config: Config, folder: Path,
-            on_step: Callable[[StepResult], None]) -> tuple[str, str | None, dict, int]:
+            on_step: Callable[[StepResult], bool | None]) -> tuple[str, str | None, dict, int]:
     """job: source, variables, blocks, row, known, account. Döner: (durum, hata, öğrenilen bulucular, deneme sayısı). Kalan test retries kadar
     baştan denenir; hata (error) tekrar denenmez.
 
@@ -53,6 +53,8 @@ def execute(job: dict, config: Config, folder: Path,
                 passed = run_test(test, runner, on_step)
             if passed:
                 break
+    except Cancelled:
+        return "cancelled", None, {}, tries
     except PreconditionFailed as exc:  # hata sayılır, tekrar denenmez
         return "error", redact(str(exc).splitlines()[0]), {}, tries
     except Exception as exc:  # tek bir bozuk iş worker'ı durdurmamalı

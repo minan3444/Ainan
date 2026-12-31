@@ -13,7 +13,8 @@ from app.domain.failure import likely_cause
 from app.domain.model import test_code
 from app.application.run_test import PRECONDITION
 
-STATUS = {"queued": "Sırada", "running": "Koşuyor", "passed": "Geçti", "failed": "Kaldı", "error": "Hata"}
+STATUS = {"queued": "Sırada", "running": "Koşuyor", "passed": "Geçti", "failed": "Kaldı", "error": "Hata",
+          "cancelling": "İptal ediliyor", "cancelled": "İptal"}
 STYLE = """body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#111}
 table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ccc;padding:5px 8px;text-align:left}
 th{background:#f2f2f2}.passed{color:#157f4b}.failed,.error{color:#b3261e}section{border-top:2px solid #333;margin-top:28px}
@@ -122,8 +123,8 @@ def junit(db: Session, batch_id: str) -> str:
     excused = lambda r: r.quarantined and r.status in ("failed", "error")
     not_run = batch.skipped or []  # koşulmayan senaryo başarı sayılmaz
     suite = xml.Element("testsuite", name=batch.title, tests=str(len(runs) + len(not_run)),
-                        failures=str(sum(r.status == "failed" and not excused(r) for r in runs) + len(not_run)), errors=count("error"),
-                        skipped=str(sum(r.status in ("queued", "running") or excused(r) for r in runs)))
+                        failures=str(sum(r.status == "failed" and not excused(r) for r in runs) + len(not_run)), errors=count("error", "cancelled"),
+                        skipped=str(sum(r.status in ("queued", "running", "cancelling") or excused(r) for r in runs)))
     for run in runs:
         test = run.version.test
         name = f"{test_code(test.id)} {test.name}"
@@ -138,6 +139,8 @@ def junit(db: Session, batch_id: str) -> str:
             step = next((s for s in run.steps if not s.passed), None)
             message = f"{step.number}. {step.description}: {step.error}" if step else "test kaldı"
             xml.SubElement(case, "failure", message=message)
+        elif run.status == "cancelled":  # koşulmadı sayılır, pipeline geçmez
+            xml.SubElement(case, "error", message=run.error or "iptal edildi")
         elif run.status == "error":
             xml.SubElement(case, "error", message=run.error or "hata")
         elif run.status != "passed":
