@@ -82,18 +82,32 @@ const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
 // Ekranlar frontend/src/EditorPage.jsx ve BlocksPage.jsx ile çizilir; veriyi burası verir.
 const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, NAMED_ROLES, VALUE_HINT, VALUE_ONLY, NO_FIELD, DIALOG_ANSWERS, targetKind, newStep };
 
+// Yeni testte proje hazır gelir: listede süzülen, yoksa en son seçilen, yoksa ekibin tek projesi.
+// Projenin tek ekranı varsa o da yazılır.
+function startProject(projects, testCase) {
+  const team = selectedTeam();
+  const own = projects.filter((p) => !team || String(p.team_id) === team);
+  const found = own.find((p) => String(p.id) === listFilters.project)
+    || own.find((p) => p.name === localStorage.getItem("lastProject"))
+    || (own.length === 1 ? own[0] : null);
+  if (!found) return "";
+  if (!testCase.screen && found.screens.length === 1) testCase.screen = found.screens[0];
+  return found.name;
+}
+
 async function editorPage(id) {
   const [test, blocks, projects, environments] = await Promise.all([
-    id === "new" ? { name: "Yeni test", case: recorded || NEW_CASE() } : api(`/tests/${id}`),
+    id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : api(`/tests/${id}`),
     api("/blocks"), api("/projects"), api("/environments")]);
-  const project = test.project || (id === "new" && projects.find((p) => String(p.id) === listFilters.project)?.name) || "";
+  // Kayıttan gelen senaryoda tahmin yok: adımlar hangi projenin adresiyle kaydedildiyse o.
+  const project = test.project || (id === "new" && (recorded ? recorded.project : startProject(projects, test.case))) || "";
   if (id === "new") recorded = null; // kayıttan gelen senaryo bir kez açılır
   const readOnly = !can("designer");
   // Kayıtlı hâlin metni: değişmemiş senaryo çalıştırılırken yeni sürüm açılmaz.
   const loaded = id === "new" || !can("runner") ? null : (await api("/convert", "POST", { case: test.case })).source;
   return mountPage("editor", {
     id, test, blocks, projects, environments, readOnly, loaded, initialProject: project,
-    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"),
+    canRun: can("runner"), canAdmin: can("admin"), ai: !readOnly && has("ai"), team: test.team_id || Number(selectedTeam()) || null,
     kit: STEP_KIT, newCase: NEW_CASE(), readable: readableStep, api, refresh: () => render(),
   });
 }

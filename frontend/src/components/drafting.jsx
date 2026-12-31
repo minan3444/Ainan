@@ -21,7 +21,7 @@ export const lastEnvironment = (environments) => {
 };
 
 // Gereksinim metninden birden fazla taslak; her biri kullanıcı "Kaydet" derse kaydedilir.
-function Draft({ draft, readable, api, onSaved }) {
+function Draft({ draft, project, readable, api, onSaved }) {
   const [saved, setSaved] = useState(false);
   const [error, attempt] = useAttempt();
   if (draft.error) return <Alert severity="error">{`${draft.sentence} — üretilemedi: ${draft.error}`}</Alert>;
@@ -29,7 +29,7 @@ function Draft({ draft, readable, api, onSaved }) {
     <Fold title={draft.sentence}>
       <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
       <Box sx={bar}>
-        <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source }); setSaved(true); onSaved(); })}>Kaydet</Button>
+        <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source, ...(project ? { project: project.name } : {}) }); setSaved(true); onSaved(); })}>Kaydet</Button>
         {saved && <Muted>Kaydedildi</Muted>}
       </Box>
       {error}
@@ -38,7 +38,7 @@ function Draft({ draft, readable, api, onSaved }) {
 }
 
 // Gereksinim metninden toplu taslak: tek teste ait olmadığı için Testler listesinden açılır.
-export function BulkDraftDialog({ environment, readable, api, onClose }) {
+export function BulkDraftDialog({ environment, project, readable, api, onClose }) {
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export function BulkDraftDialog({ environment, readable, api, onClose }) {
   const load = async (e) => { if (e.target.files[0]) setText((await e.target.files[0].text()).slice(0, 8000)); };
   const produce = async () => {
     setBusy(true);
-    await attempt(async () => setDrafts((await api("/drafts/scenarios", "POST", { text, environment_id: Number(environment) })).drafts))();
+    await attempt(async () => setDrafts((await api("/drafts/scenarios", "POST", { text, environment_id: Number(environment), project_id: project?.id ?? null })).drafts))();
     setBusy(false);
   };
   return (
@@ -58,9 +58,10 @@ export function BulkDraftDialog({ environment, readable, api, onClose }) {
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <TextField multiline minRows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Gereksinimi veya kontrol listesini yapıştırın"
           slotProps={{ htmlInput: { "aria-label": "Gereksinim metni" } }} sx={{ mt: 0.5 }} />
+        <Muted>{project ? `Proje: ${project.name} (listede süzülen).` : "Proje süzülmedi: sayfa ortamın adresinden okunur, testler projesiz kaydedilir."}</Muted>
         <Muted>Metin ve sayfanın yapısı seçili sağlayıcıya gönderilir. Yalnız “Kaydet” dediğiniz taslak eklenir.</Muted>
         {error}
-        {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} readable={readable} api={api} onSaved={() => setSaved(true)} />)}
+        {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} project={project} readable={readable} api={api} onSaved={() => setSaved(true)} />)}
       </DialogContent>
       <DialogActions>
         <FilePick label="Gereksinim dosyası" accept=".txt,.md,.csv" onChange={load}>Dosyadan yükle</FilePick>
@@ -81,7 +82,7 @@ const RULES = [
 const EXAMPLE = "Kullanıcı adı alanına ornek.kullanici yaz\nŞehir listesinden Ankara seç\nGiriş butonuna tıkla\n'Hoş geldiniz' yazısını gör";
 
 // Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
-export function DraftDialog({ environment, api, onDraft, onClose }) {
+export function DraftDialog({ environment, projectId, projectNeeded, api, onDraft, onClose }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
@@ -97,7 +98,7 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
     if (started) return;
     setSeconds(0);
     setStarted(Date.now());
-    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment) })))();
+    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment), project_id: projectId })))();
     setStarted(null);
   };
   return (
@@ -111,6 +112,7 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
           placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
+        {projectNeeded && <Alert severity="warning">Proje seçmediniz; sayfa ortamın kendi adresinden okunacak.</Alert>}
         <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
         {error}
       </DialogContent>
@@ -127,13 +129,13 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
 const CHECK = { found: ["Bulundu", "success"], missing: ["Bulunamadı", "error"], skipped: ["Denenemedi", "default"] };
 
 // Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır. children: aynı satırdaki diğer düğmeler.
-export function DryRun({ web, environment, source, readable, api, sorting, compare, children }) {
+export function DryRun({ web, environment, projectId, source, readable, api, sorting, compare, children }) {
   const [steps, setSteps] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, attempt] = useAttempt();
   const check = async () => {
     setBusy(true);
-    await attempt(async () => setSteps((await api("/drafts/check", "POST", { source: await source(), environment_id: Number(environment) })).steps))();
+    await attempt(async () => setSteps((await api("/drafts/check", "POST", { source: await source(), environment_id: Number(environment), project_id: projectId })).steps))();
     setBusy(false);
   };
   return (

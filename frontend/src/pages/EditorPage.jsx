@@ -90,7 +90,7 @@ function Quarantine({ id, quarantine: q, api, refresh, attempt }) {
   );
 }
 
-export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, initialProject, loaded,
+export default function EditorPage({ id, test, blocks, projects, environments, readOnly, canRun, canAdmin, ai, team, initialProject, loaded,
   kit, newCase, readable, api, refresh, sorting, compare }) {
   const data = useRef(test.case); // form doğrudan bu nesneyi değiştirir
   const [version, reload] = useReducer((n) => n + 1, 0); // veri tümden değişince form baştan kurulur
@@ -151,10 +151,23 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   };
   const known = projects.map((p) => p.name);
   const names = unique(project && !newProject && !known.includes(project) ? [...known, project] : known);
+  // Aynı adlı proje başka ekipte de olabilir: testin (veya seçili) ekibininki alınır.
+  const productNamed = (name) => projects.find((p) => p.name === name && (!team || p.team_id === team));
+  const product = productNamed(project.trim()); // elle yazılan ad mevcut projeye bağlanır
   const pickProject = (value) => {
     setNewProject(value === NEW_PROJECT);
     setProject(value === NEW_PROJECT ? "" : value);
+    if (value === NEW_PROJECT) return;
+    localStorage.setItem("lastProject", value);
+    // Ekran listesi projeye daralır: yeni projede olmayan ekran kalmaz, tek ekran kendisi yazılır.
+    const own = productNamed(value)?.screens || [];
+    if (value && !own.includes(d.screen)) d.screen = own.length === 1 ? own[0] : "";
+    setNewScreen(false);
   };
+  const ownAddress = product?.addresses?.[environment];
+  const address = ownAddress || environments.find((x) => String(x.id) === environment)?.variables.base_url;
+  const onPage = !["android", "ios"].includes(d.platform);
+  const needsProject = !product && projects.some((p) => Object.keys(p.addresses || {}).length);
   // Ekran, seçili projenin listesinden gelir; serbest yazım yalnız "Yeni ekran" ile.
   const screens = unique([...projects.filter((p) => !newProject && p.name === project).flatMap((p) => p.screens),
     ...(d.screen && !newScreen ? [d.screen] : [])]);
@@ -186,10 +199,15 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
           {!readOnly && id !== "new" && <MenuItem onClick={() => { setMenu(null); copy(); }}>Kopyala</MenuItem>}
         </Menu>
       </Header>
+      {(canRun || !readOnly) && onPage && (
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
+          Koşulacak adres: <b>{address || "tanımlı değil"}</b>{!ownAddress && address ? " (ortamın adresi)" : ""}
+        </Typography>
+      )}
       {error}
       {drafted && <Message kind="success" onClose={() => setDrafted(false)}
         text="Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin." />}
-      {drafting && <DraftDialog environment={environment} api={api} onClose={() => setDrafting(false)}
+      {drafting && <DraftDialog environment={environment} projectId={product?.id ?? null} projectNeeded={needsProject} api={api} onClose={() => setDrafting(false)}
         onDraft={(result) => { replace(result.case); setTab("steps"); setDrafting(false); setDrafted(true); }} />}
       {yaml == null && (
         <Paper key={`details-${version}`} sx={{ p: 2, display: "grid", gap: 2, flexShrink: 0, alignItems: "start", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -231,7 +249,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
             {tab === "steps" && (
               <>
                 {!readOnly && (
-                  <DryRun web={(d.platform || "web") === "web"} environment={environment} source={source} readable={readable} api={api} sorting={sorting} compare={compare}>
+                  <DryRun web={(d.platform || "web") === "web"} environment={environment} projectId={product?.id ?? null} source={source} readable={readable} api={api} sorting={sorting} compare={compare}>
                     {ai && <Button size="small" variant="outlined" onClick={() => setDrafting(true)}>✨ Yapay zekâ ile doldur</Button>}
                   </DryRun>
                 )}

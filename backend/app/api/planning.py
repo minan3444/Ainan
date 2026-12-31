@@ -14,6 +14,7 @@ from app.adapters.ops.config import Config
 from app.adapters.running import agents
 from app.adapters.persistence import planning
 from app.adapters.persistence import library
+from app.adapters.access import security
 from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
 from app.api.views import Browser
 from app.domain.model import test_code
@@ -52,6 +53,7 @@ class ProjectBody(BaseModel):
     team_id: int | None = None            # yalnız yeni projede
     screens: list[str] | None = Field(default=None, max_length=100)
     renames: dict[str, str] = Field(default={}, max_length=100)   # eski ekran adı -> yeni ad
+    addresses: dict[int, str] | None = Field(default=None, max_length=20)  # ortam kimliği -> adres
 
 
 def scope_of(tests: list) -> dict:
@@ -121,16 +123,26 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable, config: C
                 own = [t for t in tests if t.product_id == product.id]
                 found.append({"id": product.id, "team_id": product.project_id, "name": product.name,
                               "tests": len(own), "defined": product.screens or [],
+                              "addresses": product.addresses or {},
                               "screens": sorted({*scope_of(own)["screens"], *(product.screens or [])})})
             return found
 
+    def only_admin_moves_runs(body: ProjectBody, user: User) -> None:
+        """Adres, onaylı testlerin nereye koşacağını belirler; ortam adresleri gibi yöneticidedir."""
+        if body.addresses is not None and not security.has_role(user, "admin"):
+            raise HTTPException(403, "proje adreslerini yalnız yönetici değiştirebilir")
+
     @routes.post("/projects", status_code=201)
     def create_project(body: ProjectBody, user: User = require("designer")):
-        return write(library.save_product, user.username, None, body.name, body.team_id, body.screens)
+        only_admin_moves_runs(body, user)
+        return write(library.save_product, user.username, None, body.name, body.team_id, body.screens,
+                     None, body.addresses)
 
     @routes.put("/projects/{project_id}")
     def rename_project(project_id: int, body: ProjectBody, user: User = require("designer")):
-        return write(library.save_product, user.username, project_id, body.name, None, body.screens, body.renames)
+        only_admin_moves_runs(body, user)
+        return write(library.save_product, user.username, project_id, body.name, None, body.screens, body.renames,
+                     body.addresses)
 
     @routes.delete("/projects/{project_id}")
     def delete_project(project_id: int, user: User = require("designer")):

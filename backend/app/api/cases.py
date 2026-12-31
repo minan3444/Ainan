@@ -72,7 +72,7 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
             if not test:
                 raise LookupError("test bulunamadı")
             return {"id": test.id, "code": test_code(test.id), "name": test.name, "version": test.versions[-1].number,
-                    "project": test.product.name if test.product else "",
+                    "project": test.product.name if test.product else "", "team_id": test.project_id,
                     "quarantine": {"allowed_days": config.quarantine_days, "reason": test.quarantine_reason,
                                    "until": test.quarantine_until if repository.quarantined(test) else None},
                     "approval": approval(session, test),

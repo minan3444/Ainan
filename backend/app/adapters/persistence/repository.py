@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.access import audit
 from app.adapters.persistence import library
-from app.adapters.persistence.db import AuditLock, Environment, Project, Run, RunStep, Test, TestVersion, now
+from app.adapters.persistence.db import AuditLock, Environment, Product, Project, Run, RunStep, Test, TestVersion, now
 from app.adapters.ops.files import expand, load_yaml, parse_test
 from app.domain.values import CHANNELS, VARIABLE
 
@@ -166,9 +166,18 @@ def finish(db: Session, run_id: str, status: str, error: str | None, tries: int)
     return "cancelled"
 
 
+def environment_variables(environment: Environment, product: Product | None, defaults: dict) -> dict:
+    """Ortamın değişkenleri; projenin o ortam için adresi varsa base_url odur."""
+    variables = {**defaults, **environment.variables}
+    address = product and (product.addresses or {}).get(str(environment.id))
+    if address:
+        variables["base_url"] = address
+    return variables
+
+
 def variables_of(run: Run, defaults: dict) -> dict:
     """Koşumun değişkenleri; koşum için seçilmiş tarayıcı ortamdakinin yerine geçer."""
-    variables = {**defaults, **run.environment.variables}
+    variables = environment_variables(run.environment, run.version.test.product, defaults)
     if run.browser:
         variables["browser"] = run.browser
     elif variables.get("browser") in CHANNELS:  # sıraya girdikten sonra eklendi: makine eşleşmesi yapılmadı

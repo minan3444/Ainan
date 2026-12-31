@@ -45,7 +45,8 @@ def test_project_lifecycle_and_filters(app):  # noqa: F811
     assert viewer.get("/api/plans").json()[0]["project_ids"] == [project]
     assert designer.put(f"/api/projects/{project}", json={"name": "Mobil Şube"}).status_code == 200
     assert viewer.get("/api/projects").json() == [
-        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": ["Giriş"], "screens": ["Giriş"]}]
+        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": ["Giriş"], "addresses": {},
+         "screens": ["Giriş"]}]
     # silinen projenin testi kalır, bağlantısı kalkar
     assert designer.delete(f"/api/projects/{project}").status_code == 200
     assert viewer.get("/api/tests").json()[0]["project"] == ""
@@ -102,7 +103,8 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
             page.get_by_role("button", name="+ Ekran ekle").click()
             page.get_by_label(f"Ekran {number}", exact=True).fill(screen)
         page.get_by_role("button", name="Projeyi kaydet").click()
-        expect(page.get_by_role("cell", name="Kur, Çevirici")).to_be_visible()
+        page.get_by_role("button", name="2 ekran").click()  # listede sayı; tıklayınca alt alta
+        expect(page.get_by_role("listitem").filter(has_text="Çevirici")).to_be_visible()
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi
         page.get_by_label("Proje ara").fill("döv")
         expect(page.locator("tbody tr")).to_have_count(1)
@@ -331,3 +333,35 @@ def test_long_lists_are_paged_and_searchable(server, app, db):  # noqa: F811
         page.get_by_label("Tabloda ara").fill("")
         expect(rows).to_have_count(25)
         browser.close()
+
+
+def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noqa: F811
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=load_config().browser_channel)
+        page = browser.new_page(viewport={"width": 1440, "height": 860})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server)
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Projeler").click()
+        page.get_by_label("Proje adı", exact=True).fill("Kredi")
+        page.get_by_role("button", name="+ Ekran ekle").click()
+        page.get_by_label("Ekran 1", exact=True).fill("Taksit")
+        page.get_by_label("demo adresi").fill("https://kredi.ornek/")
+        page.get_by_role("button", name="Projeyi kaydet").click()
+        expect(page.get_by_text("demo ✓")).to_be_visible()
+        page.get_by_label("Proje ara").fill("taks")  # ekran adı da aranır
+        expect(page.locator("tbody tr")).to_have_count(1)
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        # ekibin tek projesi ve tek ekranı hazır gelir
+        expect(page.get_by_label("Proje", exact=True)).to_have_value("Kredi")
+        expect(page.get_by_label("Ekran / modül")).to_have_value("Taksit")
+        expect(page.get_by_text("Koşulacak adres: https://kredi.ornek/")).to_be_visible()
+        page.get_by_label("Proje", exact=True).select_option("")
+        expect(page.get_by_text("(ortamın adresi)")).to_be_visible()
+        assert not errors
+        browser.close()
+

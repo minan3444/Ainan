@@ -2,11 +2,11 @@
 
 
 async function projectsPage(id) {
-  const projects = await api("/projects");
+  const [projects, environments] = await Promise.all([api("/projects"), api("/environments")]);
   const current = projects.find((p) => String(p.id) === id);
   return mountPage("projects", {
     projects: projects.map((p) => ({ ...p, team: teamName(p.team_id) })), current,
-    teams: me.teams, team: selectedTeam(), onSave: saveItem("projects", current),
+    environments, canAdmin: can("admin"), teams: me.teams, team: selectedTeam(), onSave: saveItem("projects", current),
     onRemove: (project) => removeItem(`/projects/${project.id}`, project.name),
   });
 }

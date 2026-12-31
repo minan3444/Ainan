@@ -66,9 +66,17 @@ function MobileStage({ session, secrets, api, act, openInEditor, refresh }) {
   );
 }
 
-export default function RecordPage({ environments, agents, local, devices, secrets, deviceNames, actions, canAdmin, api, openInEditor, refresh }) {
+export default function RecordPage({ environments, projects, teamColumn, agents, local, devices, secrets, deviceNames, actions, canAdmin, api, openInEditor, refresh }) {
   const machines = [...(local ? [["", "Bu bilgisayar"]] : []), ...agents.map((a) => [a, a])];
   const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
+  // Projenin adresi varsa {{base_url}} odur; son seçilen proje hazır gelir.
+  const [project, setProject] = useState(() => String(projects.find((p) => p.name === localStorage.getItem("lastProject"))?.id ?? ""));
+  const pickProject = (value) => {
+    setProject(value);
+    localStorage.setItem("lastProject", projects.find((p) => String(p.id) === value)?.name || "");
+  };
+  const projectName = () => projects.find((p) => String(p.id) === project)?.name || "";
+  const startedFor = useRef(""); // kayıt başlarken seçili proje; sonradan değişse de o kullanılır
   const [url, setUrl] = useState("{{base_url}}");
   const [machine, setMachine] = useState(machines[0]?.[0] ?? "");
   const [device, setDevice] = useState(devices[0]?.name ?? "");
@@ -86,7 +94,7 @@ export default function RecordPage({ environments, agents, local, devices, secre
       if (!here.current?.isConnected) return;
       await act(async () => {
         const job = await api(`/record/web/${recording}`);
-        if (job.status === "done") openInEditor(job.case);
+        if (job.status === "done") openInEditor(job.case, startedFor.current);
         else if (job.status === "failed") throw new Error(job.error);
         else timer = setTimeout(poll, 1500);
       })();
@@ -97,7 +105,9 @@ export default function RecordPage({ environments, agents, local, devices, secre
 
   const startWeb = act(async () => {
     setSession(null);
-    setRecording((await api("/record/web", "POST", { url, environment_id: Number(environment), target: machine })).id);
+    startedFor.current = projectName();
+    setRecording((await api("/record/web", "POST", { url, environment_id: Number(environment), target: machine,
+      project_id: project ? Number(project) : null })).id);
   });
   const connect = async () => {
     setConnecting(true);
@@ -123,11 +133,13 @@ export default function RecordPage({ environments, agents, local, devices, secre
       {error}
       <Card title="Web">
         <Box sx={bar}>
+          <Choice visible label="Proje" value={project} onChange={pickProject} empty="— proje yok —"
+            options={projects.map((p) => [String(p.id), teamColumn ? `${p.name} (${p.team})` : p.name])} />
           <Named label="Başlangıç adresi" value={url} onChange={setUrl} grow />
           <Choice label="Tarayıcının açılacağı makine" value={machine} onChange={setMachine} options={machines} />
           <Button variant="contained" disabled={!machines.length} onClick={startWeb}>Tarayıcıyı aç ve kaydet</Button>
         </Box>
-        {url.includes("{{base_url}}") && <Muted>{"{{base_url}} yukarıda seçili ortamın adresidir; olduğu gibi bırakabilirsiniz."}</Muted>}
+        {url.includes("{{base_url}}") && <Muted>{"{{base_url}} seçili projenin ve ortamın adresidir; olduğu gibi bırakabilirsiniz."}</Muted>}
         {!machines.length && <Muted>Sunucudan başka bir bilgisayardasınız. Kendi bilgisayarınızda `tap agent --record` çalıştırın.</Muted>}
       </Card>
       <Card title="Android / iOS">
@@ -150,7 +162,7 @@ export default function RecordPage({ environments, agents, local, devices, secre
           <Box><Button variant="outlined" onClick={act(async () => { await api(`/record/web/${recording}`, "DELETE"); refresh(); })}>İptal</Button></Box>
         </Card>
       )}
-      {session && <MobileStage session={session} secrets={secrets} api={named} act={act} openInEditor={openInEditor} refresh={refresh} />}
+      {session && <MobileStage session={session} secrets={secrets} api={named} act={act} openInEditor={(testCase) => openInEditor(testCase, projectName())} refresh={refresh} />}
     </div>
   );
 }

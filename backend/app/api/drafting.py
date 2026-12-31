@@ -6,11 +6,12 @@ import time
 from fastapi import APIRouter, HTTPException
 from playwright.sync_api import Error as BrowserError
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from yaml import YAMLError
 
 from app.adapters.access import audit
-from app.adapters.persistence import library, proposals
-from app.adapters.persistence.db import Environment, User
+from app.adapters.persistence import library, proposals, repository
+from app.adapters.persistence.db import Environment, Product, User
 from app.adapters.ops.config import Config
 from app.adapters.ops.files import parse_test, to_yaml
 from app.adapters.ops.logs import log
@@ -43,16 +44,19 @@ def patient(complete):
 class DraftRequest(BaseModel):
     sentence: str = Field(min_length=5, max_length=2000)
     environment_id: int
+    project_id: int | None = None   # projenin o ortam için adresi varsa sayfa oradan okunur
 
 
 class RequirementText(BaseModel):
     text: str = Field(min_length=20, max_length=8000)
     environment_id: int
+    project_id: int | None = None
 
 
 class DryRun(BaseModel):
     source: str = Field(max_length=50_000)
     environment_id: int
+    project_id: int | None = None
 
 
 def router(db, require, provider, config: Config, artifacts) -> APIRouter:
@@ -65,9 +69,15 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             raise LookupError("ortam bulunamadı")
         return environment
 
-    def address(environment_id: int) -> str:
+    def variables_for(session, environment: Environment, project_id: int | None) -> dict:
+        product = project_id and session.scalar(select(Product).where(Product.id == project_id))
+        if project_id and not product:
+            raise LookupError("proje bulunamadı")
+        return repository.environment_variables(environment, product, config.variables)
+
+    def address(environment_id: int, project_id: int | None) -> str:
         with db.begin() as session:
-            return {**config.variables, **environment_of(session, environment_id).variables}.get("base_url", "")
+            return variables_for(session, environment_of(session, environment_id), project_id).get("base_url", "")
 
     def verifier(url: str):
         def verify(case):
@@ -80,9 +90,8 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                 raise ValueError(f"sayfada görünmüyor: {hidden}")
         return verify
 
-    def read_page(environment_id: int, images: bool) -> tuple[str, list, int]:
+    def read_page(url: str, images: bool) -> tuple[str, list, int]:
         """Sayfa özeti, adsız öğeler ve kapatılan açılır pencere sayısı."""
-        url = address(environment_id)
         if (cached := pages.get((url, images))) and time.monotonic() - cached[0] < PAGE_SECONDS and config.policy.allows(url):
             return cached[1]
         try:
@@ -124,13 +133,12 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                     step["close_popups"] = True
         return {"source": to_yaml(data), "case": data}
 
-    def where(environment_id: int) -> str:
-        """Kullanıcı cümleye site adı yazsa da okunan sayfa, seçili ortamınkidir."""
+    def where(environment_id: int, url: str) -> str:
+        """Kullanıcı cümleye site adı yazsa da okunan sayfa, seçili proje ve ortamınkidir."""
         with db.begin() as session:
-            environment = environment_of(session, environment_id)
-            url = {**config.variables, **environment.variables}.get("base_url", "")
-            return (f"Yalnız seçili ortamın sayfasına bakıldı ({environment.name}: {url}). Başka bir site için "
-                    "o adresle bir ortam seçin.")
+            name = environment_of(session, environment_id).name
+        return (f"Yalnız seçili ortamın sayfasına bakıldı ({name}: {url}). Başka bir site için "
+                "o adresin projesini veya ortamını seçin.")
 
     def failed(exc: ValueError, page: str):
         """Cümle ve girilen değerler yazılmaz; doğrulama iletisi değer taşıyabildiği için yalnız eksik öğe adı."""
@@ -141,13 +149,14 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     @routes.post("")
     def create_draft(body: DraftRequest, user: User = require("designer")):
         model, found = provider(), None
-        seen = read_page(body.environment_id, model.vision)
+        url = address(body.environment_id, body.project_id)
+        seen = read_page(url, model.vision)
         page = seen[0]
         try:
-            found = draft(model, body.sentence, seen, address(body.environment_id))
+            found = draft(model, body.sentence, seen, url)
         except MissingElement as exc:
             failed(exc, page)
-            raise HTTPException(422, f"{exc}. {where(body.environment_id)} Buton yazı yerine resimse "
+            raise HTTPException(422, f"{exc}. {where(body.environment_id, url)} Buton yazı yerine resimse "
                                      "yöneticiniz Entegrasyonlar > Yapay zekâ ekranından görüntüden "
                                      "okumayı açabilir.") from None
         except ValueError as exc:
@@ -160,7 +169,8 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     @routes.post("/scenarios")
     def create_drafts(body: RequirementText, user: User = require("designer")):
         model, sentences = provider(), []
-        seen = read_page(body.environment_id, model.vision)
+        url = address(body.environment_id, body.project_id)
+        seen = read_page(url, model.vision)
         page = seen[0]
         try:
             sentences = split_requirements(patient(model.complete), body.text)
@@ -172,7 +182,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         for sentence in sentences:  # biri üretilemezse ötekiler yine gelir
             found = None
             try:
-                found = draft(model, sentence, seen, address(body.environment_id))
+                found = draft(model, sentence, seen, url)
                 results.append({"sentence": sentence, **found})
             except ValueError as exc:
                 failed(exc, page)
@@ -185,7 +195,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     def check_draft(body: DryRun, user: User = require("designer")):
         with db.begin() as session:
             environment = environment_of(session, body.environment_id)
-            variables = {**config.variables, **environment.variables}
+            variables = variables_for(session, environment, body.project_id)
             blocks = library.block_steps(session, library.new_item_team(session))
             audit.record(session, user.username, "test.dry_run", environment_id=environment.id)
         try:

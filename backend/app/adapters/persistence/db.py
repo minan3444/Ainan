@@ -110,6 +110,8 @@ class Product(Base):
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100))
     screens: Mapped[list | None] = mapped_column(JsonText)  # projeye tanımlanan ekran adları
+    # ortam kimliği (yazı) -> bu projenin o ortamdaki adresi; yoksa ortamın adresi kullanılır
+    addresses: Mapped[dict | None] = mapped_column(JsonText)
 
 
 class Test(Base):

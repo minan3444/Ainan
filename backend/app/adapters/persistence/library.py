@@ -76,9 +76,12 @@ def save_team(db: Session, actor: str, name: str, team_id: int | None = None) ->
     return team
 
 
+ADDRESS_SCHEMES = ("http://", "https://", "file://")
+
+
 def save_environment(db: Session, actor: str, environment_id: int | None, name: str,
                      variables: dict[str, str]) -> Environment:
-    if not variables.get("base_url", "").startswith(("http://", "https://", "file://")):
+    if not variables.get("base_url", "").startswith(ADDRESS_SCHEMES):
         raise ValueError("base_url http(s) adresi olmalı")
     environment = _named(db, Environment, environment_id, name.strip())
     environment.variables = variables
@@ -103,6 +106,14 @@ def delete_environment(db: Session, actor: str, environment_id: int) -> None:
         scope.visible.reset(token)
     if db.scalar(select(func.count()).select_from(Environment)) == 1:
         raise ValueError("son ortam silinemez")
+    # Kimlik yeniden kullanılırsa eski adres yeni ortama yapışmasın (her ekibin projesi temizlenir).
+    token = scope.visible.set(None)
+    try:
+        for product in db.scalars(select(Product).where(Product.addresses.is_not(None))):
+            product.addresses = {k: v for k, v in product.addresses.items() if k != str(environment_id)}
+        db.flush()
+    finally:
+        scope.visible.reset(token)
     audit.record(db, actor, "environment.deleted", environment_id=environment.id, name=environment.name)
     db.delete(environment)
 
@@ -125,7 +136,8 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
 
 def save_product(db: Session, actor: str, product_id: int | None, name: str,
                  team_id: int | None = None, screens: list[str] | None = None,
-                 renames: dict[str, str] | None = None) -> Product:
+                 renames: dict[str, str] | None = None,
+                 addresses: dict[int, str] | None = None) -> Product:
     """team_id yalnız yeni projede kullanılır; screens verilmezse kayıtlı ekranlar korunur.
 
     renames: eski ekran adı -> yeni ad; testler ve set kuralları birlikte güncellenir."""
@@ -144,11 +156,29 @@ def save_product(db: Session, actor: str, product_id: int | None, name: str,
                        if new.strip() and new.strip() != old}
             _change_screens(db, product, screens, renamed)
         product.screens = screens
+    if addresses is not None:
+        product.addresses = _addresses(db, addresses)
     db.add(product)
     db.flush()
     audit.record(db, actor, "project.saved", project_id=product.id, name=product.name,
-                 **({"renamed": renamed} if renamed else {}))
+                 **({"renamed": renamed} if renamed else {}),
+                 **({"addresses": product.addresses} if addresses is not None else {}))
     return product
+
+
+def _addresses(db: Session, addresses: dict[int, str]) -> dict[str, str]:
+    """Boş adres kaydedilmez. İzin listesi burada değil, koşum ve sayfa açılışında uygulanır."""
+    found = {}
+    for environment_id, url in addresses.items():
+        url = url.strip()
+        if not url:
+            continue
+        if not url.startswith(ADDRESS_SCHEMES) or len(url) > 500:
+            raise ValueError("proje adresi http(s) ile başlamalı")
+        if not db.get(Environment, environment_id):
+            raise ValueError("ortam bulunamadı")
+        found[str(environment_id)] = url
+    return found
 
 
 def delete_product(db: Session, actor: str, product_id: int) -> Product:

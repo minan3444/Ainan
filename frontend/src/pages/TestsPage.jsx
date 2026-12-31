@@ -108,7 +108,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
         </Box>
       </Box>
       {error && <Message key={error} kind="error" text={error} />}
-      {bulk && <BulkDraftDialog environment={environment} readable={readable} api={api}
+      {bulk && <BulkDraftDialog environment={environment} project={projects.find((p) => String(p.id) === filters.project)} readable={readable} api={api}
         onClose={(saved) => { setBulk(false); if (saved) refresh(); }} />}
       <Tabs value={filters.kind} onChange={(_, value) => keep("kind", value)} aria-label="Test türü" sx={{ borderBottom: 1, borderColor: "divider" }}>
         {KINDS.map(([value, label]) => (
