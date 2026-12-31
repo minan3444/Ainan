@@ -3,32 +3,35 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import or_, select, update
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from app.adapters.access import audit
 from app.adapters.persistence import repository
 from app.adapters.running import agents
 from app.adapters.persistence.library import _named
-from app.adapters.persistence.db import Batch, Environment, Plan, Product, Run, Suite, Test
+from app.adapters.persistence.db import Batch, Environment, Plan, Product, Run, Suite, Test, among
 from app.adapters.ops.logs import log
 
 
-def suite_tests(db: Session, suite: Suite) -> list[Test]:
+def suite_tests(db: Session, suite: Suite, versions: bool = False) -> list[Test]:
     """Elle seçilenler + ekran/etiket kuralına uyanlar (yeni testler kendiliğinden girer)."""
-    chosen = []
+    chosen, picked = [], set(suite.test_ids)
     query = select(Test).where(Test.project_id == suite.project_id).order_by(Test.screen, Test.name)
+    if versions:  # koşum başlatırken sürümler tek seferde okunur; listeler için gerekmez
+        query = query.options(selectinload(Test.versions))
     for test in db.scalars(query):
         by_rule = ((suite.screen or suite.tag)
                    and suite.screen in ("", test.screen)
                    and suite.product_id in (None, test.product_id)
                    and (not suite.tag or suite.tag in test.tags))
-        if by_rule or test.id in suite.test_ids:
+        if by_rule or test.id in picked:
             chosen.append(test)
     return chosen
 
 
 def _existing(db: Session, model, ids: list[int], label: str) -> list:
-    found = [db.get(model, item) for item in ids]
+    rows = {row.id: row for row in db.scalars(select(model).where(among(model.id, ids)))}
+    found = [rows.get(item) for item in ids]
     if not all(found):
         raise LookupError(f"{label} bulunamadı")
     return found
@@ -126,7 +129,7 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
                 plan_id: int | None = None, browser: str = "") -> Batch:
     """Setlerdeki testleri (yinelenen bir kez) kuyruğa alır."""
     wanted = priorities.split(",") if priorities else []
-    tests = {test.id: test for suite in suites for test in suite_tests(db, suite)
+    tests = {test.id: test for suite in suites for test in suite_tests(db, suite, versions=True)
              if not wanted or test.priority in wanted}
     if wanted:
         title = f"{title} (yalnız {', '.join(wanted)})"

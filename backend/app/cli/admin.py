@@ -9,7 +9,7 @@ from app.adapters.access import audit, directory, license, security
 from app.adapters.connectors import plugins
 from app.adapters.ops import backup
 from app.adapters.persistence import repository, retention
-from app.adapters.persistence.db import Test, connect, migrate
+from app.adapters.persistence.db import Test, among, connect, migrate
 from app.cli import common
 
 
@@ -138,7 +138,7 @@ def delete_tests(tag: str | None) -> int:
     for old in sorted(folder.glob("tap-yedek-*.zip"))[:-3]:  # son 3 yedek kalır
         old.unlink()
     with db.begin() as session:
-        tests = list(session.scalars(select(Test).where(Test.id.in_(found))))
+        tests = list(session.scalars(select(Test).where(among(Test.id, found))))
         runs = retention.delete_tests(session, f"cli:{getpass.getuser()}", tests, stopped=True)
     retention.remove_artifacts(common.ROOT / "artifacts", runs)
     print(f"Silindi: {len(found)} test, {len(runs)} koşum.")

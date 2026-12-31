@@ -10,9 +10,10 @@ from yaml import YAMLError
 from app.adapters.ops.config import Config
 from app.adapters.ops.files import load_yaml, to_yaml
 from app.adapters.persistence import repository, retention
-from app.adapters.persistence.db import Test, User
+from app.adapters.persistence.db import Test, User, among
 from app.api.views import approval
 from app.domain.model import test_code
+from app.domain.values import MAX_TESTS
 
 
 class TestSource(BaseModel):
@@ -21,7 +22,7 @@ class TestSource(BaseModel):
 
 
 class Selection(BaseModel):
-    test_ids: list[int] = Field(min_length=1, max_length=5000)
+    test_ids: list[int] = Field(min_length=1, max_length=MAX_TESTS)
 
 
 class Approval(BaseModel):
@@ -57,7 +58,7 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
     @api.post("/api/tests/delete")
     def delete(body: Selection, user: User = require("runner")):
         with db.begin() as session:  # sorgu seçili ekiple sınırlıdır
-            found = list(session.scalars(select(Test).where(Test.id.in_(body.test_ids))))
+            found = list(session.scalars(select(Test).where(among(Test.id, body.test_ids))))
             if len(found) != len(set(body.test_ids)):
                 raise LookupError("test bulunamadı")
             runs = retention.delete_tests(session, user.username, found)

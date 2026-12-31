@@ -15,6 +15,7 @@ from app.adapters.persistence import library
 from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
 from app.api.views import Browser
 from app.domain.model import test_code
+from app.domain.values import MAX_TESTS
 
 PAGE_SIZE = 25
 Result = Literal["", "passed", "failed", "running", "cancelled"]
@@ -61,7 +62,7 @@ class SuiteBody(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     screen: str = Field(default="", max_length=100)
     tag: str = Field(default="", max_length=50)
-    test_ids: list[int] = Field(default=[], max_length=2000)
+    test_ids: list[int] = Field(default=[], max_length=MAX_TESTS)
     product_id: int | None = None        # ekran kuralının projesi
 
 
@@ -79,7 +80,7 @@ class PlanBody(BaseModel):
 class QuickRun(BaseModel):
     """Seçili testlerden set kurar, plana ekler ve koşar."""
     name: str = Field(min_length=1, max_length=100)
-    test_ids: list[int] = Field(min_length=1, max_length=2000)
+    test_ids: list[int] = Field(min_length=1, max_length=MAX_TESTS)
     environment_id: int                   # yalnız yeni planda kullanılır
     plan_id: int | None = None            # boş: set adıyla yeni plan
     target: str = Field(default="", max_length=100)

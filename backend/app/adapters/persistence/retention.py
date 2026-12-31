@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters.access import audit
 from app.adapters.persistence.db import (Batch, HealingProposal, Locator, Run, RunStep, Suite, Test,
-                                         TestVersion, now)
+                                         TestVersion, among, now)
 
 
 def clean(db: sessionmaker, artifacts: Path, days: int) -> int:
@@ -37,7 +37,8 @@ def delete_runs(session: Session, actor: str, runs: list[Run]) -> None:
     for run in runs:
         audit.record(session, actor, "run.deleted", run_id=run.id, status=run.status,
                      test_id=run.version.test_id, requested_by=run.requested_by)
-        session.execute(sql_delete(HealingProposal).where(HealingProposal.run_id == run.id))
+        session.execute(sql_delete(HealingProposal).where(HealingProposal.run_id == run.id),
+                        execution_options={"synchronize_session": False})
         session.delete(run)
     session.flush()
     for batch_id in batches:
@@ -49,7 +50,7 @@ def delete_tests(session: Session, actor: str, tests: list[Test], stopped: bool 
     """Testleri sürümleri ve koşumlarıyla siler, setlerden çıkarır; görüntüsü silinecek koşumları döner.
     stopped: sunucu kapalı, yarıda kalmış "sürüyor" koşumlar da silinir; değilse süren koşum reddedilir."""
     ids = {test.id for test in tests}
-    runs = list(session.scalars(select(Run).join(TestVersion).where(TestVersion.test_id.in_(ids))))
+    runs = list(session.scalars(select(Run).join(TestVersion).where(among(TestVersion.test_id, ids))))
     for run in runs:
         if stopped and run.status in ("running", "cancelling"):
             run.status = "cancelled"
@@ -58,10 +59,11 @@ def delete_tests(session: Session, actor: str, tests: list[Test], stopped: bool 
         if ids & set(suite.test_ids):
             suite.test_ids = [i for i in suite.test_ids if i not in ids]
     for table in (HealingProposal, Locator, TestVersion):
-        session.execute(sql_delete(table).where(table.test_id.in_(ids)))
+        session.execute(sql_delete(table).where(among(table.test_id, ids)))
     for test in tests:
         audit.record(session, actor, "test.deleted", test_id=test.id, name=test.name)
-        session.execute(sql_delete(Test).where(Test.id == test.id))
+        session.execute(sql_delete(Test).where(Test.id == test.id),  # binlerce testte bellek taraması yapılmaz
+                        execution_options={"synchronize_session": False})
     return [run.id for run in runs]
 
 

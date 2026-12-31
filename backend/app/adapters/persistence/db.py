@@ -5,7 +5,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config as AlembicConfig
-from sqlalchemy import (DateTime, ForeignKey, Identity, Unicode, UnicodeText, UniqueConstraint,
+from sqlalchemy import (DateTime, ForeignKey, bindparam, or_, Identity, Unicode, UnicodeText, UniqueConstraint,
                         create_engine, event, false, true)
 from sqlalchemy.dialects import mssql, mysql, oracle
 from sqlalchemy.engine import URL, make_url
@@ -37,6 +37,12 @@ class JsonText(TypeDecorator):
 
     def process_result_value(self, value, dialect):
         return None if value is None else json.loads(value)
+
+
+class LongJson(JsonText):
+    """Binlerce kimlik tutabilen sütunlar; MySQL'de TEXT 64 KB ile sınırlıdır."""
+    impl = UnicodeText().with_variant(mysql.LONGTEXT(), "mysql", "mariadb")
+    cache_ok = True
 
 
 class ShortJson(JsonText):
@@ -259,7 +265,7 @@ class AuditEntry(Base):
     at: Mapped[datetime]
     actor: Mapped[str] = mapped_column(Unicode(64))
     action: Mapped[str] = mapped_column(Unicode(64))
-    detail: Mapped[dict] = mapped_column(JsonText)
+    detail: Mapped[dict] = mapped_column(LongJson)
     previous_hash: Mapped[str] = mapped_column(Unicode(64), unique=True)
     hash: Mapped[str] = mapped_column(Unicode(64))
 
@@ -331,7 +337,7 @@ class Suite(Base):
     screen: Mapped[str] = mapped_column(Label(100), default="", nullable=True)
     product_id: Mapped[int | None]  # ekran kuralının projesi; boş: tüm projeler
     tag: Mapped[str] = mapped_column(Label(50), default="", nullable=True)
-    test_ids: Mapped[list] = mapped_column(JsonText, default=list)
+    test_ids: Mapped[list] = mapped_column(LongJson, default=list)
 
 
 class Plan(Base):
@@ -354,7 +360,7 @@ class Plan(Base):
 class Batch(Base):
     """Bir set veya planın toplu koşumu."""
     __tablename__ = "batches"
-    skipped: Mapped[list | None] = mapped_column(JsonText, nullable=True)  # koşulmayan testler
+    skipped: Mapped[list | None] = mapped_column(LongJson, nullable=True)  # koşulmayan testler
     notified_at: Mapped[datetime | None] = mapped_column(Timestamp)
     plan_id: Mapped[int | None] = mapped_column(index=True)  # plan silinse de geçmiş kalır
     project_id: Mapped[int] = mapped_column(default=1, server_default="1", index=True)
@@ -386,6 +392,14 @@ def only_visible_teams(state):
     state.statement = state.statement.options(*(
         with_loader_criteria(model, model.project_id.in_(teams), include_aliases=True)
         for model in SCOPED))
+
+
+def among(column, values):
+    """IN süzgeci; binlerce değerde de çalışır. Değerler sorguya yazılır (SQL Server en çok 2100
+    parametre alır) ve 900'lük dilimlere bölünür (Oracle bir listede en çok 1000 alır)."""
+    values = list(values)
+    return or_(false(), *(column.in_(bindparam(None, values[i:i + 900], expanding=True, literal_execute=True))
+                          for i in range(0, len(values), 900)))
 
 
 def connect(url: str | URL) -> sessionmaker:

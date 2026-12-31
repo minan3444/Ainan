@@ -51,5 +51,7 @@ class Secrets:
             raise PermissionError(f"'{name}' sırrı tanımlı değil (TAP_SECRET_{name.upper()})")
         return secret, True
 
+MAX_TESTS = 10_000  # bir set, koşum veya silme isteğindeki en çok test
+
 # Seçilebilen markalı tarayıcılar (Playwright "channel" adları)
 CHANNELS = ("chrome", "msedge")
