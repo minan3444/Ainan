@@ -155,3 +155,4 @@
 [31.12] 151 Istenen tarayici hicbir makinede yoksa kosum ve toplu kosum sayfalarinda uyari | test_browser_choice, planning, agents, scale: 21 gecti
 [31.12] 152 Buyuk baslatma ve silme toplu yazima gecti (record_many, enqueue_many): API ile 5000 test baslatma 18 -> 8 sn, silme 57 -> 1.6 sn (SQLite) | tam test 358 gecti
 [31.12] 153 Iki sunum (teknik topoloji, yeni baslayan QA) ve fonksiyonel testler F-163..F-165 + entegrasyon dizini | kod degismedi
+[31.12] 154 Kullanim kilavuzu guncellendi: tarayici secimi, kosum durdurma, sayfalama ve silme; dosya yazari Ainan
