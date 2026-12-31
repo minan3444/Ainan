@@ -70,6 +70,18 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 - Docker: `deploy/compose.yaml`
 
 ## 6. Uzak koşum makineleri
+**Kolay yol (Windows):**
+1. Sunucu bilgisayarında `aga-acik-baslat.cmd` dosyasına çift tıklayın. Sertifikayı üretir, `data/uzak-makine.zip`
+   paketini hazırlar ve sunucuyu `https://<adres>:8443` olarak açar. Güvenlik duvarı sorarsa yalnız özel ağlara izin verin.
+2. Uygulamada Ayarlar > Anahtar oluştur (her makineye ayrı anahtar).
+3. Paketi uzak bilgisayara kopyalayıp açın (Python 3.12 ve Chrome veya Edge kurulu olmalı), `uzak-makine-baslat.cmd`
+   dosyasına çift tıklayın. İlk seferde adresi, anahtarı ve tarayıcıyı sorar; sonra sormaz (`.env`).
+   İnternetsiz kurulumda `paket/` klasörünü de yanına koyun.
+
+Kurum sertifikanız varsa `deploy/certs/sunucu.pem` ve `sunucu.key` olarak koyun (adlar sertifikada yazmalı).
+Kendi ürettiği sertifika için tarayıcı ilk girişte uyarı gösterir. İzinli adresler değişirse paketi yeniden kopyalayın.
+
+**Elle:**
 Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.
 

@@ -3,7 +3,7 @@ import os
 
 from sqlalchemy.engine import URL
 
-from app.adapters.ops.config import ROOT, load_config  # noqa: F401  (komutlar buradan okur)
+from app.adapters.ops.config import ROOT, Config, load_config  # noqa: F401  (komutlar buradan okur)
 from app.adapters.persistence import database
 
 

@@ -24,7 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters.access import security
 from app.adapters.ops.logs import redact, setup_logging
-from app.cli import admin, assistant, common, execution, server
+from app.cli import admin, assistant, common, execution, network, server
 from app.cli.server import serve
 from app.domain import features
 
@@ -47,6 +47,8 @@ def main(argv=None) -> int:
     server_command.add_argument("--cert", type=Path)
     server_command.add_argument("--key", type=Path)
     commands.add_parser("db")
+    commands.add_parser("ag", help="ağa açmak için sertifika ve uzak makine paketi hazırla")
+    commands.add_parser("uzak-makine", help="bu bilgisayarı koşum makinesi yap (ilk seferde sorar)")
     commands.add_parser("eval", help="yapay zekâ taslak kalitesini altın veri setiyle ölç")
     commands.add_parser("cleanup")
     delete_command = commands.add_parser("temizle", help="testleri sil (uygulama kapalıyken)")
@@ -100,6 +102,12 @@ def main(argv=None) -> int:
     if args.command == "agent":
         try:
             return server.agent(args.server, args.slots, args.ca, args.record)
+        except (OSError, ValueError) as exc:
+            print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
+            return 2
+    if args.command in ("ag", "uzak-makine"):
+        try:
+            return network.prepare() if args.command == "ag" else network.remote_machine()
         except (OSError, ValueError) as exc:
             print(f"HATA: {redact(str(exc).splitlines()[0])}", file=sys.stderr)
             return 2

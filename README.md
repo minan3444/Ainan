@@ -105,6 +105,7 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 | `tap eval` / `tap cleanup` / `tap license` | taslak kalitesi ölçümü, eski görüntüleri silme, lisans |
 | `tap backup <klasör>` / `tap restore <dosya>` | yedek alma ve geri yükleme |
 | `tap agent --server https://... [--record]` | uzak koşum makinesi (`--record`: kayıt da bu bilgisayarda açılsın) |
+| `tap ag` / `tap uzak-makine` | ağa açma hazırlığı ve uzak koşum makinesi (`aga-acik-baslat.cmd`, `uzak-makine-baslat.cmd`) |
 | `tap db` / `tap ldap` / `tap plugins` | bağlantı ve ayar denetimi |
 | `python -m pytest -q` | testler (`pip install pytest`) |
 
