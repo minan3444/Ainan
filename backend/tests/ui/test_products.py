@@ -119,9 +119,11 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_role("button", name="Diğer işlemler").click()
         page.get_by_role("menuitem", name="YAML görünümü").click()
         expect(page.get_by_label("Test tanımı (YAML)")).to_have_value(re.compile("close_popups: true"))
-        for link in ("Setler", "Planlar", "Projeler"):  # sayfa kaymaz, paneller kendi içinde kayar
+        # sayfa kaymaz, paneller kendi içinde kayar
+        for link, button in (("Setler", "Seti kaydet"), ("Planlar", "Planı kaydet"), ("Projeler", "Projeyi kaydet")):
             page.get_by_role("link", name=link).click()
-            expect(page.locator(".split")).to_be_visible()
+            # her sayfanın kendi butonu beklenir: ".split" eski sayfada da görünür, geç gelen çizim yazılanı silerdi
+            expect(page.get_by_role("button", name=button)).to_be_visible()
             assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
         page.get_by_role("link", name="Setler").click()
         save = page.get_by_role("button", name="Seti kaydet")

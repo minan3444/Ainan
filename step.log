@@ -164,3 +164,4 @@
 [31.12] 160 Kullanilmayan eski taslak yonergeleri silindi (draft_v3, draft_v4) | birim 33, taslak/iyilestirme 23 gecti
 [31.12] 161 Projeye ortam basina adres (goc 0035; yalniz yonetici), kosum/taslak/kayit o adresi kullanir; test ekraninda Kosulacak adres ve hazir proje/ekran; proje listesinde adres sutunu, ekran sayisi, ekran adiyla arama; F-166..F-170; inceleme bulgulari duzeltildi | tam test 362 gecti, duzeltme sonrasi ilgili 85 gecti
 [31.12] 162 Uzun numaralar (10+ rakam) yapay zekaya gizli gider, yanitta yerine konur; inceleme duzeltmesi: ayrac turleri, XGIZLI yer tutucu, bozulursa ret | tam test 366 gecti, duzeltme sonrasi ilgili 72 gecti
+[31.12] 163 GitHub testinde bir ekran testi zamanlama yuzunden dustu; sayfa gecisinde hedef sayfanin butonu beklenir (uygulama kodu degismedi) | test_products 3 kez 15 gecti
