@@ -61,7 +61,7 @@ def test_runner_opens_branded_browser_and_machine_lists_it(tmp_path, monkeypatch
     config = load_config()
     runner = WebRunner(SimpleNamespace(**{**config.__dict__, "variables": {"browser": "chrome"}}), tmp_path)
     assert (runner.engine, runner.channel) == ("chromium", "chrome")
-    chrome = tmp_path / browsers._WINDOWS["chrome"].replace("\\", "/")
+    chrome = tmp_path / browsers._WINDOWS["chrome"]  # Linux'ta ters bölü dosya adının parçasıdır
     chrome.parent.mkdir(parents=True)
     chrome.write_text("x")
     monkeypatch.setattr(browsers.os, "name", "nt")

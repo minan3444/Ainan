@@ -177,6 +177,7 @@ def signed_in_browser(built):
             page.get_by_role("button", name="Giriş yap").click()
             page.get_by_role("link", name="Testler").click()
             page.get_by_role("button", name="Kayıt ile oluştur").click()
+            expect(page.get_by_role("button", name="Toplu taslak")).to_be_hidden()  # kayıt sayfası çizildi
             yield page
             browser.close()
         assert errors == []

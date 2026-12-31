@@ -260,6 +260,7 @@ def test_type_tabs_separate_web_api_and_mobile(server, db):  # noqa: F811
         page.get_by_placeholder("Kullanıcı adı").fill("admin")
         page.get_by_placeholder("Parola").fill(PASSWORD)
         page.get_by_role("button", name="Giriş yap").click()
+        expect(page.get_by_role("link", name="Testler")).to_be_visible()  # giriş bitmeden adres değiştirme
         page.goto(f"{server}/#/tests")
         expect(page.get_by_role("tab", name="Tümü (2)")).to_have_attribute("aria-selected", "true")
         page.get_by_role("tab", name="API (1)").click()
