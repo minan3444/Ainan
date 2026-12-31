@@ -157,3 +157,4 @@
 [31.12] 153 Iki sunum (teknik topoloji, yeni baslayan QA) ve fonksiyonel testler F-163..F-165 + entegrasyon dizini | kod degismedi
 [31.12] 154 Kullanim kilavuzu guncellendi: tarayici secimi, kosum durdurma, sayfalama ve silme; dosya yazari Ainan
 [31.12] 155 web.py uce bolundu (targets.py, inspection.py; 31 yontem birebir ayni); sunum dosyalari UTF-8 testinde ikili sayildi | tam test 357 gecti + 1 (pptx) duzeltilip birim testleri 33 gecti
+[31.12] 156 Teknik sunuma proje agaci ve her dosyanin gorevi (42 slayt); biten istekler isaretlendi | kod degismedi
