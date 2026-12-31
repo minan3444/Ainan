@@ -67,6 +67,10 @@ export function Choice({ label, value, onChange, options, empty, visible, sx, di
   );
 }
 
+// Makinelerin bildirdiği yetenekler: "web,chrome" -> "Web, Chrome"
+const CAPABILITIES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt", chrome: "Chrome", msedge: "Edge" };
+export const capabilities = (platforms) => (platforms || "").split(",").map((p) => CAPABILITIES[p]).filter(Boolean).join(", ") || "—";
+
 // Boş seçim: ortamın, o da boşsa koşan makinenin tarayıcısı.
 export const BROWSER_OPTIONS = [["chrome", "Chrome"], ["msedge", "Edge"]];
 export const BrowserChoice = ({ value, onChange }) => (

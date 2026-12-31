@@ -17,7 +17,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Fold } from "../components/parts.jsx";
 import { StatusChip, statusText } from "../components/status.jsx";
-import { CardTitle, Choice, DataTable, Header } from "../components/ui.jsx";
+import { capabilities, CardTitle, Choice, DataTable, Header } from "../components/ui.jsx";
 
 const PERIODS = [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]];
 const CHANGES = { new: ["Yeni kaldı", "error"], still: ["Hâlâ kalıyor", "warning"], fixed: ["Düzeldi", "success"] };
@@ -129,7 +129,7 @@ function lists(d, sorting, compare) {
   if (d.machines.length) {
     items.push(["Makineler", table("machines", ["Makine", "Grup", "Platform", "Durum"], d.machines.map((m) => ({
       key: m.name,
-      cells: [{ text: m.name }, { text: m.group || "—" }, { text: m.platforms },
+      cells: [{ text: m.name }, { text: m.group || "—" }, { text: capabilities(m.platforms) },
         { text: m.online ? "Çevrimiçi" : "Çevrimdışı", node: tag(m.online ? "Çevrimiçi" : "Çevrimdışı", m.online ? "success" : "error") }],
     })))]);
   }

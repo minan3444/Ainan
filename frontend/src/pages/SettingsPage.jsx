@@ -16,7 +16,7 @@ import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import Sections, { Card, Muted } from "../components/sections.jsx";
-import { Choice, DataTable, FormPanel, bar, Pager } from "../components/ui.jsx";
+import { bar, capabilities, Choice, DataTable, FormPanel, Pager } from "../components/ui.jsx";
 import { Message, problemKind } from "../components/messages.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
@@ -27,7 +27,6 @@ const ROLE_HELP = {
   admin: "Her şeyi yapar: kullanıcı, ekip, ayar ve entegrasyon yönetimi dahil.",
 };
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
-const CAPABILITIES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt", chrome: "Chrome", msedge: "Edge" };
 const BROWSERS = [["", "Varsayılan"], ["chrome", "Chrome"], ["msedge", "Edge"], ["chromium", "Chromium (makine ayarı)"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]];
 const HOST_KINDS = { test: "Test edilen site", integration: "Entegrasyon sunucusu" };
 const PER_PAGE = 10;
@@ -305,7 +304,7 @@ function Machines({ agents, teams, api, act, sorting, compare }) {
         { text: m.name },
         { text: KINDS[m.kind] },
         { text: state, node: state === "—" ? state : <Chip size="small" variant="outlined" color={online(m) ? "success" : "error"} label={state} /> },
-        { text: (m.platforms || "").split(",").map((p) => CAPABILITIES[p]).filter(Boolean).join(", ") || "—" },
+        { text: capabilities(m.platforms) },
         { text: m.group || "" },
         { text: m.last_seen ? new Date(m.last_seen).toLocaleString("tr-TR") : "hiç" },
         { text: m.active ? "Evet" : "Hayır" },

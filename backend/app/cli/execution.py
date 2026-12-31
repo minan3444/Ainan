@@ -88,7 +88,7 @@ def run_plan(name: str, junit: Path | None) -> int:
         if {"running", "cancelling"} & set(statuses):
             idle_since = time.monotonic()
         elif time.monotonic() - idle_since > NO_WORKER_SECONDS:
-            print("HATA: sıradaki koşumları alacak makine yok (mobil cihaz veya hedef makine)",
+            print("HATA: sıradaki koşumları alacak makine yok (mobil cihaz, hedef makine veya seçilen tarayıcı)",
                   file=sys.stderr)
             return 1
         time.sleep(1)

@@ -157,8 +157,12 @@ def finish(db: Session, run_id: str, status: str, error: str | None, tries: int)
 
 def variables_of(run: Run, defaults: dict) -> dict:
     """Koşumun değişkenleri; koşum için seçilmiş tarayıcı ortamdakinin yerine geçer."""
-    chosen = {"browser": run.browser} if run.browser else {}
-    return {**defaults, **run.environment.variables, **chosen}
+    variables = {**defaults, **run.environment.variables}
+    if run.browser:
+        variables["browser"] = run.browser
+    elif variables.get("browser") in CHANNELS:  # sıraya girdikten sonra eklendi: makine eşleşmesi yapılmadı
+        del variables["browser"]
+    return variables
 
 
 def account_of(run: Run, accounts: dict) -> dict | None:

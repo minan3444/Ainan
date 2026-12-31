@@ -149,3 +149,4 @@
 [31.12] 145 aga-acik-baslat (sertifika + sirsiz uzak makine paketi) ve uzak-makine-baslat (ilk seferde adres, anahtar, Chrome/Edge sorar); uzak dosya bos klasorde denendi, ikinci bilgisayarda denenmedi | test_network, tam paket | Claude
 [31.12] 146 Inceleme duzeltmeleri: kurum sertifikasi uzerine yazilmaz, pakete yalniz kaynak dosyalari, ad kucuk harf, sertifika CA degil, yarim kalan ilk kurulum onarilir | test_network | Claude
 [31.12] 147 Tarayici secimi (Chrome/Edge): kosum ekraninda, planda ve ortamda; kosum > plan > ortam > makine; is yalniz o tarayicisi kurulu makineye gider; goc 0033 | test_browser_choice, tam paket | Claude
+[31.12] 148 Tarayici secimi inceleme duzeltmeleri: kuru kosum ortam tarayicisinda, eslesmesiz ortam tarayicisi kullanilmaz, raporda makine yetenekleri, bekleme nedeni yazilir | test_browser_choice, tam paket | Claude

@@ -26,6 +26,9 @@ def test_choice_reaches_only_machines_with_that_browser(app, db):  # noqa: F811
         assert repository.claim_next(session, browsers=["chrome"]) is None
         run = repository.claim_next(session, browsers=["chrome", "msedge"])
         assert repository.variables_of(run, {"browser": "firefox"})["browser"] == "msedge"
+        run.browser = None
+        assert "browser" not in repository.variables_of(run, {"browser": "chrome"})
+        assert repository.variables_of(run, {"browser": "firefox"})["browser"] == "firefox"
     assert admin.post("/api/runs", json={"test_id": 1, "environment_id": 1, "browser": "opera"}).status_code == 422
 
 

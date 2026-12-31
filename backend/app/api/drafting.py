@@ -1,4 +1,5 @@
 """Taslak uç noktaları: cümleden / gereksinim metninden taslak ve kuru koşum. Hiçbiri kaydetmez."""
+import dataclasses
 import re
 import time
 
@@ -191,7 +192,9 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
             case = parse_test(body.source, variables, blocks=blocks)
             if case.platform != "web":
                 raise ValueError("kuru koşum yalnız web senaryolarında")
-            with WebRunner(config, artifacts / "drafts") as runner:
+            browser = variables.get("browser", "")  # koşumla aynı tarayıcıda denensin
+            local = dataclasses.replace(config, variables={**config.variables, "browser": browser})
+            with WebRunner(local, artifacts / "drafts") as runner:
                 return {"steps": runner.check(case.setup + case.steps)}
         except (ValueError, YAMLError) as exc:
             raise HTTPException(422, str(exc).splitlines()[0]) from None
