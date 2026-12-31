@@ -1,0 +1,64 @@
+"""Tarayıcı seçimi: koşum > ortam > makine; iş yalnız o tarayıcının kurulu olduğu makineye gider."""
+from types import SimpleNamespace
+
+from app.adapters.ops.config import load_config
+from app.adapters.persistence import repository
+from app.adapters.running import browsers
+from app.adapters.running.runners.web import WebRunner
+from test_data_reports import make_plan
+from test_platform import app, client, db  # noqa: F401  (fixtures)
+
+
+def queued(db, admin, **body):  # noqa: F811
+    test_id = admin.get("/api/tests").json()[0]["id"]
+    reply = admin.post("/api/runs", json={"test_id": test_id, "environment_id": 1, **body}).json()
+    path = f"/api/batches/{reply['batch_id']}" if reply["batch_id"] else f"/api/runs/{reply['id']}"
+    detail = admin.get(path).json()
+    return (detail["runs"] if reply["batch_id"] else [detail])
+
+
+def test_choice_reaches_only_machines_with_that_browser(app, db):  # noqa: F811
+    admin = client(app, "admin")
+    make_plan(admin)
+    runs = queued(db, admin, browser="msedge")
+    assert {r["browser"] for r in runs} == {"msedge"}
+    with db.begin() as session:
+        assert repository.claim_next(session, browsers=["chrome"]) is None
+        run = repository.claim_next(session, browsers=["chrome", "msedge"])
+        assert repository.variables_of(run, {"browser": "firefox"})["browser"] == "msedge"
+    assert admin.post("/api/runs", json={"test_id": 1, "environment_id": 1, "browser": "opera"}).status_code == 422
+
+
+def test_environment_browser_is_used_unless_run_chooses(app, db):  # noqa: F811
+    admin = client(app, "admin")
+    make_plan(admin)
+    env = admin.get("/api/environments").json()[0]
+    reply = admin.put(f"/api/environments/{env['id']}",
+                      json={**{k: env[k] for k in env if k != "id"}, "variables": {**env["variables"], "browser": "chrome"}})
+    assert reply.status_code == 200, reply.text
+    assert {r["browser"] for r in queued(db, admin)} == {"chrome"}
+    assert "msedge" in {r["browser"] for r in queued(db, admin, browser="msedge")}
+
+
+def test_plan_browser_is_used_unless_run_chooses(app, db):  # noqa: F811
+    admin = client(app, "admin")
+    make_plan(admin)
+    plan = admin.get("/api/plans").json()[0]
+    body = {k: plan[k] for k in ("name", "environment_id", "suite_ids", "run_time", "run_days", "target", "priorities")}
+    assert admin.put(f"/api/plans/{plan['id']}", json={**body, "browser": "msedge"}).status_code == 200
+    assert admin.get("/api/plans").json()[0]["browser"] == "msedge"
+    batch = admin.post(f"/api/plans/{plan['id']}/runs").json()["id"]
+    assert {r["browser"] for r in admin.get(f"/api/batches/{batch}").json()["runs"]} == {"msedge"}
+
+
+def test_runner_opens_branded_browser_and_machine_lists_it(tmp_path, monkeypatch):
+    config = load_config()
+    runner = WebRunner(SimpleNamespace(**{**config.__dict__, "variables": {"browser": "chrome"}}), tmp_path)
+    assert (runner.engine, runner.channel) == ("chromium", "chrome")
+    chrome = tmp_path / browsers._WINDOWS["chrome"].replace("\\", "/")
+    chrome.parent.mkdir(parents=True)
+    chrome.write_text("x")
+    monkeypatch.setattr(browsers.os, "name", "nt")
+    for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+        monkeypatch.setenv(key, str(tmp_path))
+    assert browsers.installed() == ["chrome"]

@@ -13,6 +13,7 @@ from app.adapters.ops import report
 from app.adapters.persistence import planning
 from app.adapters.persistence import library
 from app.adapters.persistence.db import Batch, Plan, Product, Run, Suite, Test, TestVersion, User, now
+from app.api.views import Browser
 from app.domain.model import test_code
 
 PAGE_SIZE = 25
@@ -72,6 +73,7 @@ class PlanBody(BaseModel):
     run_days: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[], max_length=7)
     target: str = Field(default="", max_length=100)
     priorities: str = Field(default="", pattern=r"^$|^P[123](,P[123]){0,2}$")
+    browser: Browser = ""
 
 
 class QuickRun(BaseModel):
@@ -81,11 +83,13 @@ class QuickRun(BaseModel):
     environment_id: int                   # yalnız yeni planda kullanılır
     plan_id: int | None = None            # boş: set adıyla yeni plan
     target: str = Field(default="", max_length=100)
+    browser: Browser = ""
 
 
 class SuiteRun(BaseModel):
     environment_id: int
     target: str = Field(default="", max_length=100)
+    browser: Browser = ""
 
 
 def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRouter:
@@ -154,7 +158,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
     @routes.post("/suites/{suite_id}/runs", status_code=202)
     def run_suite(suite_id: int, body: SuiteRun, user: User = require("runner")):
         return write(planning.run_suite, user.username, suite_id, body.environment_id,
-                     body.target)
+                     body.target, body.browser)
 
     @routes.get("/plans")
     def plans(user: User = require("viewer")):
@@ -163,6 +167,7 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable) -> APIRou
             return [{"id": p.id, "team_id": p.project_id, "name": p.name, "environment_id": p.environment_id,
                      "suite_ids": p.suite_ids, "run_time": p.run_time or "",
                      "run_days": p.run_days, "target": p.target or "", "priorities": p.priorities or "",
+                     "browser": p.browser or "",
                      **scope_of([t for key in p.suite_ids for t in suites.get(key, [])])}
                     for p in session.scalars(select(Plan).order_by(Plan.name))]
 

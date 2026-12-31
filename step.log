@@ -147,3 +147,5 @@
 [31.12] 143 cryptography 49.0.0 -> 50.0.0 (PYSEC-2026-3552); README yerlesimi ve silme yetkisi aciklamasi duzeltildi | tam paket | Claude
 [31.12] 144 Yeniden duzenleme (davranis ayni): ayar okuma adapters/ops/config.py, kayit durumu adapters/running/recordings.py, uzun satirlar, yol aciklamalari, README komut tablosu | tam paket | Claude
 [31.12] 145 aga-acik-baslat (sertifika + sirsiz uzak makine paketi) ve uzak-makine-baslat (ilk seferde adres, anahtar, Chrome/Edge sorar); uzak dosya bos klasorde denendi, ikinci bilgisayarda denenmedi | test_network, tam paket | Claude
+[31.12] 146 Inceleme duzeltmeleri: kurum sertifikasi uzerine yazilmaz, pakete yalniz kaynak dosyalari, ad kucuk harf, sertifika CA degil, yarim kalan ilk kurulum onarilir | test_network | Claude
+[31.12] 147 Tarayici secimi (Chrome/Edge): kosum ekraninda, planda ve ortamda; kosum > plan > ortam > makine; is yalniz o tarayicisi kurulu makineye gider; goc 0033 | test_browser_choice, tam paket | Claude

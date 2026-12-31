@@ -10,7 +10,7 @@ from app.adapters.access import audit
 from app.adapters.persistence import library
 from app.adapters.persistence.db import AuditLock, Environment, Project, Run, RunStep, Test, TestVersion, now
 from app.adapters.ops.files import expand, load_yaml, parse_test
-from app.domain.values import VARIABLE
+from app.domain.values import CHANNELS, VARIABLE
 
 LEASE, MAX_ATTEMPTS = timedelta(minutes=10), 2
 
@@ -103,20 +103,27 @@ def quarantine(db: Session, actor: str, test_id: int, days: int, reason: str, li
     return test
 
 
-def enqueue(db: Session, test_id: int, environment_id: int, actor: str) -> list[Run]:
+def enqueue(db: Session, test_id: int, environment_id: int, actor: str,
+            browser: str = "") -> list[Run]:
     """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
     test = db.get(Test, test_id)
-    if not test or not db.get(Environment, environment_id):
+    environment = db.get(Environment, environment_id)
+    if not test or not environment:
         raise LookupError("test veya ortam bulunamadı")
     version = runnable(db, test)
     if not version:
         raise ValueError(f"onaylı sürüm yok: {test.name}")
     definition = load_yaml(source_of(db, version))
     rows = len(definition.get("data") or [])
+    platform = definition.get("platform", "web")
+    browser = browser or environment.variables.get("browser", "")  # koşumda seçilen ortamdakinden önce gelir
+    if platform != "web" or browser not in CHANNELS:
+        browser = None
     runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
                 project_id=test.project_id, quarantined=quarantined(test),
                 account_pool=definition.get("account") or None,
-                requested_by=actor, data_row=row, platform=definition.get("platform", "web")) for row in (range(rows) if rows else [None])]
+                requested_by=actor, data_row=row, platform=platform, browser=browser)
+            for row in (range(rows) if rows else [None])]
     db.add_all(runs)
     for run in runs:
         audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
@@ -148,6 +155,12 @@ def finish(db: Session, run_id: str, status: str, error: str | None, tries: int)
     return "cancelled"
 
 
+def variables_of(run: Run, defaults: dict) -> dict:
+    """Koşumun değişkenleri; koşum için seçilmiş tarayıcı ortamdakinin yerine geçer."""
+    chosen = {"browser": run.browser} if run.browser else {}
+    return {**defaults, **run.environment.variables, **chosen}
+
+
 def account_of(run: Run, accounts: dict) -> dict | None:
     """Koşuma ayrılan kullanıcı: ad ve parolanın SIR ADI (parola değil)."""
     return next(({"user": user, "password": secret} for user, secret in accounts.get(run.account_pool, ())
@@ -157,7 +170,8 @@ def account_of(run: Run, accounts: dict) -> dict | None:
 def claim_next(db: Session, targets: tuple[str, ...] = ("",),
                agent_id: int | None = None,
                platforms: list[str] | None = None,
-               accounts: dict | None = None) -> Run | None:
+               accounts: dict | None = None,
+               browsers: list[str] | None = None) -> Run | None:
     """Yarım kalan işleri geri alır, sıradakini işaretler."""
     stale = select(Run).where(Run.status.in_(("running", "cancelling")), Run.lease_until < now())
     for run in db.scalars(stale):
@@ -187,7 +201,9 @@ def claim_next(db: Session, targets: tuple[str, ...] = ("",),
     if "web" in platforms:  # API testi için tarayıcı bile gerekmez; web koşan herkes alır
         platforms.append("api")
     queued = select(Run.id).where(or_(Run.account_pool.is_(None), Run.account_pool.not_in(full)),
-                                  Run.status == "queued", wanted, Run.platform.in_(platforms)).order_by(
+                                  Run.status == "queued", wanted, Run.platform.in_(platforms),
+                                  or_(Run.browser.is_(None), Run.browser == "",
+                                      Run.browser.in_(browsers or []))).order_by(
         Run.created_at).limit(5)
     for run_id in db.scalars(queued).all():
         taken = db.execute(update(Run).where(Run.id == run_id, Run.status == "queued").values(

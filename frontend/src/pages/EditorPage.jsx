@@ -17,7 +17,7 @@ import { DraftDialog, DryRun, lastEnvironment } from "../components/drafting.jsx
 import { FilePick } from "../components/parts.jsx";
 import { Message } from "../components/messages.jsx";
 import { Muted } from "../components/sections.jsx";
-import { CardTitle, Choice, Header, bar, unique, useAttempt } from "../components/ui.jsx";
+import { bar, BrowserChoice, CardTitle, Choice, Header, unique, useAttempt } from "../components/ui.jsx";
 
 const PLATFORMS = [["web", "Web"], ["api", "API (tarayıcısız)"], ["android", "Android"], ["ios", "iOS"]];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
@@ -105,6 +105,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
   const [drafted, setDrafted] = useState(false);
   const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
   const pickEnvironment = (value) => { localStorage.setItem("runEnvironment", value); setEnvironment(value); };
+  const [browser, setBrowser] = useState("");
   const [error, attempt] = useAttempt();
   const top = useRef(null);
   useEffect(() => { if (error) top.current?.scrollIntoView({ block: "nearest" }); }, [error]);
@@ -127,7 +128,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
     let testId = id;
     const text = readOnly ? loaded : await source();
     if (!readOnly && (text !== loaded || project !== initialProject)) testId = (await store(text)).id || id;
-    const started = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(environment),
+    const started = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(environment), browser,
       show_browser: localStorage.getItem("showBrowser") === "1" });
     location.hash = started.batch_id ? `#/batches/${started.batch_id}` : `#/runs/${started.id}`;
   });
@@ -176,6 +177,7 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
             <Choice label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
           </>
         )}
+        {canRun && <BrowserChoice value={browser} onChange={setBrowser} />}
         {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" onClick={run}>Çalıştır</Button>}
         {!readOnly && <Button variant="contained" onClick={save}>Kaydet</Button>}
         <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>

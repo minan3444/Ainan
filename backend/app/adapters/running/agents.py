@@ -78,16 +78,17 @@ def check_target(db: Session, target: str) -> None:
 
 
 def take_job(db: Session, agent: Agent, config: Config,
-             platforms: list[str], record: bool = False) -> dict | None:
-    db.get(Agent, agent.id).platforms = ",".join(platforms + ["record"] * record)
+             platforms: list[str], record: bool = False,
+             browsers: list[str] | None = None) -> dict | None:
+    db.get(Agent, agent.id).platforms = ",".join(platforms + ["record"] * record + (browsers or []))
     run = repository.claim_next(db, targets=("", agent.name, agent.group), agent_id=agent.id,
-                                platforms=platforms, accounts=config.accounts)
+                                platforms=platforms, accounts=config.accounts, browsers=browsers)
     if not run:
         return None
     test_id = run.version.test_id
     return {"id": run.id, "row": run.data_row or 0, "team": run.project_id, "visible": run.visible,
             "source": repository.source_of(db, run.version),
-            "variables": {**config.variables, **run.environment.variables},
+            "variables": repository.variables_of(run, config.variables),
             "blocks": library.block_steps(db, run.project_id),
             "account": repository.account_of(run, config.accounts),
             "known": {item.step_key: item.saved for item in

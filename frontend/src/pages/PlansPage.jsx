@@ -7,7 +7,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Checklist, Choice, DataTable, FormPanel, Header, ListPanel, bar, useAttempt, useProjectFilter } from "../components/ui.jsx";
+import { bar, BROWSER_OPTIONS, Checklist, Choice, DataTable, FormPanel, Header, ListPanel, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
@@ -46,9 +46,10 @@ export default function PlansPage({ plans, suites, environments, batches, projec
   const [wanted, setWanted] = useState(current?.priorities ? current.priorities.split(",") : []);
   const [target, setTarget] = useState(current?.target || "");
   const [time, setTime] = useState(current?.run_time || "");
+  const [browser, setBrowser] = useState(current?.browser || "");
   const [days, setDays] = useState(current?.run_days.length ? current.run_days : [0, 1, 2, 3, 4]);
   const body = { name, environment_id: Number(environment), suite_ids: [...picks].sort((a, b) => a - b),
-    run_time: time, run_days: [...days].sort(), target, priorities: [...wanted].sort().join(",") };
+    run_time: time, run_days: [...days].sort(), target, browser, priorities: [...wanted].sort().join(",") };
   const [initial] = useState(() => JSON.stringify(body));
   const [error, attempt] = useAttempt();
   const by = useProjectFilter(filters, projects, plans);
@@ -91,6 +92,7 @@ export default function PlansPage({ plans, suites, environments, batches, projec
             </Box>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <Choice visible label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
+              <Choice visible label="Tarayıcı" value={browser} onChange={setBrowser} empty="Ortama göre" options={BROWSER_OPTIONS} />
               <TextField size="small" type="time" label="Otomatik koşum saati (boş: yalnız elle)" value={time} onChange={(e) => setTime(e.target.value)}
                 slotProps={{ inputLabel: { shrink: true } }} />
               <Checklist row items={DAYS.map((d, i) => [i, d])} chosen={days} onChange={setDays} />

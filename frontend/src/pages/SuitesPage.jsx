@@ -4,12 +4,13 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Box } from "@mui/material";
-import { Checklist, Choice, DataTable, FormPanel, Header, ListPanel, bar, unique, useAttempt, useProjectFilter } from "../components/ui.jsx";
+import { bar, BrowserChoice, Checklist, Choice, DataTable, FormPanel, Header, ListPanel, unique, useAttempt, useProjectFilter } from "../components/ui.jsx";
 
 export default function SuitesPage({ suites, tests, environments, projects, targets, current, teamColumn, filters, sorting, compare,
   canDesign, canRun, onSave, onRun, onRemove }) {
   const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
   const [target, setTarget] = useState("");
+  const [browser, setBrowser] = useState("");
   const [name, setName] = useState(current?.name || "");
   const [screen, setScreen] = useState(current?.screen || "");
   const [tag, setTag] = useState(current?.tag || "");
@@ -40,7 +41,7 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
     ],
     actions: (
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
-        {canRun && <Button size="small" variant="outlined" onClick={attempt(() => onRun(s.id, Number(environment), target))}>Çalıştır</Button>}
+        {canRun && <Button size="small" variant="outlined" onClick={attempt(() => onRun(s.id, Number(environment), target, browser))}>Çalıştır</Button>}
         {canDesign && <Button size="small" color="error" onClick={attempt(() => onRemove(s))}>Sil</Button>}
       </Box>
     ),
@@ -53,6 +54,7 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
         <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
         <Typography variant="body2" color="text.secondary">Makine</Typography>
         <Choice label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
+        <BrowserChoice value={browser} onChange={setBrowser} />
         {current && <Button variant="outlined" href="#/suites">Yeni set</Button>}
       </Header>
       {error}

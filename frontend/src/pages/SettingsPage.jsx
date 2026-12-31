@@ -27,8 +27,8 @@ const ROLE_HELP = {
   admin: "Her şeyi yapar: kullanıcı, ekip, ayar ve entegrasyon yönetimi dahil.",
 };
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
-const CAPABILITIES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt" };
-const BROWSERS = [["", "Varsayılan"], ["chromium", "Chrome / Edge"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]];
+const CAPABILITIES = { web: "Web", android: "Android", ios: "iOS", record: "Kayıt", chrome: "Chrome", msedge: "Edge" };
+const BROWSERS = [["", "Varsayılan"], ["chrome", "Chrome"], ["msedge", "Edge"], ["chromium", "Chromium (makine ayarı)"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]];
 const HOST_KINDS = { test: "Test edilen site", integration: "Entegrasyon sunucusu" };
 const PER_PAGE = 10;
 

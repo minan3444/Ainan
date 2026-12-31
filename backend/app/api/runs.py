@@ -14,7 +14,7 @@ from app.adapters.ops.config import Config
 from app.adapters.persistence import planning as batches, repository, retention
 from app.adapters.persistence.db import Batch, Run, User
 from app.adapters.running.runners import checks
-from app.api.views import needs_review, run_summary
+from app.api.views import Browser, needs_review, run_summary
 from app.domain.failure import CAUSES, likely_cause
 
 
@@ -23,6 +23,7 @@ class RunRequest(BaseModel):
     environment_id: int
     target: str = Field(default="", max_length=100)
     show_browser: bool = False
+    browser: Browser = ""
 
 
 class Cause(BaseModel):
@@ -37,7 +38,8 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
         try:
             with db.begin() as session:
                 runs, batch = batches.start_test(session, user.username, body.test_id,
-                                                 body.environment_id, body.target, body.show_browser)
+                                                 body.environment_id, body.target,
+                                                 body.show_browser, body.browser)
                 return {"id": runs[0].id, "batch_id": batch.id if batch else None}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None

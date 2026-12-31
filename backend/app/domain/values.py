@@ -50,3 +50,6 @@ class Secrets:
         if not secret:
             raise PermissionError(f"'{name}' sırrı tanımlı değil (TAP_SECRET_{name.upper()})")
         return secret, True
+
+# Seçilebilen markalı tarayıcılar (Playwright "channel" adları)
+CHANNELS = ("chrome", "msedge")

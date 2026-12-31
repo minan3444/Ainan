@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app.adapters.access import directory, security
 from app.adapters.connectors import notify, plugins
 from app.adapters.persistence import inventory, library, planning, repository, retention
-from app.adapters.running import devices
+from app.adapters.running import browsers, devices
 from app.adapters.persistence.db import Locator, Run, now
 from app.adapters.running.execution import execute
 from app.adapters.ops.config import Config
@@ -23,7 +23,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
     config = inventory.effective(db, config)  # uygulamadan eklenen cihazlar dahil
     with db.begin() as session:
         run = repository.claim_next(session, platforms=devices.free_platforms(config.devices),
-                                    accounts=config.accounts)
+                                    accounts=config.accounts, browsers=browsers.installed())
         if not run:
             return False
         job, row = run.id, run.data_row or 0
@@ -31,7 +31,7 @@ def run_one(db: sessionmaker, config: Config, artifacts,
         test_id = run.version.test_id
         known = {item.step_key: item.saved for item in
                  session.scalars(select(Locator).where(Locator.test_id == test_id))}
-        variables = {**config.variables, **run.environment.variables}
+        variables = repository.variables_of(run, config.variables)
         blocks = library.block_steps(session, run.project_id)
         account = repository.account_of(run, config.accounts)
         team, visible = run.project_id, run.visible

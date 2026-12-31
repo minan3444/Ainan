@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from app.adapters.running import devices
+from app.adapters.running import browsers, devices
 from app.adapters.running.execution import execute
 from app.adapters.ops.logs import redact
 from app.adapters.running.recorder import record
@@ -48,7 +48,8 @@ def record_for(api: httpx.Client, config: Config, work_dir: Path, wanted: dict) 
 
 def run_next(api: httpx.Client, config: Config, work_dir: Path, recording: bool = False) -> bool:
     """Bir iş alıp koşar. İş yoksa False."""
-    offer = {"platforms": devices.free_platforms(config.devices), "record": recording}
+    offer = {"platforms": devices.free_platforms(config.devices), "record": recording,
+             "browsers": browsers.installed()}
     reply = api.post("/api/agent/poll", json=offer).raise_for_status().json()
     if reply.get("record"):
         record_for(api, config, work_dir, reply["record"])

@@ -67,6 +67,15 @@ export function Choice({ label, value, onChange, options, empty, visible, sx, di
   );
 }
 
+// Boş seçim: ortamın, o da boşsa koşan makinenin tarayıcısı.
+export const BROWSER_OPTIONS = [["chrome", "Chrome"], ["msedge", "Edge"]];
+export const BrowserChoice = ({ value, onChange }) => (
+  <>
+    <Typography variant="body2" color="text.secondary">Tarayıcı</Typography>
+    <Choice label="Tarayıcı" value={value} onChange={onChange} empty="Ortama göre" options={BROWSER_OPTIONS} />
+  </>
+);
+
 // Proje ve ekran süzgeci setler, planlar ve testlerde ortaktır (filters nesnesi app.js'tedir).
 export function useProjectFilter(filters, projects, rows) {
   const [, redraw] = useState(0);

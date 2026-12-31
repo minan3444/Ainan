@@ -17,7 +17,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, bar, usePages } from "../components/ui.jsx";
+import { bar, BrowserChoice, Choice, usePages } from "../components/ui.jsx";
 import { Message } from "../components/messages.jsx";
 import { BulkDraftDialog } from "../components/drafting.jsx";
 
@@ -32,6 +32,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
   const [priority, setPriority] = useState("");
   const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
   const [target, setTarget] = useState("");
+  const [browser, setBrowser] = useState("");
   const [show, setShow] = useState(showBrowser);
   const [chosen, setChosen] = useState(() => new Set()); // süzgeç değişse de seçim korunur
   const [setName, setSetName] = useState("");
@@ -96,6 +97,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
           <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
           <Typography variant="body2" color="text.secondary">Makine</Typography>
           <Choice label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
+          <BrowserChoice value={browser} onChange={setBrowser} />
           {canRun && (
             <FormControlLabel title="Pencere, testi koşan bilgisayarın ekranında açılır" label="Tarayıcıyı göster"
               control={<Checkbox size="small" checked={show} onChange={(e) => { setShow(e.target.checked); onShowBrowser(e.target.checked); }} />} />
@@ -135,7 +137,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
             <>
               <Choice label="Plan" value={plan} onChange={setPlan} empty="Yeni plan (set adıyla)" options={plans.map((p) => [String(p.id), `Plan: ${p.name}`])} />
               <Button variant="contained" onClick={attempt(() => onQuickRun({ name: setName, test_ids: [...chosen],
-                environment_id: Number(environment), plan_id: Number(plan) || null, target }))}>Sete ekle ve koş</Button>
+                environment_id: Number(environment), plan_id: Number(plan) || null, target, browser }))}>Sete ekle ve koş</Button>
               {plannedOn && <Typography variant="body2" color="text.secondary">{`Planın ortamında koşar: ${plannedOn.name}`}</Typography>}
             </>
           )}
@@ -187,7 +189,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
                     <TableCell align="right" sx={{ position: "sticky", right: 0 }}>
                       {canRun && (
                         <Button size="small" variant="outlined"
-                          onClick={attempt(() => onRun({ test_id: t.id, environment_id: Number(environment), target, show_browser: show }))}>Çalıştır</Button>
+                          onClick={attempt(() => onRun({ test_id: t.id, environment_id: Number(environment), target, browser, show_browser: show }))}>Çalıştır</Button>
                       )}
                     </TableCell>
                   </TableRow>

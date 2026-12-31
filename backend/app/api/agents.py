@@ -39,6 +39,7 @@ class AgentUpdate(BaseModel):
 
 class PollBody(BaseModel):
     platforms: list[Literal["web", "android", "ios"]] = Field(default=["web"], max_length=3)
+    browsers: list[Literal["chrome", "msedge"]] = Field(default=[], max_length=2)
     record: bool = False  # ajan --record ile başlatıldı
 
 
@@ -128,7 +129,8 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         if body.record and recordings and (found := recordings.next_for_agent(agent.name)):
             key, wanted = found
             return {"job": None, "record": {"id": key, "url": wanted.url}}
-        return {"job": act(agents.take_job, agent, config, body.platforms, body.record)}
+        return {"job": act(agents.take_job, agent, config, body.platforms, body.record,
+                           body.browsers)}
 
     @routes.post("/agent/recordings/{key}")
     def recorded(key: str, body: AgentResult, agent: Agent = bearer(agents.AGENT)):

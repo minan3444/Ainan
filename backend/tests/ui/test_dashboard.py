@@ -235,6 +235,9 @@ def test_add_machine_and_pick_it_in_browser(server):  # noqa: F811
         expect(page.locator("pre")).to_contain_text("TAP_AGENT_TOKEN=")
         page.get_by_role("link", name="Testler").click()
         page.get_by_label("Makine", exact=True).select_option("vm01")
+        page.get_by_label("Tarayıcı", exact=True).select_option("msedge")
+        page.get_by_role("link", name="Test setleri").click()
+        expect(page.get_by_label("Tarayıcı", exact=True)).to_be_visible()
         page.get_by_role("link", name="Planlar").click()
         expect(page.get_by_label("Makine", exact=True)).to_be_visible()
         assert not errors

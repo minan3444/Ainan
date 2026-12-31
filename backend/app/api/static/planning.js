@@ -45,7 +45,7 @@ async function suitesPage(id) {
   return mountPage("suites", {
     suites: suites.map((s) => ({ ...s, team: teamName(s.team_id) })), tests, environments, projects, targets, current,
     onSave: saveItem("suites", current),
-    onRun: (suite, environment, target) => openRun(`/suites/${suite}/runs`, { environment_id: environment, target }),
+    onRun: (suite, environment, target, browser) => openRun(`/suites/${suite}/runs`, { environment_id: environment, target, browser }),
     onRemove: (suite) => removeItem(`/suites/${suite.id}`, suite.name),
   });
 }

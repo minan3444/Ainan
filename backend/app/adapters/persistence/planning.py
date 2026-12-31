@@ -55,7 +55,8 @@ def save_suite(db: Session, actor: str, suite_id: int | None, name: str, screen:
 
 
 def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environment_id: int,
-              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None, target: str = "", priorities: str = "") -> Plan:
+              suite_ids: list[int], run_time: str = "", run_days: list[int] | None = None, target: str = "", priorities: str = "",
+              browser: str = "") -> Plan:
     if run_time and not run_days:
         raise ValueError("zamanlama için en az bir gün seçin")
     suites = _existing(db, Suite, suite_ids, "set")
@@ -64,7 +65,7 @@ def save_plan(db: Session, actor: str, plan_id: int | None, name: str, environme
     _same_team(plan, suites)
     agents.check_target(db, target)
     plan.environment_id, plan.suite_ids, plan.target = environment_id, suite_ids, target
-    plan.priorities = priorities
+    plan.priorities, plan.browser = priorities, browser
     plan.run_time, plan.run_days = run_time or None, sorted(set(run_days or []))
     # Bugünün saati geçmişse kaydeder kaydetmez koşmasın; yarından başlar.
     moment = datetime.now()
@@ -104,10 +105,11 @@ def _new_batch(db: Session, actor: str, title: str, environment_id: int, team: i
 
 
 def start_test(db: Session, actor: str, test_id: int, environment_id: int,
-               target: str = "", visible: bool = False) -> tuple[list[Run], Batch | None]:
+               target: str = "", visible: bool = False,
+               browser: str = "") -> tuple[list[Run], Batch | None]:
     """Tek test; birden çok veri satırı varsa sonuçlar bir grupta toplanır."""
     agents.check_target(db, target)
-    runs = repository.enqueue(db, test_id, environment_id, actor)
+    runs = repository.enqueue(db, test_id, environment_id, actor, browser)
     for run in runs:
         run.target, run.visible = target, visible
     if len(runs) == 1:
@@ -121,7 +123,7 @@ def start_test(db: Session, actor: str, test_id: int, environment_id: int,
 
 def start_batch(db: Session, actor: str, title: str, environment_id: int,
                 suites: list[Suite], target: str = "", priorities: str = "",
-                plan_id: int | None = None) -> Batch:
+                plan_id: int | None = None, browser: str = "") -> Batch:
     """Setlerdeki testleri (yinelenen bir kez) kuyruğa alır."""
     wanted = priorities.split(",") if priorities else []
     tests = {test.id: test for suite in suites for test in suite_tests(db, suite)
@@ -142,27 +144,29 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
     batch.skipped, batch.plan_id = skipped, plan_id
     agents.check_target(db, target)
     for test_id in ready:
-        for run in repository.enqueue(db, test_id, environment_id, actor):
+        for run in repository.enqueue(db, test_id, environment_id, actor, browser):
             run.batch_id, run.target = batch.id, target
     audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(ready))
     return batch
 
 
 def run_suite(db: Session, actor: str, suite_id: int, environment_id: int,
-              target: str = "") -> Batch:
+              target: str = "", browser: str = "") -> Batch:
     suite = _existing(db, Suite, [suite_id], "set")[0]
-    return start_batch(db, actor, f"Set: {suite.name}", environment_id, [suite], target)
+    return start_batch(db, actor, f"Set: {suite.name}", environment_id, [suite], target,
+                       browser=browser)
 
 
-def run_plan(db: Session, actor: str, plan_id: int) -> Batch:
+def run_plan(db: Session, actor: str, plan_id: int, browser: str = "") -> Batch:
     plan = _existing(db, Plan, [plan_id], "plan")[0]
     suites = _existing(db, Suite, plan.suite_ids, "set")
     return start_batch(db, actor, f"Plan: {plan.name}", plan.environment_id, suites,
-                       plan.target or "", plan.priorities or "", plan.id)
+                       plan.target or "", plan.priorities or "", plan.id,
+                       browser or plan.browser or "")
 
 
 def quick_run(db: Session, actor: str, name: str, test_ids: list[int], environment_id: int,
-              plan_id: int | None = None, target: str = "") -> Batch:
+              plan_id: int | None = None, target: str = "", browser: str = "") -> Batch:
     """Testlerden set → plan → koşum. Var olan planın ayarları korunur, yalnız set eklenir."""
     suite = save_suite(db, actor, None, name, "", "", test_ids)
     if plan_id is None:
@@ -173,7 +177,7 @@ def quick_run(db: Session, actor: str, name: str, test_ids: list[int], environme
         plan.suite_ids = [*plan.suite_ids, suite.id]
         audit.record(db, actor, "plan.saved", plan_id=plan.id, suite_ids=plan.suite_ids,
                      environment_id=plan.environment_id, run_time=plan.run_time, run_days=plan.run_days)
-    return run_plan(db, actor, plan.id)
+    return run_plan(db, actor, plan.id, browser)
 
 
 def run_due(db: sessionmaker, moment: datetime) -> int:

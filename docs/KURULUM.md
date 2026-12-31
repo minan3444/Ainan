@@ -81,6 +81,11 @@ Sertifikayı kurum verir. Güvenlik duvarında yalnız bu portu açın. Sertifik
 Kurum sertifikanız varsa `deploy/certs/sunucu.pem` ve `sunucu.key` olarak koyun (adlar sertifikada yazmalı).
 Kendi ürettiği sertifika için tarayıcı ilk girişte uyarı gösterir. İzinli adresler değişirse paketi yeniden kopyalayın.
 
+**Tarayıcı seçimi:** Testler, Test setleri ve test sayfasındaki **Tarayıcı** kutusu (Chrome / Edge). Planda da
+seçilebilir (gece koşumları için). Öncelik: koşumda seçilen, plan, ortam (Ayarlar > Ortamlar), koşan makinenin ayarı.
+Seçilen tarayıcı kurulu değilse
+koşum, kurulu bir makine çıkana kadar sırada bekler.
+
 **Elle:**
 Arayüz: Ayarlar > Anahtar oluştur. Makinede projeyi kurun (veritabanı gerekmez), `.env` içine `TAP_AGENT_TOKEN=...`,
 `config/tap.yaml` içine izinli adresleri yazın, sonra `tap agent --server https://sunucu:8443 --slots 2`.

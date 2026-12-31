@@ -14,6 +14,7 @@ from app.adapters.running.runners import checks, healing, popups, unnamed
 from app.adapters.running.runners.api import check_response
 from app.domain.model import Step, StepResult, Target
 from app.domain.page import interactive_summary
+from app.domain.values import CHANNELS
 
 
 def _bare(url: str) -> str:
@@ -57,6 +58,8 @@ class WebRunner:
         self.headless, self.team = headless, team
         self.config_url = config.variables.get("base_url", "")
         self.engine = config.variables.get("browser") or config.browser
+        if self.engine in CHANNELS:  # "chrome" / "msedge": kurulu markalı tarayıcı
+            self.engine, self.channel = "chromium", self.engine
         self.baselines, self.tolerance = config.baseline_dir, config.visual_tolerance
         self._number, self._shot = 0, None
         self.blocked: list[str] = []

@@ -190,6 +190,7 @@ class Run(Base):
     platform: Mapped[str] = mapped_column(Unicode(10), default="web", server_default="web")
     visible: Mapped[bool] = mapped_column(default=False, server_default=false())  # tarayıcı penceresi açılsın
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup; "" = herhangi
+    browser: Mapped[str | None] = mapped_column(Label(10), nullable=True)  # chrome/msedge; boş: ayara göre
     agent_id: Mapped[int | None] = mapped_column(ForeignKey("agents.id", name="fk_runs_agent"))
     batch_id: Mapped[str | None] = mapped_column(
         ForeignKey("batches.id", name="fk_runs_batch"), index=True)
@@ -347,6 +348,7 @@ class Plan(Base):
     target: Mapped[str] = mapped_column(Label(100), default="", nullable=True)  # makine/grup
     last_scheduled: Mapped[str] = mapped_column(Label(10), nullable=True)
     priorities: Mapped[str] = mapped_column(Label(10), default="", nullable=True)  # "": hepsi, "P1", "P1,P2"
+    browser: Mapped[str] = mapped_column(Label(10), default="", nullable=True)  # "": ortama göre
 
 
 class Batch(Base):
