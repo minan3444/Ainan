@@ -256,8 +256,8 @@ def router(db: sessionmaker, require: Callable, run_summary: Callable, config: C
             if page:
                 page = min(page, max(1, -(-found // PAGE_SIZE)))
                 query = query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
-            waiting = session.scalars(select(Run).where(Run.batch_id == batch_id, Run.status == "queued",
-                                                        Run.browser.is_not(None))).all()
+            waiting = session.execute(select(Run.status, Run.browser, Run.target).where(
+                Run.batch_id == batch_id, Run.status == "queued", Run.browser.is_not(None)).distinct()).all()
             return {**batch_summary(session, batch), "found": found, "page": page,
                     "browser_warning": agents.browser_warning(session, config, waiting),
                     "runs": [run_summary(r) for r in session.scalars(query)]}

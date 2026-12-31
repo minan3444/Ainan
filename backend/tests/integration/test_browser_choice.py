@@ -9,7 +9,7 @@ from app.adapters.persistence.db import Agent
 from app.adapters.running import browsers
 from app.adapters.running.runners.web import WebRunner
 from test_data_reports import make_plan
-from test_platform import app, client, db  # noqa: F401  (fixtures)
+from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 
 def queued(db, admin, **body):  # noqa: F811
@@ -82,7 +82,10 @@ def test_warning_when_no_machine_has_the_browser(app, db, monkeypatch):  # noqa:
         return admin.get(path).json()["browser_warning"]
 
     assert warning("chrome") == ""   # sunucunun kendisinde var
-    assert "Edge kurulu bir makine" in warning("msedge")
+    assert "Edge kurulu olduğunu" in warning("msedge")
+    single = admin.post("/api/tests", json={"source": SOURCE.replace("name: ", "name: Tek ", 1)}).json()["id"]
+    run_id = admin.post("/api/runs", json={"test_id": single, "environment_id": 1, "browser": "msedge"}).json()["id"]
+    assert "Edge" in admin.get(f"/api/runs/{run_id}").json()["browser_warning"]
     token = admin.post("/api/agents", json={"name": "vm1", "kind": "agent"}).json()["token"]
     admin.post("/api/agent/poll", json={"browsers": []}, headers={"authorization": f"Bearer {token}", "x-requested-with": "tap"})
     assert "Edge" in warning("msedge")

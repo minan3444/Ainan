@@ -106,6 +106,21 @@ def quarantine(db: Session, actor: str, test_id: int, days: int, reason: str, li
 def enqueue(db: Session, test_id: int, environment_id: int, actor: str,
             browser: str = "") -> list[Run]:
     """Veri satırı olan testte her satır için bir koşum kuyruğa girer."""
+    return enqueue_many(db, [test_id], environment_id, actor, browser)
+
+
+def enqueue_many(db: Session, test_ids: list[int], environment_id: int, actor: str,
+                 browser: str = "") -> list[Run]:
+    """Testleri sırayla kuyruğa alır; denetim kaydı tek seferde yazılır."""
+    runs = [run for test_id in test_ids for run in _runs_of(db, test_id, environment_id, actor, browser)]
+    db.add_all(runs)
+    audit.record_many(db, actor, "run.queued",
+                      [{"run_id": run.id, "test_id": test_id} for test_id, run in
+                       ((run.version.test_id, run) for run in runs)])
+    return runs
+
+
+def _runs_of(db: Session, test_id: int, environment_id: int, actor: str, browser: str) -> list[Run]:
     test = db.get(Test, test_id)
     environment = db.get(Environment, environment_id)
     if not test or not environment:
@@ -119,15 +134,11 @@ def enqueue(db: Session, test_id: int, environment_id: int, actor: str,
     browser = browser or environment.variables.get("browser", "")  # koşumda seçilen ortamdakinden önce gelir
     if platform != "web" or browser not in CHANNELS:
         browser = None
-    runs = [Run(id=uuid.uuid4().hex, version_id=version.id, environment_id=environment_id,
+    return [Run(id=uuid.uuid4().hex, version=version, environment_id=environment_id,
                 project_id=test.project_id, quarantined=quarantined(test),
                 account_pool=definition.get("account") or None,
                 requested_by=actor, data_row=row, platform=platform, browser=browser)
             for row in (range(rows) if rows else [None])]
-    db.add_all(runs)
-    for run in runs:
-        audit.record(db, actor, "run.queued", run_id=run.id, test_id=test_id)
-    return runs
 
 
 def cancel(db: Session, actor: str, runs: list[Run]) -> int:

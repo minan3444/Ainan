@@ -146,9 +146,8 @@ def start_batch(db: Session, actor: str, title: str, environment_id: int,
     batch = _new_batch(db, actor, title, environment_id, suites[0].project_id)
     batch.skipped, batch.plan_id = skipped, plan_id
     agents.check_target(db, target)
-    for test_id in ready:
-        for run in repository.enqueue(db, test_id, environment_id, actor, browser):
-            run.batch_id, run.target = batch.id, target
+    for run in repository.enqueue_many(db, ready, environment_id, actor, browser):
+        run.batch_id, run.target = batch.id, target
     audit.record(db, actor, "batch.queued", batch_id=batch.id, title=title, tests=len(ready))
     return batch
 

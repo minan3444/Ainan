@@ -113,7 +113,7 @@ export default function RunPage({ id, run, meta, waiting, canDesign, canRun, ai,
       {approveError}
       {cancelError}
       <Cause id={id} run={run} canDesign={canDesign} api={api} refresh={refresh} />
-      {run.status === "queued" && run.browser && <Muted>{`${run.browser === "msedge" ? "Edge" : "Chrome"} kurulu bir makine bekleniyor.`}</Muted>}
+      {run.status === "queued" && run.browser && !run.browser_warning && <Muted>{`${run.browser === "msedge" ? "Edge" : "Chrome"} kurulu bir makine bekleniyor.`}</Muted>}
       {failedStatus(run.status) && ai && canDesign && <Explain id={id} api={api} />}
       {run.browser_warning && <Alert severity="warning">{run.browser_warning}</Alert>}
       {waiting && <Typography color="text.secondary">{waiting}</Typography>}

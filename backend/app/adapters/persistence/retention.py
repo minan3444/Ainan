@@ -33,17 +33,20 @@ def delete_runs(session: Session, actor: str, runs: list[Run]) -> None:
     """Koşumları adımları ve önerileriyle siler; boş kalan toplu koşum da gider."""
     if any(run.status in ("running", "cancelling") for run in runs):
         raise ValueError("süren koşum silinemez; bitmesini bekleyin")
-    batches = {run.batch_id for run in runs if run.batch_id}
-    for run in runs:
-        audit.record(session, actor, "run.deleted", run_id=run.id, status=run.status,
-                     test_id=run.version.test_id, requested_by=run.requested_by)
-        session.execute(sql_delete(HealingProposal).where(HealingProposal.run_id == run.id),
+    ids, batches = [run.id for run in runs], {run.batch_id for run in runs if run.batch_id}
+    test_of = dict(session.execute(select(TestVersion.id, TestVersion.test_id).where(
+        among(TestVersion.id, {run.version_id for run in runs}))).all())
+    audit.record_many(session, actor, "run.deleted", [
+        {"run_id": run.id, "status": run.status, "test_id": test_of[run.version_id],
+         "requested_by": run.requested_by} for run in runs])
+    for column in (HealingProposal.run_id, RunStep.run_id, Run.id):  # tek tek değil, toplu
+        session.execute(sql_delete(column.class_).where(among(column, ids)),
                         execution_options={"synchronize_session": False})
-        session.delete(run)
-    session.flush()
-    for batch_id in batches:
-        if not session.scalar(select(Run.id).where(Run.batch_id == batch_id).limit(1)):
-            session.delete(session.get(Batch, batch_id))
+    for run in runs:
+        session.expunge(run)
+    kept = set(session.scalars(select(Run.batch_id).where(among(Run.batch_id, batches)).distinct()))
+    session.execute(sql_delete(Batch).where(among(Batch.id, batches - kept)),
+                    execution_options={"synchronize_session": False})
 
 
 def delete_tests(session: Session, actor: str, tests: list[Test], stopped: bool = False) -> list[str]:
@@ -60,10 +63,9 @@ def delete_tests(session: Session, actor: str, tests: list[Test], stopped: bool 
             suite.test_ids = [i for i in suite.test_ids if i not in ids]
     for table in (HealingProposal, Locator, TestVersion):
         session.execute(sql_delete(table).where(among(table.test_id, ids)))
-    for test in tests:
-        audit.record(session, actor, "test.deleted", test_id=test.id, name=test.name)
-        session.execute(sql_delete(Test).where(Test.id == test.id),  # binlerce testte bellek taraması yapılmaz
-                        execution_options={"synchronize_session": False})
+    audit.record_many(session, actor, "test.deleted", [{"test_id": t.id, "name": t.name} for t in tests])
+    session.execute(sql_delete(Test).where(among(Test.id, ids)),
+                    execution_options={"synchronize_session": False})
     return [run.id for run in runs]
 
 

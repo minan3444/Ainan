@@ -79,7 +79,7 @@ def check_target(db: Session, target: str) -> None:
         raise ValueError(f"makine veya grup yok: {target}")
 
 
-def browser_warning(db: Session, config: Config, runs: list[Run]) -> str:
+def browser_warning(db: Session, config: Config, runs: list) -> str:
     """Sırada bekleyen koşumun istediği tarayıcı hiçbir makinede yoksa uyarı metni."""
     wanted = {(run.browser, run.target or "") for run in runs if run.status == "queued" and run.browser}
     if not wanted:
@@ -92,7 +92,7 @@ def browser_warning(db: Session, config: Config, runs: list[Run]) -> str:
                                   for a in machines)})
     if not missing:
         return ""
-    return (f"{', '.join(missing)} kurulu bir makine bulunamadı; bu koşumlar bekliyor. "
+    return (f"{', '.join(missing)} kurulu olduğunu bildiren bir makine yok; koşum bekliyor. "
             "Tarayıcıyı bir makineye kurun veya koşumu durdurup başka tarayıcı seçin.")
 
 

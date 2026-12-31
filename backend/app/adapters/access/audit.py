@@ -16,13 +16,20 @@ def _digest(entry: AuditEntry) -> str:
 
 
 def record(db: Session, actor: str, action: str, **detail) -> None:
+    record_many(db, actor, action, [detail])
+
+
+def record_many(db: Session, actor: str, action: str, details: list[dict]) -> None:
+    """Aynı işlemin birçok kaydı: kilit ve zincirin son halkası bir kez okunur."""
+    if not details:
+        return
     # Satır kilidi işlem bitene kadar tutulur; zincir iki kullanıcıda çatallanmaz.
     db.execute(update(AuditLock).where(AuditLock.id == 1).values(writes=AuditLock.writes + 1))
-    last = db.scalar(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(1))
-    entry = AuditEntry(at=now(), actor=actor, action=action, detail=detail,
-                       previous_hash=last.hash if last else _START)
-    entry.hash = _digest(entry)
-    db.add(entry)
+    previous = db.scalar(select(AuditEntry.hash).order_by(AuditEntry.id.desc()).limit(1)) or _START
+    for detail in details:
+        entry = AuditEntry(at=now(), actor=actor, action=action, detail=detail, previous_hash=previous)
+        entry.hash = previous = _digest(entry)
+        db.add(entry)
     db.flush()
 
 
