@@ -150,3 +150,4 @@
 [31.12] 146 Inceleme duzeltmeleri: kurum sertifikasi uzerine yazilmaz, pakete yalniz kaynak dosyalari, ad kucuk harf, sertifika CA degil, yarim kalan ilk kurulum onarilir | test_network | Claude
 [31.12] 147 Tarayici secimi (Chrome/Edge): kosum ekraninda, planda ve ortamda; kosum > plan > ortam > makine; is yalniz o tarayicisi kurulu makineye gider; goc 0033 | test_browser_choice, tam paket | Claude
 [31.12] 148 Tarayici secimi inceleme duzeltmeleri: kuru kosum ortam tarayicisinda, eslesmesiz ortam tarayicisi kullanilmaz, raporda makine yetenekleri, bekleme nedeni yazilir | test_browser_choice, tam paket | Claude
+[31.12] 149 Denenmemis ozellikler icin adim adim elle testler eklendi (fonksiyonel-testler.xlsx F-149..F-162); kod degismedi.
