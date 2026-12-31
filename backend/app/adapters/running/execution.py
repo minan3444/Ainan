@@ -5,7 +5,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.adapters.running import devices
-from app.adapters.ops.files import Config, parse_test
+from app.adapters.ops.config import Config
+from app.adapters.ops.files import parse_test
 from app.adapters.ops.logs import log, redact
 from app.adapters.running.runners.api import ApiRunner
 from app.adapters.running.runners.mobile import MobileRunner

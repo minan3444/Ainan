@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 
 from app.adapters.persistence.db import Test as Scenario
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from app.api.main import create_app
 from app.adapters.access.vault import Vault

@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload, sessionmaker
 from yaml import YAMLError
 
-from app.adapters.ops.files import Config, load_yaml, to_yaml
+from app.adapters.ops.config import Config
+from app.adapters.ops.files import load_yaml, to_yaml
 from app.adapters.persistence import repository, retention
 from app.adapters.persistence.db import Test, User
 from app.api.views import approval
@@ -43,7 +44,9 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
     @api.get("/api/tests")
     def tests(user: User = require("viewer")):
         with db.begin() as session:
-            return [{"id": t.id, "code": test_code(t.id), "priority": t.priority or "P2", "platform": t.platform or "web", "team_id": t.project_id, "quarantined": repository.quarantined(t), "name": t.name, "screen": t.screen, "tags": t.tags,
+            return [{"id": t.id, "code": test_code(t.id), "name": t.name, "screen": t.screen, "tags": t.tags,
+                     "priority": t.priority or "P2", "platform": t.platform or "web",
+                     "team_id": t.project_id, "quarantined": repository.quarantined(t),
                      "project_id": t.product_id, "project": t.product.name if t.product else "",
                      "version": t.versions[-1].number, "approval": approval(session, t),
                      "updated_by": t.versions[-1].created_by,

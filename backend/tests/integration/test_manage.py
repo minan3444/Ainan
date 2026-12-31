@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.adapters.persistence import repository
 from app.adapters.persistence.db import Environment
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from test_platform import SOURCE as PLAIN
 from test_platform import PASSWORD, app, client, db  # noqa: F401  (fixtures)

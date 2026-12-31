@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.adapters.access import audit
 from app.adapters.persistence import library, repository
 from app.adapters.persistence.db import Agent, Locator, Project, Run, now
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.domain.model import StepResult
 from tap_sdk import RunFinished
 

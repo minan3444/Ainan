@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import APIRequestContext, Error, sync_playwright
 
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.ops.logs import redact, register_secret
 from app.domain.model import Step, StepResult
 from app.domain.values import SECRET, Secrets

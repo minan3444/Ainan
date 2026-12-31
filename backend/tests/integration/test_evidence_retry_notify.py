@@ -9,7 +9,7 @@ import pytest
 from app.adapters.connectors import notify, notify_settings
 from app.adapters.persistence.db import Batch, Run
 from app.adapters.running.execution import execute
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from app.domain.policy import UrlPolicy
 from test_platform import client, db, app  # noqa: F401  (fixtures)

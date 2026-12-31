@@ -100,6 +100,9 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 | `tap record https://... --out t.yaml` | tarayıcıda yaparak senaryo oluştur |
 | `tap run examples\login.yaml` | tek dosyayı koş (0 geçti, 1 kaldı, 2 hata) |
 | `tap plan "gece" --junit r.xml` | planı koş, rapor yaz |
+| `tap temizle --etiket ornek` / `--hepsi` | testleri sil (onay sorar, önce yedek alır) |
+| `tap init` / `tap user <ad> --role admin` | veritabanını hazırla, kullanıcı ekle |
+| `tap eval` / `tap cleanup` / `tap license` | taslak kalitesi ölçümü, eski görüntüleri silme, lisans |
 | `tap backup <klasör>` / `tap restore <dosya>` | yedek alma ve geri yükleme |
 | `tap agent --server https://... [--record]` | uzak koşum makinesi (`--record`: kayıt da bu bilgisayarda açılsın) |
 | `tap db` / `tap ldap` / `tap plugins` | bağlantı ve ayar denetimi |
@@ -107,7 +110,7 @@ Cihaz kurulumu: [docs/KURULUM.md](docs/KURULUM.md#mobil-android-ve-ios). Henüz 
 
 ## Yapı
 ```
-backend/app/domain | application                iş kuralları ve akışlar (dış kütüphanesiz)
+backend/app/domain | application                iş kuralları ve akışlar (dış bağımlılık yalnız pydantic ve yaml)
 backend/app/adapters/                           persistence, access, running, connectors, assistant, ops
 backend/app/api/                                REST uç noktaları (konu başına dosya); static: tarayıcıya giden dosyalar
 backend/app/cli/                                tap komutları

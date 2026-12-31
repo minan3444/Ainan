@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.persistence.db import Batch, Run, now
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.connectors.notify_settings import NotifySettings
 from app.adapters.ops.logs import log
 

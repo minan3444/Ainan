@@ -5,7 +5,7 @@ import pytest
 
 from app.adapters.persistence import repository
 from app.adapters.running.execution import execute
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.domain.values import Secrets
 from test_platform import SOURCE, db  # noqa: F401  (fixtures)
 

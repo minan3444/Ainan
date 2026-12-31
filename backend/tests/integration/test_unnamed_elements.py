@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.runners.web import WebRunner
 from app.application.generate import draft_test, read_images
 from tests.integration.test_generic_steps import PAGES, run, site  # noqa: F401

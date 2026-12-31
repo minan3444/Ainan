@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import allowlist
 from app.adapters.persistence.db import AllowedHost, User
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 
 
 class Addresses(BaseModel):

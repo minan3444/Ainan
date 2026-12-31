@@ -12,7 +12,7 @@ from app.adapters.persistence import inventory, library, planning, repository, r
 from app.adapters.running import devices
 from app.adapters.persistence.db import Locator, Run, now
 from app.adapters.running.execution import execute
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.ops.logs import log, run_id
 from tap_sdk import Registry, RunFinished
 

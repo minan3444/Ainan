@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 from playwright.sync_api import Error, Page
 
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.running.runners.web import WebRunner
 from app.domain.model import TestCase
 

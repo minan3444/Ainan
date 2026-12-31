@@ -4,7 +4,7 @@ from datetime import timedelta
 from app.adapters.access import security
 from app.adapters.persistence import retention
 from app.adapters.persistence.db import Run, now
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
 

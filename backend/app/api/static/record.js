@@ -1,4 +1,4 @@
-// Kayıt ekranı (frontend/src/RecordPage.jsx): web kaydını başlatır veya mobil cihaz ekranı üzerinde tıklayarak adım toplar.
+// Kayıt ekranı (frontend/src/pages/RecordPage.jsx): web kaydını başlatır veya mobil cihaz ekranı üzerinde tıklayarak adım toplar.
 let recorded = null; // düzenleyiciye taşınacak senaryo
 
 function openInEditor(testCase) {

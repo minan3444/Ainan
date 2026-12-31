@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 from app.adapters.persistence import repository
 from app.adapters.running import execution, worker
 from app.adapters.persistence.db import TestVersion
-from app.adapters.ops.files import ROOT, load_config
+from app.adapters.ops.config import ROOT, load_config
 from app.adapters.running.runners.web import WebRunner
 from app.domain.model import Step, TestCase
 from test_dashboard import server  # noqa: F401

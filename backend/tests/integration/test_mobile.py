@@ -11,7 +11,8 @@ import pytest
 
 from app.adapters.running import devices
 from app.adapters.persistence.db import Run
-from app.adapters.ops.files import load_config, parse_test
+from app.adapters.ops.config import load_config
+from app.adapters.ops.files import parse_test
 from app.adapters.running.runners.mobile import ELEMENT, MobileRunner, locators
 from app.adapters.running.worker import run_one
 from app.domain.model import Step, Target, TestCase

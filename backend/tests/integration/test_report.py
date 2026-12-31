@@ -1,5 +1,5 @@
 """Kanıt raporu: içerik, kaçışlama, ekip sınırı ve denetim kaydı."""
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 

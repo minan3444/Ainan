@@ -6,7 +6,7 @@ import time
 from sqlalchemy import select
 
 from app.adapters.persistence.db import Run
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import start_workers
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 

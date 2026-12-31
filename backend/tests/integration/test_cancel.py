@@ -6,7 +6,7 @@ import pytest
 
 from app.adapters.running import agent as agent_client, execution
 from app.adapters.running.worker import run_one
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.persistence.db import Run, now
 from app.application.run_test import Cancelled, run_test
 from app.domain.model import Step, StepResult, TestCase

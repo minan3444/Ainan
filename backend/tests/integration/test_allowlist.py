@@ -5,7 +5,7 @@ import pytest
 
 from app.adapters.access import allowlist
 from app.adapters.connectors import integrations
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.access.vault import Vault
 from app.api.main import create_app
 from app.domain.policy import UrlPolicy

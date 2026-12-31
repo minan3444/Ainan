@@ -331,5 +331,3 @@ async function render() {
 
 window.addEventListener("hashchange", render);
 render();
-
-// Yeni görünüm bilerek değiştiyse referans yapılır; eski sonuç değişmez.

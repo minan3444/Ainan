@@ -18,7 +18,9 @@ def needs_review(run: Run) -> bool:
 
 def run_summary(run: Run) -> dict:
     return {"id": run.id, "status": run.status, "test_id": run.version.test_id,
-            "test": run.version.test.name, "code": test_code(run.version.test_id), "priority": run.version.test.priority or "P2", "precondition": (run.error or "").startswith(PRECONDITION), "version": run.version.number,
+            "test": run.version.test.name, "code": test_code(run.version.test_id),
+            "priority": run.version.test.priority or "P2",
+            "precondition": (run.error or "").startswith(PRECONDITION), "version": run.version.number,
             "environment": run.environment.name, "requested_by": run.requested_by,
             "row": None if run.data_row is None else run.data_row + 1,
             "healed": any(s.healed for s in run.steps), "review": needs_review(run), "reviewed_by": run.reviewed_by,

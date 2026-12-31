@@ -15,7 +15,8 @@ from playwright.sync_api import expect, sync_playwright
 from app.adapters.persistence import inventory
 from app.adapters.running import agent as agent_client, devices, recorder
 from app.adapters.running.worker import run_one
-from app.adapters.ops.files import load_config, parse_test
+from app.adapters.ops.config import load_config
+from app.adapters.ops.files import parse_test
 from app.adapters.running.mobile_recorder import elements, target_at
 from app.adapters.running.runners.mobile import DriverError
 from app.api import recording

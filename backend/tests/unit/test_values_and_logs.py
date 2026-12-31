@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from app.adapters.ops.files import load_config, parse_test
+from app.adapters.ops.config import load_config
+from app.adapters.ops.files import parse_test
 from app.adapters.ops.logs import log, register_secret, run_id, setup_logging
 from app.domain.values import Secrets, render
 from test_run import ROOT, run

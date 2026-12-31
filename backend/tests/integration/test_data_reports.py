@@ -5,7 +5,7 @@ from xml.etree import ElementTree
 
 from app.adapters.persistence import planning
 from app.adapters.persistence.db import Plan
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.worker import run_one
 from app.cli import main
 from test_platform import app, client, db  # noqa: F401  (fixtures)

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.adapters.access import audit
 from app.adapters.running import devices
 from app.adapters.persistence.db import Device as Row
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.running.runners.mobile import DriverError, MobileRunner
 
 CAPABILITIES = {"android": {"udid": "appium:udid", "app": "appium:appPackage", "activity": "appium:appActivity"},

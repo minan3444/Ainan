@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from app.adapters.ops.files import ROOT, load_config, load_test
+from app.adapters.ops.config import ROOT, load_config
+from app.adapters.ops.files import load_test
 from app.adapters.running.runners.web import WebRunner
 from app.application.run_test import run_test
 from app.cli import main

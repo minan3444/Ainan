@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.adapters.running import agent as agent_client
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.cli import main
 from test_data_reports import make_plan
 from test_platform import app, client, db  # noqa: F401  (fixtures)

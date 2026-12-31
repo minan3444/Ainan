@@ -6,7 +6,7 @@ from ldap3 import MOCK_SYNC, Connection, Server
 
 from app.adapters.access import directory, security
 from app.adapters.access.directory import DirectorySettings
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import recheck_directory
 from app.api.main import create_app

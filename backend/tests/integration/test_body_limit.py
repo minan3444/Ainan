@@ -1,6 +1,6 @@
 """Çok büyük istek reddedilir (boyutu bildirilse de bildirilmese de); normal istek geçer."""
 from app.adapters.access.vault import Vault
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.api.main import create_app
 from test_platform import client, db  # noqa: F401  (fixtures)
 

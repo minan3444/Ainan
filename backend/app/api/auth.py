@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from app.adapters.access import audit, directory, scope, security
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.persistence.db import Project, User
 from app.api.throttle import LoginThrottle
 

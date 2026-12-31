@@ -1,6 +1,7 @@
 """Ön koşul: kalırsa test adımları koşmaz, temizlik yine çalışır, sonuç "hata"dır."""
 from app.adapters.running.execution import execute
-from app.adapters.ops.files import load_config, parse_test
+from app.adapters.ops.config import load_config
+from app.adapters.ops.files import parse_test
 from app.application.run_test import PRECONDITION, PreconditionFailed, run_test
 from app.domain.model import StepResult
 

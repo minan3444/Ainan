@@ -1,4 +1,4 @@
-// Ayarlar sayfasının verisini toplar; ekran frontend/src/SettingsPage.jsx ile çizilir.
+// Ayarlar sayfasının verisini toplar; ekran frontend/src/pages/SettingsPage.jsx ile çizilir.
 const SETTING_SECTIONS = [["environments", "Ortamlar", "Yönetim"], ["allowlist", "İzin verilen siteler", "Yönetim"], ["teams", "Ekipler", "Yönetim"],
   ["users", "Kullanıcılar", "Yönetim"], ["machines", "Koşum makineleri", "Yönetim"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
 

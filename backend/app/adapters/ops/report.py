@@ -63,7 +63,9 @@ def _run(run: Run, artifacts: Path, every_image: bool) -> str:
         facts.append(("Neden (kullanıcı belirledi)", run.cause))
     elif cause:
         facts.append(("Olası neden (öneri)", cause))
-    parts = [f'<section><h2 class="{run.status}">{test_code(version.test_id)} · {escape(version.test.name)} — {PRECONDITION if (run.error or "").startswith(PRECONDITION) else STATUS[run.status]}</h2>', _table(facts), "<ol>"]
+    status = PRECONDITION if (run.error or "").startswith(PRECONDITION) else STATUS[run.status]
+    title = f"{test_code(version.test_id)} · {escape(version.test.name)} — {status}"
+    parts = [f'<section><h2 class="{run.status}">{title}</h2>', _table(facts), "<ol>"]
     for step in run.steps:
         parts.append(f'<li class="{"passed" if step.passed else "failed"}">{"✓" if step.passed else "✗"} {escape(step.description)}')
         if step.error:

@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from app.adapters.connectors import integrations, notify
 from app.adapters.persistence.db import AuditEntry, Integration
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.access.vault import Vault
 from tap_sdk import Registry, RunFinished
 from test_dashboard import server  # noqa: F401

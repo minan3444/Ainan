@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.running.runners import checks
 from app.adapters.running.runners.web import WebRunner
 from app.adapters.access.vault import Vault

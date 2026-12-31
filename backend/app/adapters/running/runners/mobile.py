@@ -8,7 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from app.adapters.running.devices import Device
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.ops.logs import log, redact, register_secret
 from app.domain.model import Step, StepResult, Target
 

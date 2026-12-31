@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.adapters.connectors import integrations
 from app.adapters.persistence.db import User
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.access.vault import Vault
 
 

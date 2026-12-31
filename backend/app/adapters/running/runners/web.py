@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit
 from playwright.sync_api import Error, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from app.adapters.ops.files import ROOT, Config
+from app.adapters.ops.config import ROOT, Config
 from app.adapters.ops.logs import log, redact, register_secret
 from app.adapters.running.runners import checks, healing, popups, unnamed
 from app.adapters.running.runners.api import check_response

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from app.adapters.persistence import repository
 from app.adapters.running import execution
 from app.adapters.persistence.db import TestVersion
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
 from app.domain.values import Secrets

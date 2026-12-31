@@ -2,7 +2,7 @@
 from playwright.sync_api import expect
 
 from app.adapters.access.vault import Vault
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.api.main import create_app
 from test_data_reports import make_plan
 from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)

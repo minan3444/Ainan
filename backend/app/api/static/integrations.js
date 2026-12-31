@@ -1,4 +1,4 @@
-// Entegrasyonlar sayfası (ekran: frontend/src/IntegrationsPage.jsx): solda kategoriler, sağda kartlar; karta tıklayınca ayarı altında açılır.
+// Entegrasyonlar sayfası (ekran: frontend/src/pages/IntegrationsPage.jsx): solda kategoriler, sağda kartlar; karta tıklayınca ayarı altında açılır.
 // Adres: #/integrations/<kategori>/<kart>
 const INTEGRATIONS = {
   ai: ["Yapay zekâ", [

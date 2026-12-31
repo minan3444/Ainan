@@ -1,7 +1,7 @@
 import shutil
 
 from app.adapters.connectors import plugins
-from app.adapters.ops.files import ROOT, load_config
+from app.adapters.ops.config import ROOT, load_config
 from app.adapters.running.worker import run_one
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 from tap_sdk import RunFinished

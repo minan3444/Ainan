@@ -10,7 +10,8 @@ from yaml import YAMLError
 from app.adapters.access import audit
 from app.adapters.persistence import library, proposals
 from app.adapters.persistence.db import Environment, User
-from app.adapters.ops.files import Config, parse_test, to_yaml
+from app.adapters.ops.config import Config
+from app.adapters.ops.files import parse_test, to_yaml
 from app.adapters.ops.logs import log
 from app.adapters.assistant.llm import LLMError
 from app.adapters.running.runners.web import WebRunner

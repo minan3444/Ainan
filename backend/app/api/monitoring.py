@@ -6,7 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import audit, security
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.persistence import stats
 from app.adapters.persistence.db import AuditEntry, Run, User
 from app.api.views import run_summary

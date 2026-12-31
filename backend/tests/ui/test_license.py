@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from app.adapters.access import license
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.access.vault import Vault
 from app.api.main import create_app
 from app.cli import main

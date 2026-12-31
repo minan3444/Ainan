@@ -1,4 +1,4 @@
-// Cihaz yönetimi: mobil test ve kayıtta kullanılacak gerçek veya sanal cihazlar. Ekran: frontend/src/DevicesPage.jsx
+// Cihaz yönetimi: mobil test ve kayıtta kullanılacak gerçek veya sanal cihazlar. Ekran: frontend/src/pages/DevicesPage.jsx
 // Kayıt ekranının da kullandığı ortak tanımlar.
 const DEVICE_STATES = {
   ready: ["passed", "Hazır"], busy: ["running", "Dolu"], offline: ["failed", "Kapalı"], disabled: ["queued", "Devre dışı"],

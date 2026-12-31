@@ -8,7 +8,7 @@ import uvicorn
 from playwright.sync_api import expect, sync_playwright
 
 from app.adapters.persistence import repository
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.assistant.llm import OpenAICompatible
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import work

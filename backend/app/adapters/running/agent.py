@@ -18,7 +18,7 @@ from app.adapters.running import devices
 from app.adapters.running.execution import execute
 from app.adapters.ops.logs import redact
 from app.adapters.running.recorder import record
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 
 log = logging.getLogger("tap")
 IDLE_SECONDS = 3

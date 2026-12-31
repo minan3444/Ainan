@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.adapters.access import allowlist, audit, directory
 from app.adapters.persistence.db import Integration
 from app.adapters.access.directory import DirectorySettings, DirectoryUnavailable
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.ops.logs import log, register_secret
 from app.adapters.connectors.notify import smtp_connection
 from app.adapters.connectors.notify_settings import NotifySettings

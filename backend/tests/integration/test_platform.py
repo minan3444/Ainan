@@ -13,7 +13,8 @@ from app import cli
 from app.adapters.access import audit, security
 from app.adapters.persistence import repository
 from app.adapters.persistence.db import AuditEntry, Base, Run, connect, migrate, now
-from app.adapters.ops.files import load_config, load_yaml
+from app.adapters.ops.config import load_config
+from app.adapters.ops.files import load_yaml
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import run_one
 from app.api.main import create_app

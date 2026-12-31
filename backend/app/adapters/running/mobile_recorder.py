@@ -9,7 +9,7 @@ from xml.etree import ElementTree
 
 from app.adapters.running import devices
 from app.adapters.running.devices import Device
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.running.runners.mobile import CLASSES, DriverError, MobileRunner
 from app.domain.model import Step
 

@@ -17,9 +17,10 @@ from app.adapters.ops import report
 from app.adapters.persistence import planning
 from app.adapters.running import agents
 from app.adapters.persistence.db import Agent, Batch, Plan, Run, User
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.api import mcp
-from app.api.recording import AgentResult, Store
+from app.adapters.running.recordings import Store
+from app.api.recording import AgentResult
 from app.domain.model import StepResult
 from tap_sdk import Registry
 

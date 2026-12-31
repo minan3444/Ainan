@@ -1,5 +1,5 @@
 "use strict";
-// İyileştirme önerileri: eski -> yeni hedef; insan onaylamadan hiçbir şey değişmez. Ekran: frontend/src/ProposalsPage.jsx
+// İyileştirme önerileri: eski -> yeni hedef; insan onaylamadan hiçbir şey değişmez. Ekran: frontend/src/pages/ProposalsPage.jsx
 async function proposalsPage() {
   const proposals = await api("/proposals");
   return mountPage("proposals", { proposals,

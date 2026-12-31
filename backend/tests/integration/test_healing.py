@@ -5,7 +5,7 @@ import pytest
 
 from app.adapters.persistence import repository, stats
 from app.adapters.persistence.db import AiDecision, RunStep
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.assistant.llm import LLMError, OpenAICompatible
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import run_one

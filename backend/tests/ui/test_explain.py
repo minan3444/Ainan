@@ -4,7 +4,7 @@ from dataclasses import replace
 from playwright.sync_api import expect
 
 from app.adapters.persistence.db import AiDecision
-from app.adapters.ops.files import load_config
+from app.adapters.ops.config import load_config
 from app.adapters.assistant.llm import OpenAICompatible
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import run_one

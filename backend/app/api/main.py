@@ -12,7 +12,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.adapters.access.vault import Vault
 from app.adapters.assistant.llm import LLMError
 from app.adapters.connectors import integrations as integrations_store
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.ops.logs import log
 from app.api import (agents, ai_settings, allowlist, auth, cases, devices, drafting, healing, integrations, manage,
                      monitoring, planning, recording, runs)

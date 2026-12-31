@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from app.adapters.access import audit
 from app.adapters.connectors import notify
 from app.adapters.ops import report
-from app.adapters.ops.files import Config
+from app.adapters.ops.config import Config
 from app.adapters.persistence import planning as batches, repository, retention
 from app.adapters.persistence.db import Batch, Run, User
 from app.adapters.running.runners import checks

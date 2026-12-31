@@ -145,3 +145,4 @@
 [31.12] 141 tap temizle (--etiket / --hepsi): onay ve yedekle test silme; ornekleri-sil ve hepsini-sil baslatma dosyalari; 5 ornek TEB senaryosu yerel veritabanina eklendi | test_delete_tests, tam paket | Claude
 [31.12] 142 Testler ekranindan silme (Kosucu ve ustu); istek govdesi boyut siniri (max_request_mb); pip-audit: cryptography 49.0.0 ve pillow 13.0.0 icin birer acik, ikisi de kullanilmayan islevde | test_delete_tests, test_body_limit, tam paket | Claude
 [31.12] 143 cryptography 49.0.0 -> 50.0.0 (PYSEC-2026-3552); README yerlesimi ve silme yetkisi aciklamasi duzeltildi | tam paket | Claude
+[31.12] 144 Yeniden duzenleme (davranis ayni): ayar okuma adapters/ops/config.py, kayit durumu adapters/running/recordings.py, uzun satirlar, yol aciklamalari, README komut tablosu | tam paket | Claude
