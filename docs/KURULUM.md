@@ -138,7 +138,7 @@ tap restore D:\yedek\tap-yedek-....zip [--force]   # uygulama KAPALIYKEN; ardın
 
 **Komut satırından:**
 `.\tap record https://test.kurum.local/giris --out giris.yaml --name "Giriş"` bir tarayıcı açar. Ekranı
-normal kullanın; **Alt + tıklama** "bu görünür olmalı" doğrulaması ekler; bitince pencereyi kapatın. Dosyanın
+normal kullanın; **Alt + tıklama** doğrulama ekler (rakamlı veya tekrar eden yazıda "bu yerde bu değer olmalı", diğerlerinde "görünür olmalı"); bitince pencereyi kapatın. Dosyanın
 içeriğini web ekranında **Yeni test → YAML** alanına yapıştırabilirsiniz.
 - Komut, ekranı olan bilgisayarda çalışır (kullanıcının kendi bilgisayarında kurulu olmalı) ve adres `allowed_hosts`
   listesinde olmalıdır.

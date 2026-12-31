@@ -64,7 +64,7 @@ export function useRecordFill({ environment, projectId, api, onSteps, here }) {
     notice: <>
       {error}
       {key && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => setKey(null)}>Vazgeç</Button>}>
-        Tarayıcı açıldı. Testi orada yapın (Alt + tık: “görünür olmalı”), bitince o pencereyi kapatın; adımlar buraya eklenir. Vazgeçerseniz pencereyi de kapatın.
+        Tarayıcı açıldı. Testi orada yapın (Alt + tık: o yazıyı veya rakamı kontrol et), bitince o pencereyi kapatın; adımlar buraya eklenir. Vazgeçerseniz pencereyi de kapatın.
       </Alert>}
     </>,
   };

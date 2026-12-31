@@ -58,3 +58,22 @@ def test_page_scripts_cannot_inject_steps(tmp_path):
 
     case = parse_test(record(load_config(), PAGE, "x", tmp_path, drive=attack), {})
     assert [s.action for s in case.steps] == ["goto", "assert_url"]
+
+
+def test_alt_click_on_numbers_and_repeated_text_checks_the_value(tmp_path):
+    def check(page):
+        for cell in ("tr:nth-child(1) td:nth-child(2)", "#t", "tr:nth-child(2) td:nth-child(1)"):
+            page.locator(cell).click(modifiers=["Alt"])
+
+    config = load_config()
+    source = record(config, PAGE, "Tutar", tmp_path, drive=check)
+    case = parse_test(source, {})
+    assert [(s.action, s.value) for s in case.steps[1:]] == [
+        ("assert_text", "$10.45"), ("assert_text", "$1692.67"), ("assert_visible", None)]
+    with WebRunner(config, tmp_path) as runner:
+        assert run_test(case, runner, [].append)
+    results = []
+    with WebRunner(config, tmp_path) as runner:  # aynı tutar başka sütunda dursa da yakalanır
+        assert not run_test(parse_test(source.replace("record.html", "record.html#degisti"), {}), runner,
+                            results.append)
+    assert [r.passed for r in results] == [True, False]

@@ -1,7 +1,8 @@
 """Kayıt ederek senaryo oluşturma (`tap record <adres>`).
 
 Kullanıcı açılan tarayıcıda ekranı kullanır; tıklama, yazma, seçme ve Enter adımlara dönüşür.
-Alt + tıklama "görünür olmalı" doğrulaması ekler. Parola ve benzeri alanların değeri sayfadan hiç
+Alt + tıklama doğrulama ekler: rakamlı veya sayfada tekrar eden yazıda "metni içermeli", diğerlerinde
+"görünür olmalı". Parola ve benzeri alanların değeri sayfadan hiç
 alınmaz; yerine {{secret:...}} yazılır.
 """
 import time
@@ -70,6 +71,15 @@ SCRIPT = r"""
         .filter((n) => n.children.length === 0 && clean(n.textContent) === text).length === 1) return { text };
     return { css: cssOf(el) };
   };
+  // Tekrar eden veya rakamlı yazıda yalnız görünürlük değere bakmaz: yer (css) + değer yazılır.
+  const checkOf = (el) => {
+    const text = el.matches("input, select, textarea, body, html") ? "" : clean(el.textContent);
+    const once = () => [...document.querySelectorAll("body *")]
+      .filter((n) => n.children.length === 0 && clean(n.textContent) === text).length === 1;
+    return text && text.length <= 80 && (/\d/.test(text) || !once())
+      ? { action: "assert_text", target: { css: cssOf(el) }, value: text }
+      : { action: "assert_visible", target: targetOf(el) };
+  };
   const send = (step) => window.tapRecord(step);
   const isText = (el) => el.matches("textarea, select, input") &&
     !["submit", "button", "reset", "checkbox", "radio"].includes(el.type);
@@ -114,7 +124,7 @@ SCRIPT = r"""
       flush();
       e.preventDefault();
       e.stopPropagation();
-      return send({ action: "assert_visible", target: targetOf(origin) });
+      return send(checkOf(origin));
     }
     if (entered && e.detail === 0) return;  // Enter'ın tetiklediği düğme tıklaması
     const el = origin.closest("button, a, [role], input, select, textarea, label, summary") || origin;
@@ -134,7 +144,7 @@ def _secret_name(raw: str) -> str:
 
 def _clean_step(data: dict) -> dict:
     """Sayfadaki betikler de bu kanalı çağırabilir: yalnız kayda ait eylemler ve düz değer kabul edilir."""
-    if data.get("action") not in ("click", "fill", "select", "press", "assert_visible"):
+    if data.get("action") not in ("click", "fill", "select", "press", "assert_visible", "assert_text"):
         raise ValueError("kayıtta beklenmeyen eylem")
     step = {"action": data["action"], "target": data["target"]}
     if "{{" in str(data.get("value") or ""):

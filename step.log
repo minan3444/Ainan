@@ -171,3 +171,4 @@
 [31.12] 167 Cumlede yazmayan alan degeri bos birakilir ve bildirilir (draft_v7); kaydedilmemis degisiklikle sayfadan cikarken sorulur; inceleme duzeltmeleri (YAML gorunumu, onay/karantina, cikis, cift kutu, sozcuk parcasi); F-175..F-176
 [31.12] 168 Secici iyilestirme icin uctan uca test eklendi (demo_login / demo_login_v2); F-177 | 8 test gecti
 [31.12] 169 Test ekraninda Kayit ile doldur dugmesi; ortak adim yok uyarisi acilir pencere; F-178 | ilgili testler gecti
+[31.12] 170 Kayitta Alt+tik rakamli veya tekrar eden yazida metni icermeli adimi uretir (yalniz gorunurluk degere bakmiyordu); F-179 | kayit testleri 5 gecti
