@@ -37,13 +37,25 @@ def test_certificate_is_accepted_and_reused(app, tmp_path):  # noqa: F811
 
 
 def test_package_has_no_secrets(tmp_path):
-    for name in ("backend/app/cli/x.py", "backend/app/cli/__pycache__/x.pyc", "backend/tests/t.py", "config/tap.yaml",
-                 "requirements.lock", ".env", "data/master.key", "data/tap.db", network.CERT, network.KEY):
+    assert network.certificate(tmp_path, ["localhost"])
+    for name in ("backend/app/cli/x.py", "backend/app/cli/__pycache__/x.pyc", "backend/app/.ruff_cache/a.txt",
+                 "backend/app/gizli.key", "backend/tests/t.py", "config/tap.yaml", "config/.env", "config/ca.pem",
+                 "requirements.lock", ".env", "data/master.key", "data/tap.db"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("x")
     with zipfile.ZipFile(network.package(tmp_path)) as archive:
         assert sorted(archive.namelist()) == ["backend/app/cli/x.py", "config/tap.yaml", network.CERT,
                                               "requirements.lock"]
+
+
+def test_corporate_certificate_is_not_replaced(tmp_path, monkeypatch):
+    assert network.certificate(tmp_path, ["localhost"])
+    cert = tmp_path / network.CERT
+    before = cert.read_bytes()
+    monkeypatch.setattr(network, "self_made", lambda _: False)  # kurumun sertifikası
+    assert not network.certificate(tmp_path, ["localhost", "baska-ad"]) and cert.read_bytes() == before
+    with zipfile.ZipFile(network.package(tmp_path)) as archive:
+        assert network.CERT not in archive.namelist()
 
 
 def test_remote_machine_asks_once(tmp_path, monkeypatch):

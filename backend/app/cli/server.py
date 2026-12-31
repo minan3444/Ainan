@@ -19,8 +19,11 @@ from app.cli import admin, common
 
 def cert_names(cert: Path) -> list[str]:
     loaded = x509.load_pem_x509_certificate(cert.read_bytes())
-    names = loaded.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-    return [str(entry.value) for entry in names]
+    try:
+        names = loaded.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except x509.ExtensionNotFound:
+        return []
+    return [str(entry.value).lower() for entry in names]
 
 
 def agent(server: str, slots: int, ca_file: str | None, recording: bool = False,
