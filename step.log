@@ -161,3 +161,4 @@
 [31.12] 157 GitHub (Linux) testinde dusen 3 test duzeltildi (Windows yolu, giris / sayfa gecisi yarisi); uygulama kodu degismedi | ilgili testler 69 gecti
 [31.12] 158 Tarayici testi Linux duzeltmesi (exist_ok) | browser_choice gecti
 [31.12] 159 Tarayici testi her isletim sisteminin kendi arama yolunu deniyor | Windows testi 5 gecti, Linux yolu elle denendi
+[31.12] 160 Kullanilmayan eski taslak yonergeleri silindi (draft_v3, draft_v4) | birim 33, taslak/iyilestirme 23 gecti
