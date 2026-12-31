@@ -7,9 +7,10 @@ Modüler monolit + Clean Architecture: backend/app/{domain, application, adapter
 - adapters: persistence (veritabanı), access (kimlik, sır, izin, denetim), running (koşum, ajan, cihaz, kayıt),
   connectors (entegrasyon, bildirim, eklenti), assistant (yapay zekâ), ops (ayar dosyaları, log, yedek, rapor).
 - cli: komutlar (common, admin, execution, server, assistant). `python -m app.cli`.
-- api: REST uçları, konu başına bir dosya (main.py yalnız uygulamayı kurar); api/static tarayıcıya giden dosyalar. desk.js üretilir (frontend/, elle düzenlenmez);
-  diğer .js dosyaları veriyi çeker ve sayfayı açar, ekranı React çizer.
-- frontend/src: pages (ekranlar), components (ortak parçalar), theme. Değişince `cd frontend; npm run build`.
+- api: REST uçları, konu başına bir dosya (main.py yalnız uygulamayı kurar); api/static tarayıcıya giden dosyalar. arayüzün tek .js dosyası desk.js'tir ve
+  frontend/'den üretilir (elle düzenlenmez).
+- frontend/src (tek React uygulaması): app (çerçeve, menü, sayfa geçişi), routes (her adresin verisini yükler), pages (ekranlar, konu klasörlerinde),
+  components (ortak parçalar), domain (sabit tanımlar), lib (sunucu istekleri, oturum, uyarı pencereleri), theme. Değişince `cd frontend; npm run build`.
 - backend/tests: unit, integration, ui (tarayıcılı), fixtures. Örnek senaryo: examples/.
 Yeni dosya konusuna uyan klasöre konur.
 Bağımlılık yönü içe doğru: domain hiçbir adapter veya SDK import etmez.

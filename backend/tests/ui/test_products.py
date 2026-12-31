@@ -1,7 +1,10 @@
 """Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
 from pathlib import Path
+import json
 import os
 import re
+import shutil
+import subprocess
 import time
 from dataclasses import replace
 
@@ -177,19 +180,17 @@ def test_show_browser_choice_reaches_the_runner(app, db, tmp_path, monkeypatch, 
     assert seen == [not show]
 
 
-def test_steps_are_shown_in_plain_words(server):  # noqa: F811
+@pytest.mark.skipif(not shutil.which("node"), reason="Node yok: arayüz kaynağı yalnız geliştirme makinesinde denenir")
+def test_steps_are_shown_in_plain_words():
     cases = {"click role='button' name='Giriş'": "Tıkla: “Giriş” butonu",
              "fill label='Kullanıcı adı'": "Alana yaz: “Kullanıcı adı” alanı",
              "assert_visible text=\"Ali'nin hesabı\"": "Görünür olmalı: “Ali'nin hesabı” yazısı",
              "goto http://x.test/a?b=1": "Sayfaya git: http://x.test/a?b=1",
              "bilinmeyen şey": "bilinmeyen şey"}
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel=load_config().browser_channel)
-        page = browser.new_page()
-        page.goto(server)
-        shown = page.evaluate("items => items.map((s) => readableStep(s))", list(cases))
-        browser.close()
-    assert shown == list(cases.values())
+    module = (ROOT / "frontend" / "src" / "domain" / "steps.js").as_uri()
+    script = f"import {{ readableStep }} from '{module}'; console.log(JSON.stringify({json.dumps(list(cases))}.map(readableStep)))"
+    out = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True)
+    assert json.loads(out.stdout) == list(cases.values())
 
 
 def test_run_from_the_test_page(server, db):  # noqa: F811
