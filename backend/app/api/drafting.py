@@ -119,19 +119,20 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         """Önce yalnız metinle denenir; bulunamazsa ve ayar açıksa adsız öğelerin görüntüsü okutulur."""
         page, unnamed, popups_closed = seen
         ask, verify = patient(model.complete), verifier(url)
+        report: dict = {}
         try:
-            case = draft_test(ask, sentence, page, unnamed, verify)
+            case = draft_test(ask, sentence, page, unnamed, verify, report)
         except ValueError as exc:
             if not any(item.image for item in unnamed):
                 raise
             failed(exc, page)
-            case = draft_test(ask, sentence, page, read_images(ask, unnamed), verify)
+            case = draft_test(ask, sentence, page, read_images(ask, unnamed), verify, report)
         data = case.model_dump(exclude_none=True, exclude_defaults=True)
         if popups_closed:  # sayfayı okurken kapatılan pencere koşumda da kapatılır
             for step in [s for part in ("setup", "steps", "teardown") for s in data.get(part, [])]:
                 if step["action"] == "goto":
                     step["close_popups"] = True
-        return {"source": to_yaml(data), "case": data}
+        return {"source": to_yaml(data), "case": data, **report}
 
     def where(environment_id: int, url: str) -> str:
         """Kullanıcı cümleye site adı yazsa da okunan sayfa, seçili proje ve ortamınkidir."""

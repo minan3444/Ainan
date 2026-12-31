@@ -53,7 +53,7 @@ function TestData({ data, readOnly }) {
   };
   return (
     <>
-      <TextField multiline minRows={4} value={text} onChange={(e) => change(e.target.value)} placeholder={"kullanici;beklenen\ndemo;Hoş geldiniz"}
+      <TextField multiline minRows={4} value={text} onChange={(e) => change(e.target.value)} placeholder={"kullanici;beklenen\nayse;Hoş geldiniz"}
         slotProps={{ htmlInput: { "aria-label": "Test verisi", spellCheck: false, readOnly } }} />
       {!readOnly && <FilePick label="CSV dosyası" accept=".csv,.txt" onChange={load}>CSV dosyasından yükle</FilePick>}
       <Muted>{"Adımlarda {{sütun}} olarak kullanın. Parola yazmayın; {{secret:ad}} kullanın."}</Muted>
@@ -205,10 +205,17 @@ export default function EditorPage({ id, test, blocks, projects, environments, r
         </Typography>
       )}
       {error}
-      {drafted && <Message kind="success" onClose={() => setDrafted(false)}
-        text="Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin." />}
+      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked ? "warning" : "success"} onClose={() => setDrafted(false)}
+        text={<>
+          Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
+          {drafted.unchecked && <p>Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</p>}
+          {drafted.skipped?.length > 0 && <>
+            <p><b>Adıma dönüşmeyen cümleler ({drafted.skipped.length}):</b></p>
+            {drafted.skipped.map((line) => <div key={line}>{line}</div>)}
+          </>}
+        </>} />}
       {drafting && <DraftDialog environment={environment} projectId={product?.id ?? null} projectNeeded={needsProject} api={api} onClose={() => setDrafting(false)}
-        onDraft={(result) => { replace(result.case); setTab("steps"); setDrafting(false); setDrafted(true); }} />}
+        onDraft={(result) => { replace(result.case); setTab("steps"); setDrafting(false); setDrafted(result); }} />}
       {yaml == null && (
         <Paper key={`details-${version}`} sx={{ p: 2, display: "grid", gap: 2, flexShrink: 0, alignItems: "start", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
           <Box sx={{ gridColumn: "1 / -1", display: "grid" }}>{field("Senaryo adı", d.name, (v) => (d.name = v))}</Box>

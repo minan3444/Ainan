@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from app.domain.failure import likely_cause
 from app.adapters.ops.config import load_config
 from app.adapters.running.execution import execute
 from app.domain.model import Step
@@ -24,7 +25,7 @@ PAGES = {
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         body = ('<meta charset="utf-8">' + PAGES.get(self.path, "")).encode()
-        self.send_response(200)
+        self.send_response(202 if self.path == "/robot" else 200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -113,3 +114,13 @@ def test_field_whose_caption_is_not_linked_is_filled(tmp_path, site):
   - {action: select, target: {label: Şehir}, value: İzmir}
 """ % site)
     assert status == "passed", seen
+
+
+def test_an_empty_robot_check_page_fails_the_first_step(tmp_path, site):
+    seen = []
+    config = dataclasses.replace(load_config(), policy=UrlPolicy([site], []), timeout_ms=1500)
+    source = f'name: robot\nsteps:\n  - {{action: goto, url: "http://{site}/robot"}}\n  - {{action: assert_visible, target: {{text: x}}}}'
+    status, *_ = execute({"source": source, "variables": {}, "blocks": {}, "row": 0, "known": {}},
+                         config, tmp_path, seen.append)
+    assert status == "failed" and "robot denetimi" in seen[0].error
+    assert likely_cause(status, [seen[0].error]).startswith("Site otomatik tarayıcıyı engelledi")

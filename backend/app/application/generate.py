@@ -11,7 +11,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v5"
+PROMPT_VERSION = "draft_v6"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v2"
@@ -67,13 +67,38 @@ def _resolve(data, selectors: dict[str, str]) -> None:
             target["css"] = selectors[css]
 
 
-def _parse(reply: str, sentence: str, page: str = "", selectors: dict[str, str] | None = None) -> TestCase:
+def requirements(sentence: str) -> list[str]:
+    """İstekteki cümleler: her satır bir cümle; tek satırsa noktalama ile ayrılır. Satır numaraları atılır."""
+    lines = [line for line in sentence.splitlines() if line.strip()]
+    if len(lines) < 2:
+        # küçük harfle süren nokta ("1. ürüne", "T.C. kimlik") cümle sonu değildir
+        lines = re.split(r"(?<=[.!?])(?<!T\.C\.)\s+(?=[A-ZÇĞİÖŞÜ0-9\"'“‘])", sentence.strip())
+    return [clean for line in lines if (clean := re.sub(r"^\s*\d+\s*(?:[.)](?!\d)|\t)\s*", "", line).strip())]
+
+
+def _take_lines(data) -> set[int]:
+    """Modelin adımlara yazdığı cümle numaraları toplanır ve adımdan çıkarılır."""
+    covered: set[int] = set()
+    if isinstance(data, dict):
+        for step in [s for part in ("setup", "steps", "teardown") for s in data.get(part) or []]:
+            line = step.pop("line", None) if isinstance(step, dict) else None
+            if line is not None:  # 3, [1, 2] veya "3, 4"
+                covered.update(int(n) for n in re.findall(r"\d+", str(line)))
+    return covered
+
+
+def _parse(reply: str, sentence: str, page: str = "", selectors: dict[str, str] | None = None,
+           covered: set[int] | None = None) -> TestCase:
     start, end = reply.find("{"), reply.rfind("}")
     if start < 0:
         raise ValueError("yanıtta JSON yok")
     data = json.loads(reply[start:end + 1])
     if isinstance(data, dict) and data.get("missing"):
         raise MissingElement(f"istenen öğe sayfada yok: {str(data['missing'])[:80]}")
+    lines = _take_lines(data)
+    if covered is not None:
+        covered.clear()
+        covered.update(lines)
     _resolve(data, selectors or {})
     case = TestCase.model_validate(data)
     for step in case.setup + case.steps + case.teardown:
@@ -110,18 +135,25 @@ def _menu_hint(item, sentence: str) -> str:
 
 
 def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, unnamed: tuple = (),
-               verify: Callable[[TestCase], None] | None = None) -> TestCase:
-    """Geçersiz yanıtta hatayı modele bildirip yeniden dener. verify, taslağı canlı sayfada sınar."""
+               verify: Callable[[TestCase], None] | None = None, report: dict | None = None) -> TestCase:
+    """Geçersiz yanıtta hatayı modele bildirip yeniden dener. verify, taslağı canlı sayfada sınar.
+    report: "skipped" adıma dönmeyen cümleler; model numara yazmadıysa "unchecked"."""
     listed = "".join(f"\n- {u.ref}: {u.about}{_menu_hint(u, sentence)}" for u in unnamed)
     extra = f"\n\nAdsız öğeler:{listed}" if listed else ""
-    request = f"İstek: {sentence}\n\n<sayfa>\n{page}{extra}\n</sayfa>"
+    wanted = requirements(sentence)
+    asked = "\n" + "\n".join(f"{n}) {text}" for n, text in enumerate(wanted, 1)) if len(wanted) > 1 else f" {sentence}"
+    request = f"İstek:{asked}\n\n<sayfa>\n{page}{extra}\n</sayfa>"
+    covered: set[int] = set()
     selectors = {u.ref: u.css for u in unnamed}
     prompt, asked_again = request, False
     for attempt in range(ATTEMPTS):
         try:
-            case = _parse(complete(SYSTEM, prompt), sentence, page, selectors)
+            case = _parse(complete(SYSTEM, prompt), sentence, page, selectors, covered)
             if verify:
                 verify(case)
+            if report is not None and len(wanted) > 1:
+                report["unchecked"] = not covered
+                report["skipped"] = [f"{n}) {text}" for n, text in enumerate(wanted, 1) if covered and n not in covered]
             return case
         except MissingElement as exc:
             # yazısı resim olan öğe ilk bakışta kaçabilir: liste varsa bir kez daha sorulur

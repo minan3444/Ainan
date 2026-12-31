@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from app.application.evaluate import GOLDEN, evaluate
-from app.application.generate import PROMPT_VERSION, SYSTEM, draft_test
+from app.application.generate import PROMPT_VERSION, SYSTEM, draft_test, requirements
 from app.domain.model import Step
 
 PAGE = '- heading "Giriş"\n- textbox "Şifre"\n- button "Giriş yap"'
@@ -36,7 +36,7 @@ def test_elements_on_page_and_later_pages_are_accepted():
 
 
 def test_prompt_is_versioned():
-    assert PROMPT_VERSION == "draft_v5" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
+    assert PROMPT_VERSION == "draft_v6" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 
 
 def test_golden_set_is_valid_and_scored():
@@ -81,3 +81,32 @@ def test_missing_element_is_final():
     with pytest.raises(ValueError, match="sayfada yok: Telefon"):
         draft_test(complete, "Telefon numarası yaz", '- button "Giriş"')
     assert len(calls) == 1
+
+
+def test_sentences_without_a_step_are_reported():
+    seen, report = [], {}
+    answer = reply({**click(role="button", name="Giriş yap"), "line": 2}).replace('"goto",', '"goto", "line": 1,')
+    case = draft_test(lambda s, u: seen.append(u) or answer, "1\tSayfa açılır.\n2\tGiriş yapılır.\n3\tÜrün seçilir.",
+                      PAGE, report=report)
+    assert "1) Sayfa açılır.\n2) Giriş yapılır.\n3) Ürün seçilir." in seen[0]
+    assert len(case.steps) == 3 and report == {"unchecked": False, "skipped": ["3) Ürün seçilir."]}
+
+
+def test_a_reply_without_sentence_numbers_is_marked_unchecked():
+    report = {}
+    draft_test(lambda s, u: reply(), "Sayfa açılır. Sonuç görünür.", PAGE, report=report)
+    assert report == {"unchecked": True, "skipped": []}
+
+
+def test_sentences_are_split_without_damaging_values():
+    assert requirements("1\tSayfa açılır.\n2) 3.000 TL yazılır\n12.05.2026 tarihi seçilir") == [
+        "Sayfa açılır.", "3.000 TL yazılır", "12.05.2026 tarihi seçilir"]
+    assert requirements("Listedeki 1. ürüne tıkla. T.C. Kimlik alanı görünür.") == [
+        "Listedeki 1. ürüne tıkla.", "T.C. Kimlik alanı görünür."]
+
+
+def test_one_step_may_cover_several_sentences():
+    report = {}
+    answer = reply().replace('"goto",', '"goto", "line": "1, 2",')
+    draft_test(lambda s, u: answer, "Sayfa açılır.\nYüklendiği görülür.", PAGE, report=report)
+    assert report == {"unchecked": False, "skipped": []}

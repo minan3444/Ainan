@@ -351,9 +351,10 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         page.get_by_label("Proje adı", exact=True).fill("Kredi")
         page.get_by_role("button", name="+ Ekran ekle").click()
         page.get_by_label("Ekran 1", exact=True).fill("Taksit")
-        page.get_by_label("demo adresi").fill("https://kredi.ornek/")
+        page.get_by_role("button", name="+ Adres ekle").click()
+        page.get_by_label("1. adres", exact=True).fill("https://kredi.ornek/")
         page.get_by_role("button", name="Projeyi kaydet").click()
-        expect(page.get_by_text("demo ✓")).to_be_visible()
+        expect(page.get_by_role("cell", name="demo", exact=True)).to_be_visible()
         page.get_by_label("Proje ara").fill("taks")  # ekran adı da aranır
         expect(page.locator("tbody tr")).to_have_count(1)
         page.get_by_role("link", name="Testler").click()

@@ -165,3 +165,6 @@
 [31.12] 161 Projeye ortam basina adres (goc 0035; yalniz yonetici), kosum/taslak/kayit o adresi kullanir; test ekraninda Kosulacak adres ve hazir proje/ekran; proje listesinde adres sutunu, ekran sayisi, ekran adiyla arama; F-166..F-170; inceleme bulgulari duzeltildi | tam test 362 gecti, duzeltme sonrasi ilgili 85 gecti
 [31.12] 162 Uzun numaralar (10+ rakam) yapay zekaya gizli gider, yanitta yerine konur; inceleme duzeltmesi: ayrac turleri, XGIZLI yer tutucu, bozulursa ret | tam test 366 gecti, duzeltme sonrasi ilgili 72 gecti
 [31.12] 163 GitHub testinde bir ekran testi zamanlama yuzunden dustu; sayfa gecisinde hedef sayfanin butonu beklenir (uygulama kodu degismedi) | test_products 3 kez 15 gecti
+[31.12] 164 Taslak adima donusmeyen cumleleri listeler (draft_v6); 202 bos robot denetimi sayfasi 1. adimda acikca kalir; inceleme duzeltmeleri (tutar/tarih kirpilmasi, cumle bolme, toplu taslak uyarisi); F-172..F-173
+[31.12] 165 Testler ust cubugu: Ortam kalir, digerleri Kosum ayarlari altinda; proje adresi formu sade (+ Adres ekle), listede yalniz yazilan adresler; F-174
+[31.12] 166 Kullanici onayiyla eski testler, kosumlar, setler, planlar, 3 ortam ve 5 izinli adres silindi; ParaBank ve XYZ Bank eklendi (yalniz yerel veritabani)

@@ -28,6 +28,8 @@ function Draft({ draft, project, readable, api, onSaved }) {
   return (
     <Fold title={draft.sentence}>
       <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
+      {draft.unchecked && <Alert severity="warning">Her cümlenin adıma dönüp dönmediği denetlenemedi; adımları cümleyle karşılaştırın.</Alert>}
+      {draft.skipped?.length > 0 && <Alert severity="warning">Adıma dönüşmeyen cümleler: {draft.skipped.join(" · ")}</Alert>}
       <Box sx={bar}>
         <Button size="small" variant="outlined" disabled={saved} onClick={attempt(async () => { await api("/tests", "POST", { source: draft.source, ...(project ? { project: project.name } : {}) }); setSaved(true); onSaved(); })}>Kaydet</Button>
         {saved && <Muted>Kaydedildi</Muted>}

@@ -5,6 +5,7 @@ import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
+import Popover from "@mui/material/Popover";
 import Tab from "@mui/material/Tab";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -34,6 +35,8 @@ export default function TestsPage({ tests, environments, projects, plans, target
   const [target, setTarget] = useState("");
   const [browser, setBrowser] = useState("");
   const [show, setShow] = useState(showBrowser);
+  const [settings, setSettings] = useState(null); // koşum ayarları penceresinin açıldığı buton
+  const changed = target || browser || show; // gizli ayar varsayılandan farklıysa buton bunu belli eder
   const [chosen, setChosen] = useState(() => new Set()); // süzgeç değişse de seçim korunur
   const [setName, setSetName] = useState("");
   const [plan, setPlan] = useState("");
@@ -95,13 +98,23 @@ export default function TestsPage({ tests, environments, projects, plans, target
         <Box sx={bar}>
           <Typography variant="body2" color="text.secondary">Ortam</Typography>
           <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
-          <Typography variant="body2" color="text.secondary">Makine</Typography>
-          <Choice label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
-          <BrowserChoice value={browser} onChange={setBrowser} />
-          {canRun && (
-            <FormControlLabel title="Pencere, testi koşan bilgisayarın ekranında açılır" label="Tarayıcıyı göster"
-              control={<Checkbox size="small" checked={show} onChange={(e) => { setShow(e.target.checked); onShowBrowser(e.target.checked); }} />} />
-          )}
+          <Button color="inherit" onClick={(e) => setSettings(e.currentTarget)}>Koşum ayarları{changed ? " •" : ""}</Button>
+          <Popover open={Boolean(settings)} anchorEl={settings} onClose={() => setSettings(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "left" }}>
+            <Box sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.5, alignItems: "flex-start" }}>
+              {targets.length > 0 && (
+                <Box sx={bar}>
+                  <Typography variant="body2" color="text.secondary">Makine</Typography>
+                  <Choice label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
+                </Box>
+              )}
+              <Box sx={bar}><BrowserChoice value={browser} onChange={setBrowser} /></Box>
+              {canRun && (
+                <FormControlLabel title="Pencere, testi koşan bilgisayarın ekranında açılır" label="Tarayıcıyı göster"
+                  control={<Checkbox size="small" checked={show} onChange={(e) => { setShow(e.target.checked); onShowBrowser(e.target.checked); }} />} />
+              )}
+            </Box>
+          </Popover>
           {canDesign && <Button variant="outlined" onClick={() => { location.hash = "#/record"; }}>Kayıt ile oluştur</Button>}
           {ai && <Button variant="outlined" title="Gereksinim metninden birden fazla taslak" onClick={() => setBulk(true)}>Toplu taslak</Button>}
           {canDesign && <Button variant="contained" onClick={() => { location.hash = "#/tests/new"; }}>Yeni test</Button>}

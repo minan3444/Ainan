@@ -4,6 +4,7 @@ Yalnız ipucudur: geçti / kaldı kararını değiştirmez, kararı insan verir.
 """
 # Sıra önemli: ilk eşleşen kazanır.
 RULES = (
+    ("Site otomatik tarayıcıyı engelledi (robot denetimi)", ("robot denetimi",)),
     ("Test verisi veya ayar", ("tanımsız değişken", "sırrı", "sır ", "izin listesinde değil",
                                "izinli klasör", "dosya bulunamadı")),
     ("Ortam veya ağ", ("net::", "err_", "navigating to", "bağlanılamadı", "ulaşılamadı", "açılamadı",

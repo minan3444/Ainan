@@ -12,6 +12,10 @@ assert_title(value).
 API doğrulaması için: assert_response(url, method, body, status, value=yanıtta geçen metin).
 target alanlarından tam biri: role (+name, zorunlu), label, text, test_id, css (son çare).
 Kurallar:
+- İstek numaralı cümlelerse her adıma, geldiği cümlenin numarasını "line" alanıyla yaz (ör. "line": 3).
+  Bir adım birden çok cümleyi karşılıyorsa hepsini yaz (ör. "line": [1, 2]).
+  Cümlelerin HEPSİNİ sırayla adıma çevir; ilk tıklamadan sonrakileri de yazmayı sürdür, yarıda bırakma.
+  Somut karşılığı olmayan cümle için adım uydurma; o numarayı atla.
 - goto url'i her zaman "{{base_url}}" olmalı.
 - Yalnızca sayfa özetinde gördüğün veya kullanıcının söylediği öğeleri kullan; uydurma.
 - İstenen alan, düğme veya bağlantı sayfa özetinde yoksa benzeriyle DEĞİŞTİRME; adım yazmadan yalnız

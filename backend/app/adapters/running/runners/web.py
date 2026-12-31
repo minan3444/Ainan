@@ -198,7 +198,14 @@ class WebRunner(Targets, Inspection):
                 if not self.policy.allows(step.url):
                     raise PermissionError("adres izin listesinde değil (config/tap.yaml)")
                 self.frame = None
-                self.page.goto(step.url)
+                response = self.page.goto(step.url)
+                if response and response.status == 202:  # robot denetimi: kendini geçmezse sayfa boş kalır
+                    try:
+                        expect(self.page.locator("body")).to_have_text(
+                            re.compile(r"\S"), use_inner_text=True, timeout=self.timeout)
+                    except AssertionError:
+                        raise AssertionError(
+                            "site asıl sayfayı vermedi: boş robot denetimi sayfası (HTTP 202)") from None
                 if step.close_popups and (closed := popups.close(self.page)):
                     note = f"{closed} açılır pencere kapatıldı"
             elif step.action == "assert_response":

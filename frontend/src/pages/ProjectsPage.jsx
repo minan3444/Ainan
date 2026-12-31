@@ -32,7 +32,11 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
   // Üstte bir ekip seçiliyse proje ona eklenir; "Tüm ekiplerim"de burada seçilir.
   const [chosen, setChosen] = useState(String(current?.team_id || team || ""));
   const [error, attempt] = useAttempt();
-  const [addresses, setAddresses] = useState(() => ({ ...current?.addresses }));
+  // Yalnız yazılan adresler satır olur; ortam sayısı arttıkça form büyümez.
+  const [links, setLinks] = useState(() => Object.entries(current?.addresses || {}).map(([env, url]) => ({ env, url })));
+  const addresses = Object.fromEntries(links.filter((l) => l.url.trim()).map((l) => [l.env, l.url]));
+  const free = environments.filter((e) => !links.some((l) => l.env === String(e.id)));
+  const relink = (index, part) => setLinks(links.map((l, i) => (i === index ? { ...l, ...part } : l)));
   const moved = environments.some((e) => (addresses[e.id] || "").trim() !== (current?.addresses?.[e.id] || ""));
   const changed = moved || name !== (current?.name || "") || names.join("\n") !== (current?.screens || []).join("\n");
   const ready = changed && name.trim() && (current || chosen);
@@ -47,15 +51,13 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
       ...(teamColumn ? [{ text: p.team }] : []),
       { text: p.tests },
       { text: p.screens.length, node: <Screens names={p.screens} /> },
-      { text: environments.filter((e) => p.addresses[e.id]).length, node: (
+      { text: environments.filter((e) => p.addresses[e.id]).length, node: environments.some((e) => p.addresses[e.id]) ? (
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-          {environments.map((e) => (
-            <Chip key={e.id} size="small" variant="outlined" color={p.addresses[e.id] ? "success" : "warning"}
-              title={p.addresses[e.id] || "Adres yazılmadı: ortamın kendi adresi kullanılır"}
-              label={`${e.name} ${p.addresses[e.id] ? "✓" : "yok"}`} />
+          {environments.filter((e) => p.addresses[e.id]).map((e) => (
+            <Chip key={e.id} size="small" variant="outlined" title={p.addresses[e.id]} label={e.name} />
           ))}
         </Box>
-      ) },
+      ) : "—" },
     ],
     actions: canDesign && (
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
@@ -77,16 +79,24 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
               <TextField size="small" label="Proje adı" placeholder="ör. Mobil Bankacılık" value={name} onChange={(e) => setName(e.target.value)}
                 onKeyDown={enter} slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} sx={{ flex: "1 1 220px" }} />
           </Box>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 2, mb: 1 }}>
-            Adresler (boş bırakılan ortamda ortamın kendi adresi kullanılır{canAdmin ? "" : "; yalnız yönetici değiştirir"})
-          </Typography>
-          <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-            {environments.map((e) => (
-              <TextField key={e.id} size="small" label={`${e.name} adresi`} value={addresses[e.id] || ""} placeholder={e.variables.base_url} disabled={!canAdmin}
-                onChange={(event) => setAddresses({ ...addresses, [e.id]: event.target.value })} onKeyDown={enter}
-                slotProps={{ htmlInput: { maxLength: 500 }, inputLabel: { shrink: true } }} />
-            ))}
-          </Box>
+          {(canAdmin || links.length > 0) && (
+            <>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2, mb: 1 }}>
+                Projeye özel adres (isteğe bağlı{canAdmin ? "" : "; yalnız yönetici değiştirir"})
+              </Typography>
+              {links.map((link, i) => (
+                <Box key={i} sx={{ display: "flex", gap: 1, alignItems: "center", mb: 1 }}>
+                  <Choice label={`${i + 1}. adresin ortamı`} value={link.env} disabled={!canAdmin} onChange={(env) => relink(i, { env })}
+                    options={environments.filter((e) => String(e.id) === link.env || free.includes(e)).map((e) => [String(e.id), e.name])} />
+                  <TextField size="small" value={link.url} placeholder="https://" disabled={!canAdmin} sx={{ flex: 1, maxWidth: 520 }}
+                    onChange={(e) => relink(i, { url: e.target.value })} onKeyDown={enter}
+                    slotProps={{ htmlInput: { maxLength: 500, "aria-label": `${i + 1}. adres` } }} />
+                  {canAdmin && <IconButton size="small" aria-label={`${i + 1}. adresi sil`} onClick={() => setLinks(links.filter((_, n) => n !== i))}>✕</IconButton>}
+                </Box>
+              ))}
+              {canAdmin && free.length > 0 && <Button size="small" onClick={() => setLinks([...links, { env: String(free[0].id), url: "" }])}>+ Adres ekle</Button>}
+            </>
+          )}
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2, mb: 1 }}>Ekranlar</Typography>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
             {screens.map((screen, i) => (
@@ -103,7 +113,7 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
       <ListPanel>
           <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Proje veya ekran adı ile ara"
             slotProps={{ htmlInput: { "aria-label": "Proje ara" } }} />
-          <DataTable id="projects" search={false} columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar", "Adresler"]} rows={rows} actions
+          <DataTable id="projects" search={false} columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar", "Özel adres"]} rows={rows} actions
             sorting={sorting} compare={compare} empty="Proje bulunamadı." />
       </ListPanel>
     </>
