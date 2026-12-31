@@ -142,3 +142,4 @@
 [30.12] 138 Yedek seciciyle gecen kosum "Gecti · kontrol edilmeli" gorunur, tasarimci/yonetici onaylar (goc 0032); adim oklari yerine sira numarasi yazilir | ekran + API testleri, tam paket | Claude
 [31.12] 139 Kosum durdurma / iptal: siradaki hemen iptal, suren kosum adim bitince durur (teardown calisir); toplu kosumda Kalanlari durdur; iptal pipeline'i gecirmez | test_cancel (gercek tarayici dahil) + ekran testi | Claude
 [31.12] 140 Toplu kosum ekrani sunucudan 25'er satir alir; sonuc suzgeci ve test aramasi; 2000 kosumda cevap 742 KB -> 10 KB | test_batch_paging (API + ekran), tam paket | Claude
+[31.12] 141 tap temizle (--etiket / --hepsi): onay ve yedekle test silme; ornekleri-sil ve hepsini-sil baslatma dosyalari; 5 ornek TEB senaryosu yerel veritabanina eklendi | test_delete_tests, tam paket | Claude

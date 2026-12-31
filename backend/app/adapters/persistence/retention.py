@@ -1,4 +1,4 @@
-"""Saklama süresi (eski ekran görüntüleri silinir) ve yöneticinin koşum silmesi. Denetim kaydı hep kalır."""
+"""Saklama süresi (eski ekran görüntüleri silinir), koşum ve test silme. Denetim kaydı hep kalır."""
 import shutil
 from datetime import timedelta
 from pathlib import Path
@@ -7,7 +7,8 @@ from sqlalchemy import delete as sql_delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters.access import audit
-from app.adapters.persistence.db import Batch, HealingProposal, Run, RunStep, now
+from app.adapters.persistence.db import (Batch, HealingProposal, Locator, Run, RunStep, Suite, Test,
+                                         TestVersion, now)
 
 
 def clean(db: sessionmaker, artifacts: Path, days: int) -> int:
@@ -42,6 +43,26 @@ def delete_runs(session: Session, actor: str, runs: list[Run]) -> None:
     for batch_id in batches:
         if not session.scalar(select(Run.id).where(Run.batch_id == batch_id).limit(1)):
             session.delete(session.get(Batch, batch_id))
+
+
+def delete_tests(session: Session, actor: str, tests: list[Test]) -> list[str]:
+    """Testleri sürümleri ve koşumlarıyla siler, setlerden çıkarır; görüntüsü silinecek koşumları döner.
+    Sunucu kapalıyken çalışır: yarıda kalmış "sürüyor" koşumlar da silinir."""
+    ids = {test.id for test in tests}
+    runs = list(session.scalars(select(Run).join(TestVersion).where(TestVersion.test_id.in_(ids))))
+    for run in runs:
+        if run.status in ("running", "cancelling"):
+            run.status = "cancelled"
+    delete_runs(session, actor, runs)
+    for suite in session.scalars(select(Suite)):
+        if ids & set(suite.test_ids):
+            suite.test_ids = [i for i in suite.test_ids if i not in ids]
+    for table in (HealingProposal, Locator, TestVersion):
+        session.execute(sql_delete(table).where(table.test_id.in_(ids)))
+    for test in tests:
+        audit.record(session, actor, "test.deleted", test_id=test.id, name=test.name)
+        session.execute(sql_delete(Test).where(Test.id == test.id))
+    return [run.id for run in runs]
 
 
 def remove_artifacts(artifacts: Path, run_ids: list[str]) -> None:

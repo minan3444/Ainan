@@ -3,13 +3,13 @@ import getpass
 import sys
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.adapters.access import audit, directory, license, security
 from app.adapters.connectors import plugins
 from app.adapters.ops import backup
 from app.adapters.persistence import repository, retention
-from app.adapters.persistence.db import connect, migrate
+from app.adapters.persistence.db import Test, connect, migrate
 from app.cli import common
 
 
@@ -112,6 +112,36 @@ def backup_data(folder: Path, with_key: bool) -> int:
 def restore_data(source: Path, force: bool) -> int:
     count = backup.restore(common.ROOT, common.database_url(), source, force)
     print(f"{count} dosya geri yüklendi. Şimdi: tap init")
+    return 0
+
+
+def delete_tests(tag: str | None) -> int:
+    """tag None: bütün testler. SIL yazılmadan hiçbir şey silinmez; silmeden önce yedek alınır."""
+    url = common.database_url()
+    db = connect(url)
+    with db() as session:
+        found = [t.id for t in session.scalars(select(Test)) if tag is None or tag in t.tags]
+    what = "BÜTÜN testler" if tag is None else f'"{tag}" etiketli testler'
+    if not found:
+        print(f"Silinecek test yok ({what}).")
+        return 0
+    print(f"{what}: {len(found)} test, koşum geçmişi ve ekran görüntüleriyle silinecek.")
+    try:
+        answer = input("Silmek için SIL yazıp Enter'a basın (vazgeçmek için yalnız Enter): ")
+    except EOFError:
+        answer = ""
+    if answer.strip().upper().replace("İ", "I") != "SIL":
+        print("Vazgeçildi; hiçbir şey silinmedi.")
+        return 0
+    folder = common.ROOT / "data" / "yedek"
+    backup_data(folder, False)
+    for old in sorted(folder.glob("tap-yedek-*.zip"))[:-3]:  # son 3 yedek kalır
+        old.unlink()
+    with db.begin() as session:
+        tests = list(session.scalars(select(Test).where(Test.id.in_(found))))
+        runs = retention.delete_tests(session, f"cli:{getpass.getuser()}", tests)
+    retention.remove_artifacts(common.ROOT / "artifacts", runs)
+    print(f"Silindi: {len(found)} test, {len(runs)} koşum.")
     return 0
 
 

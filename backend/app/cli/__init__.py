@@ -49,6 +49,10 @@ def main(argv=None) -> int:
     commands.add_parser("db")
     commands.add_parser("eval", help="yapay zekâ taslak kalitesini altın veri setiyle ölç")
     commands.add_parser("cleanup")
+    delete_command = commands.add_parser("temizle", help="testleri sil (uygulama kapalıyken)")
+    which = delete_command.add_mutually_exclusive_group(required=True)
+    which.add_argument("--etiket", help="yalnız bu etiketli testler")
+    which.add_argument("--hepsi", action="store_true", help="bütün testler")
     commands.add_parser("plugins")
     license_command = commands.add_parser("license", help="lisans durumu; keygen / sign satıcı içindir")
     license_command.add_argument("action", nargs="?", choices=("keygen", "sign"))
@@ -85,6 +89,7 @@ def main(argv=None) -> int:
     database_commands = {"init": admin.init, "db": admin.check_database,
                          "backup": lambda: admin.backup_data(args.folder, args.with_key),
                          "restore": lambda: admin.restore_data(args.file, args.force), "cleanup": admin.cleanup,
+                         "temizle": lambda: admin.delete_tests(args.etiket),
                          "user": lambda: admin.add_user(args.username, args.role)}
     if args.command in database_commands:
         try:
