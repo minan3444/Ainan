@@ -1,17 +1,21 @@
 """Öneri akışı: maskeli özet, onaylanmadan değişmeme, sonucun değişmemesi (model taklit edilir)."""
+import os
 from dataclasses import replace
 
 import pytest
 
 from app.adapters.persistence import repository, stats
 from app.adapters.persistence.db import AiDecision, RunStep
-from app.adapters.ops.config import load_config
+from app.adapters.ops.config import ROOT, load_config
+from app.adapters.ops.files import parse_test
+from app.adapters.running.runners.web import WebRunner
 from app.adapters.assistant.llm import LLMError, OpenAICompatible
 from app.adapters.access.vault import Vault
 from app.adapters.running.worker import run_one
 from app.api.main import create_app
 from app.application.evaluate import evaluate_healing, patient
 from app.application.heal import propose
+from app.application.run_test import run_test
 from app.domain.model import Target
 from app.domain.page import interactive_summary
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
@@ -129,3 +133,41 @@ def test_healed_pass_waits_for_review(app, db):  # noqa: F811
     detail = designer.get(f"/api/runs/{run_id}").json()
     assert not detail["review"] and detail["reviewed_by"] == "designer" and detail["status"] == "passed"
     assert designer.post(f"/api/runs/{run_id}/review").status_code == 422
+
+
+def test_changed_page_is_healed_from_the_previous_run(tmp_path):
+    """demo_login_v2.html'de düğmenin kimliği değişmiştir. İzlemek için: AINAN_GOSTER=1"""
+    fixtures = ROOT / "backend" / "tests" / "fixtures"
+    config = replace(load_config(), timeout_ms=1500, healing=True)
+    show = bool(os.getenv("AINAN_GOSTER"))
+
+    def run(page, known, last):
+        case = parse_test(f"""name: İyileştirme
+steps:
+  - {{action: goto, url: "{(fixtures / page).as_uri()}"}}
+  - {{action: fill, target: {{label: Kullanıcı adı}}, value: demo}}
+  - {{action: fill, target: {{label: Şifre}}, value: demo-only-pass}}
+  - {{action: click, target: {{css: "#login-btn"}}}}
+  - {last}
+""", {})
+        results = []
+        with WebRunner(config, tmp_path, known, headless=not show) as runner:
+            passed = run_test(case, runner, results.append)
+            if show:
+                runner.page.wait_for_timeout(3000)
+            return passed, results, runner.learned
+
+    welcome = "{action: assert_visible, target: {text: Hoş geldiniz}}"
+    passed, results, learned = run("demo_login.html", {}, welcome)
+    assert passed and not any(r.healed for r in results)
+
+    passed, results, _ = run("demo_login_v2.html", {}, welcome)  # hatırlanan bilgi yoksa kalır
+    assert not passed
+
+    passed, results, _ = run("demo_login_v2.html", learned, welcome)
+    assert passed and results[3].healed == 'button:text-is("Giriş")'
+
+    old_button = '{action: assert_visible, target: {css: "#login-btn"}}'  # doğrulama iyileştirilmez
+    passed, results, _ = run("demo_login_v2.html", learned, old_button)
+    assert not passed and not results[-1].healed
+
