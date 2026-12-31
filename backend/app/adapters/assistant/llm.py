@@ -1,5 +1,6 @@
 """LLM sağlayıcıları. İş kodu yalnızca `complete(system, user, image=None) -> str` bilir."""
 import base64
+import functools
 import re
 import ssl
 from dataclasses import dataclass
@@ -39,6 +40,43 @@ class LLMProvider(Protocol):
     def complete(self, system: str, user: str, image: bytes | None = None) -> str: ...  # image: PNG
 
 
+# 10 ve daha fazla rakam: kimlik, kart, hesap, telefon. Aradaki boşluk, nokta, tire, eğik çizgi, parantez
+# sayılmaz. İlk seçenek tarihtir (saatiyle); o olduğu gibi gider.
+LONG_NUMBER = re.compile(
+    r"(?<!\d)(?:(?P<date>(?:\d{4}-\d\d-\d\d|\d\d\.\d\d\.\d{4})(?:[ T]\d\d:\d\d(?::\d\d)?)?)(?!\d)"
+    r"|\d(?:[ \xa0\t.()/\u2013-]{0,3}\d){9,}(?!\d))")
+PLACEHOLDER = re.compile(r"(?i)XGIZLI(\d+)X")  # sayfalardaki öğe adlarında geçmeyecek bir yazı
+
+
+def hide_numbers(complete):
+    """Uzun numaralar sağlayıcıya gitmez: yer tutucu gönderilir, yanıtta yerine konur.
+    Görüntü parçasındaki rakamlar gizlenemez."""
+    @functools.wraps(complete)
+    def safe(self, system: str, user: str, image: bytes | None = None) -> str:
+        hidden: list[str] = []
+
+        def mask(found: re.Match) -> str:
+            if found["date"]:
+                return found[0]
+            if found[0] not in hidden:
+                hidden.append(found[0])
+            return f"XGIZLI{hidden.index(found[0]) + 1}X"
+
+        def unmask(found: re.Match) -> str:
+            number = int(found[1])
+            return hidden[number - 1] if 0 < number <= len(hidden) else found[0]
+
+        masked = LONG_NUMBER.sub(mask, user)
+        if hidden:
+            system += "\nXGIZLI1X gibi yazılar gizlenmiş değerlerdir; gerektiğinde harfi harfine kopyala."
+        answer = PLACEHOLDER.sub(unmask, complete(self, system, masked, image))
+        # bozulmuş yer tutucu kaydedilecek teste değer diye yazılmasın
+        if hidden and re.search(r"(?i)gizli\\?[ _-]?\d", answer):
+            raise LLMError("model gizlenen numarayı bozdu; yeniden deneyin")
+        return answer
+    return safe
+
+
 def _b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
@@ -59,6 +97,7 @@ class Claude:
     http: httpx.Client | None = None
     vision: bool = False  # görüntü parçası gönderilebilir mi (yönetici ayarı)
 
+    @hide_numbers
     def complete(self, system: str, user: str, image: bytes | None = None) -> str:
         content = user if not image else [
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": _b64(image)}},
@@ -116,6 +155,7 @@ class _Rest:
 
 
 class Gemini(_Rest):
+    @hide_numbers
     def complete(self, system: str, user: str, image: bytes | None = None) -> str:
         parts = [{"text": user}]
         if image:
@@ -136,6 +176,7 @@ class Gemini(_Rest):
 class OpenAICompatible(_Rest):
     """Qwen (vLLM, Ollama, DashScope uyumlu mod) ve diğer kurum içi modeller."""
 
+    @hide_numbers
     def complete(self, system: str, user: str, image: bytes | None = None) -> str:
         content = user if not image else [
             {"type": "text", "text": user},

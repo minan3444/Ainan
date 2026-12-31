@@ -113,7 +113,7 @@ export function DraftDialog({ environment, projectId, projectNeeded, api, onDraf
           placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
         {projectNeeded && <Alert severity="warning">Proje seçmediniz; sayfa ortamın kendi adresinden okunacak.</Alert>}
-        <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
+        <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. 10 ve daha fazla haneli numaralar gizlenerek gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
         {error}
       </DialogContent>
       <DialogActions>
