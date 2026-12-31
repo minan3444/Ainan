@@ -60,7 +60,7 @@ def test_tracked_text_files_are_utf8():
     broken = []
     for name in listed.stdout.decode().split("\0"):
         path = ROOT / name
-        if name and path.is_file() and path.suffix not in (".png", ".jpg", ".pdf", ".xlsx", ".docx"):
+        if name and path.is_file() and path.suffix not in (".png", ".jpg", ".pdf", ".xlsx", ".docx", ".pptx"):
             try:
                 path.read_bytes().decode("utf-8")
             except UnicodeDecodeError:
