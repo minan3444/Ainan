@@ -163,7 +163,7 @@ async function testsPage() {
     tests: tests.map((t) => ({ ...t, kind: PLATFORMS[t.platform], updated: when(t.updated_at),
       team: teams ? me.teams.find((team) => team.id === t.team_id)?.name || "—" : "" })),
     environments, projects, plans, targets, teamColumn: teams, filters: listFilters, sorting, compare: compareCells,
-    canDesign: can("designer"), canRun: can("runner"),
+    canDesign: can("designer"), canRun: can("runner"), canDelete: can("runner"),
     showBrowser: localStorage.getItem("showBrowser") === "1",
     onShowBrowser: (on) => localStorage.setItem("showBrowser", on ? "1" : "0"),
     onRun: async (body) => {

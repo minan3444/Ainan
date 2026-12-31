@@ -26,7 +26,7 @@ const family = (test) => (["android", "ios"].includes(test.platform) ? "mobile" 
 const lower = (text) => text.toLocaleLowerCase("tr");
 
 export default function TestsPage({ tests, environments, projects, plans, targets, teamColumn, filters, sorting, compare,
-  canDesign, canRun, showBrowser, onShowBrowser, onRun, onCreateSet, onQuickRun, ai, api, readable, refresh }) {
+  canDesign, canRun, canDelete, showBrowser, onShowBrowser, onRun, onCreateSet, onQuickRun, ai, api, readable, refresh }) {
   const [, redraw] = useState(0);
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("");
@@ -79,6 +79,12 @@ export default function TestsPage({ tests, environments, projects, plans, target
   };
   const planned = plans.find((p) => String(p.id) === plan);
   const plannedOn = planned && environments.find((e) => e.id === planned.environment_id);
+  const erase = attempt(async () => {
+    if (!await window.AinanUI.confirm(`Seçilen ${chosen.size} test silinsin mi? Koşum geçmişi ve ekran görüntüleri de silinir; bu işlem geri alınamaz.`)) return;
+    await api("/tests/delete", "POST", { test_ids: [...chosen] });
+    setChosen(new Set());
+    refresh();
+  });
   const every = shown.length > 0 && shown.every((t) => chosen.has(t.id));
 
   return (
@@ -121,6 +127,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
       {chosen.size > 0 && (
         <Paper sx={{ ...bar, p: 1.5 }}>
           <Typography variant="subtitle2">{`${chosen.size} seçili`}</Typography>
+          {canDesign && (<>
           <TextField size="small" value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Set adı (ör. Regresyon)"
             slotProps={{ htmlInput: { "aria-label": "Yeni set adı" } }} />
           <Button variant="outlined" onClick={attempt(() => onCreateSet(setName, [...chosen]))}>Seçilenlerden set oluştur</Button>
@@ -132,6 +139,8 @@ export default function TestsPage({ tests, environments, projects, plans, target
               {plannedOn && <Typography variant="body2" color="text.secondary">{`Planın ortamında koşar: ${plannedOn.name}`}</Typography>}
             </>
           )}
+          </>)}
+          {canDelete && <Button variant="outlined" color="error" sx={{ ml: "auto" }} onClick={erase}>{`Seçilenleri sil (${chosen.size})`}</Button>}
         </Paper>
       )}
       <Paper sx={{ flex: 1, minHeight: 240, display: "flex", flexDirection: "column" }}>
@@ -140,7 +149,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
             <Table size="small" stickyHeader sx={{ "& .MuiTableCell-root:not(.MuiTableCell-paddingCheckbox)": { px: 0.75 } }}>
               <TableHead>
                 <TableRow>
-                  {canDesign && (
+                  {canDelete && (
                     <TableCell padding="checkbox">
                       <Checkbox size="small" checked={every} onChange={(e) => mark(shown.map((t) => t.id), e.target.checked)}
                         slotProps={{ input: { "aria-label": "Görünen testlerin hepsini seç" } }} />
@@ -158,7 +167,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
               <TableBody>
                 {visible.map((t) => (
                   <TableRow key={t.id} hover selected={chosen.has(t.id)}>
-                    {canDesign && (
+                    {canDelete && (
                       <TableCell padding="checkbox">
                         <Checkbox size="small" checked={chosen.has(t.id)} onChange={(e) => mark([t.id], e.target.checked)}
                           slotProps={{ input: { "aria-label": `${t.name} seç` } }} />

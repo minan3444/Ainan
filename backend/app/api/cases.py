@@ -1,4 +1,6 @@
 """Test senaryoları: liste, ayrıntı, kayıt, onay, karantina, YAML dönüşümü."""
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
@@ -6,7 +8,7 @@ from sqlalchemy.orm import selectinload, sessionmaker
 from yaml import YAMLError
 
 from app.adapters.ops.files import Config, load_yaml, to_yaml
-from app.adapters.persistence import repository
+from app.adapters.persistence import repository, retention
 from app.adapters.persistence.db import Test, User
 from app.api.views import approval
 from app.domain.model import test_code
@@ -15,6 +17,10 @@ from app.domain.model import test_code
 class TestSource(BaseModel):
     source: str = Field(max_length=50_000)
     project: str | None = Field(default=None, max_length=100)  # None: değiştirme, "": kaldır
+
+
+class Selection(BaseModel):
+    test_ids: list[int] = Field(min_length=1, max_length=5000)
 
 
 class Approval(BaseModel):
@@ -31,7 +37,7 @@ class Conversion(BaseModel):
     case: dict | None = None
 
 
-def router(db: sessionmaker, require, config: Config) -> APIRouter:
+def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRouter:
     api = APIRouter()
 
     @api.get("/api/tests")
@@ -44,6 +50,16 @@ def router(db: sessionmaker, require, config: Config) -> APIRouter:
                      "updated_at": t.versions[-1].created_at.isoformat() + "Z"}
                     for t in session.scalars(select(Test).options(selectinload(Test.versions))
                                              .order_by(Test.screen, Test.name))]
+
+    @api.post("/api/tests/delete")
+    def delete(body: Selection, user: User = require("runner")):
+        with db.begin() as session:  # sorgu seçili ekiple sınırlıdır
+            found = list(session.scalars(select(Test).where(Test.id.in_(body.test_ids))))
+            if len(found) != len(set(body.test_ids)):
+                raise LookupError("test bulunamadı")
+            runs = retention.delete_tests(session, user.username, found)
+        retention.remove_artifacts(artifacts, runs)
+        return {"deleted": len(found)}
 
     @api.get("/api/tests/{test_id}")
     def test_detail(test_id: int, user: User = require("viewer")):

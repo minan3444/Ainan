@@ -139,7 +139,7 @@ def delete_tests(tag: str | None) -> int:
         old.unlink()
     with db.begin() as session:
         tests = list(session.scalars(select(Test).where(Test.id.in_(found))))
-        runs = retention.delete_tests(session, f"cli:{getpass.getuser()}", tests)
+        runs = retention.delete_tests(session, f"cli:{getpass.getuser()}", tests, stopped=True)
     retention.remove_artifacts(common.ROOT / "artifacts", runs)
     print(f"Silindi: {len(found)} test, {len(runs)} koşum.")
     return 0

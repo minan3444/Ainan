@@ -45,13 +45,13 @@ def delete_runs(session: Session, actor: str, runs: list[Run]) -> None:
             session.delete(session.get(Batch, batch_id))
 
 
-def delete_tests(session: Session, actor: str, tests: list[Test]) -> list[str]:
+def delete_tests(session: Session, actor: str, tests: list[Test], stopped: bool = False) -> list[str]:
     """Testleri sürümleri ve koşumlarıyla siler, setlerden çıkarır; görüntüsü silinecek koşumları döner.
-    Sunucu kapalıyken çalışır: yarıda kalmış "sürüyor" koşumlar da silinir."""
+    stopped: sunucu kapalı, yarıda kalmış "sürüyor" koşumlar da silinir; değilse süren koşum reddedilir."""
     ids = {test.id for test in tests}
     runs = list(session.scalars(select(Run).join(TestVersion).where(TestVersion.test_id.in_(ids))))
     for run in runs:
-        if run.status in ("running", "cancelling"):
+        if stopped and run.status in ("running", "cancelling"):
             run.status = "cancelled"
     delete_runs(session, actor, runs)
     for suite in session.scalars(select(Suite)):

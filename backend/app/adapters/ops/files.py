@@ -37,6 +37,7 @@ class Config:
     healing: bool = True
     four_eyes: bool = False
     retention_days: int = 0
+    max_request_mb: int = 2  # tek isteğin gövdesi (uzak makine için en az 10)
     quarantine_days: int = 0
     healing_alarm_percent: int = 5
     features: frozenset[str] = frozenset(FEATURES)
@@ -167,6 +168,7 @@ def load_config(path: Path = ROOT / "config" / "tap.yaml") -> Config:
         healing=bool(data.get("healing", True)),
         four_eyes=bool(data.get("four_eyes", False)),
         retention_days=int(data.get("retention_days", 0)),
+        max_request_mb=max(1, int(data.get("max_request_mb", 2))),
         quarantine_days=int(data.get("quarantine_days", 0)),
         healing_alarm_percent=int(data.get("healing_alarm_percent", 5)),
         features=license.enabled(data.get("disabled_features") or [],

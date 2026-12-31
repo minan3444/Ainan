@@ -50,8 +50,12 @@ Copy-Item .env.example .env
 .\tap user yonetici --role admin
 .\tap serve
 # Sunucuyu yeniden başlatmak için: yeniden-baslat.cmd dosyasına çift tıklayın
-`ornekleri-sil-baslat.cmd` yalnız `ornek` etiketli testleri, `hepsini-sil-baslat.cmd` bütün testleri siler (SIL yazılmadan silmez, önce `data/yedek` altına yedek alır), sonra sunucuyu başlatır.
 ```
+
+`ornekleri-sil-baslat.cmd` yalnız `ornek` etiketli testleri, `hepsini-sil-baslat.cmd` bütün testleri siler (SIL yazılmadan silmez, önce `data/yedek` altına yedek alır), sonra sunucuyu başlatır.
+
+Testler ekranında seçilen testler **Seçilenleri sil** ile silinebilir (Koşucu ve üstü; koşum geçmişi de silinir, denetim kaydı kalır). Tek isteğin gövdesi `max_request_mb` (varsayılan 2 MB; uzak makine adresleri en az 10 MB) ile sınırlıdır.
+
 Tarayıcıda `http://127.0.0.1:8000`. Test edilecek adresler `config/tap.yaml` içindeki `allowed_hosts` listesine
 yazılmalıdır; liste varsayılan olarak boştur.
 

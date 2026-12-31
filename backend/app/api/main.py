@@ -16,6 +16,7 @@ from app.adapters.ops.files import Config
 from app.adapters.ops.logs import log
 from app.api import (agents, ai_settings, allowlist, auth, cases, devices, drafting, healing, integrations, manage,
                      monitoring, planning, recording, runs)
+from app.api.throttle import BodyLimit
 from app.api.views import run_summary
 from app.domain.features import blocked
 from tap_sdk import Registry
@@ -37,6 +38,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
         db.configure(info={"four_eyes": True})
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
     config = integrations_store.apply_saved(db, config, vault)
+    app.add_middleware(BodyLimit, limit=config.max_request_mb * 1_000_000)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -79,7 +81,7 @@ def create_app(db: sessionmaker, artifacts: Path, allowed_hosts: list[str],
     app.state.recordings = recording.Store()
     app.include_router(auth.router(db, require, config))
     app.include_router(monitoring.router(db, require, config))
-    app.include_router(cases.router(db, require, config))
+    app.include_router(cases.router(db, require, config, artifacts))
     app.include_router(runs.router(db, require, config, artifacts))
     app.include_router(ai_settings.router(db, require, config, vault, provider))
     app.include_router(recording.router(db, require, config, artifacts, app.state.recordings))

@@ -77,7 +77,8 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
         return cancel(user, select(Run).where(Run.batch_id == batch_id,
                                               Run.status.in_(("queued", "running"))))
 
-    # Silme geri alınamaz; yalnız yönetici yapar ve denetim kaydına yazılır.
+    # Silme geri alınamaz ve denetim kaydına yazılır. Koşum geçmişini yalnız yönetici siler
+    # (test silmek Koşucu ve üstüne açıktır ve o testin geçmişini de götürür; bkz. cases.py).
     def delete_runs(user: User, find) -> dict:
         try:
             with db.begin() as session:
