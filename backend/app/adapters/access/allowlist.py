@@ -8,7 +8,7 @@ import re
 import time
 from urllib.parse import urlsplit
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.adapters.access import audit
@@ -18,6 +18,14 @@ KINDS = ("test", "integration")  # test edilen siteler / Jira, e-posta, LDAP sun
 HOST = re.compile(r"(?=.{1,253}(:|$))[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*(:\d{1,5})?")
 CACHE_SECONDS = 3
 _version = 0  # bu süreçte yapılan değişiklik önbelleği hemen düşürür
+
+
+def _changed_after_commit(db: Session) -> None:
+    """Önbellek kayıt KESİNLEŞİNCE düşer; önce düşerse araya giren okuma eski listeyi saklar."""
+    def bump(_session):
+        global _version
+        _version += 1
+    event.listen(db, "after_commit", bump, once=True)
 
 
 def normalize(text: str) -> str:
@@ -47,7 +55,6 @@ def normalize(text: str) -> str:
 
 def add(db: Session, actor: str, kind: str, text: str) -> int:
     """Her satır: adres [açıklama]. Biri geçersizse hiçbiri eklenmez. Eklenen sayısı döner."""
-    global _version
     if kind not in KINDS:
         raise ValueError("bilinmeyen liste")
     wanted = {}
@@ -61,20 +68,35 @@ def add(db: Session, actor: str, kind: str, text: str) -> int:
     for host, note in new.items():
         db.add(AllowedHost(host=host, kind=kind, note=note, added_by=actor))
         audit.record(db, actor, "allowlist.added", host=host, kind=kind)
+    _changed_after_commit(db)
     db.flush()
-    _version += 1
     return len(new)
 
 
+def update(db: Session, actor: str, key: int, kind: str, address: str, note: str) -> None:
+    row = db.get(AllowedHost, key)
+    if not row:
+        raise LookupError("kayıt bulunamadı")
+    if kind not in KINDS:
+        raise ValueError("bilinmeyen liste")
+    host = normalize(address)
+    if db.scalar(select(AllowedHost.id).where(AllowedHost.host == host, AllowedHost.kind == kind,
+                                              AllowedHost.id != key)):
+        raise ValueError("bu adres bu türde zaten listede")
+    audit.record(db, actor, "allowlist.updated", host=host, kind=kind, old_host=row.host, old_kind=row.kind)
+    row.host, row.kind, row.note = host, kind, note.strip()[:200]
+    _changed_after_commit(db)
+    db.flush()
+
+
 def remove(db: Session, actor: str, key: int) -> None:
-    global _version
     row = db.get(AllowedHost, key)
     if not row:
         raise LookupError("kayıt bulunamadı")
     audit.record(db, actor, "allowlist.removed", host=row.host, kind=row.kind)
     db.delete(row)
+    _changed_after_commit(db)
     db.flush()
-    _version += 1
 
 
 def reader(sessions: sessionmaker, kind: str):

@@ -16,6 +16,12 @@ class Addresses(BaseModel):
     text: str = Field(max_length=20_000)
 
 
+class Address(BaseModel):
+    kind: str = Field(max_length=16)
+    host: str = Field(max_length=2_000)
+    note: str = Field(default="", max_length=200)
+
+
 def router(db: sessionmaker, require: Callable, config: Config) -> APIRouter:
     routes = APIRouter(prefix="/api/allowlist")
     base_hosts = getattr(config.policy, "base_hosts", config.policy.hosts)
@@ -44,6 +50,16 @@ def router(db: sessionmaker, require: Callable, config: Config) -> APIRouter:
                 return {"added": allowlist.add(session, user.username, body.kind, body.text)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
+
+    @routes.put("/{key}")
+    def change(key: int, body: Address, user: User = require("admin")):
+        editable()
+        try:
+            with db.begin() as session:
+                allowlist.update(session, user.username, key, body.kind, body.host, body.note)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return {"ok": True}
 
     @routes.delete("/{key}")
     def remove(key: int, user: User = require("admin")):

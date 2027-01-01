@@ -109,3 +109,14 @@ def test_suites_and_plans_can_be_deleted_within_the_team(teams):
     assert api.get("/api/suites").json() == [] and api.get("/api/plans").json() == []
     assert [b["id"] for b in api.get("/api/batches").json()] == [mine["batch"]]  # geçmiş kalır
     assert api.get("/api/tests").json()[0]["team_id"] == mine["team"]
+
+
+def test_all_teams_view_takes_the_team_from_the_chosen_project(teams, app):  # noqa: F811
+    admin, made = teams
+    body = {"source": SOURCE, "project": "Yalnız Kredide"}
+    assert made["kredi"]["api"].post("/api/tests", json=body).status_code == 201  # proje Kredi ekibinde açılır
+    saved = admin.post("/api/tests", json=body)  # "Tüm ekiplerim": ekip seçilmemiş
+    assert saved.status_code == 201
+    assert made["kredi"]["api"].get(f"/api/tests/{saved.json()['id']}").status_code == 200
+    assert made["kart"]["api"].get(f"/api/tests/{saved.json()['id']}").status_code == 404
+    assert admin.post("/api/tests", json={"source": SOURCE}).status_code == 422  # proje de yoksa ekip sorulur

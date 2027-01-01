@@ -7,7 +7,7 @@ import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, DataTable, FormPanel, Header, bar, useAttempt } from "../../components/ui.jsx";
+import { Choice, DataTable, FormPanel, Header, Input, bar, useAttempt } from "../../components/ui.jsx";
 import { Message } from "../../components/messages.jsx";
 
 const STATES = { ready: ["Hazır", "success"], busy: ["Dolu", "warning"], offline: ["Kapalı", "error"], disabled: ["Devre dışı", "default"] };
@@ -70,13 +70,11 @@ export default function DevicesPage({ devices, sorting, compare, onSave, onTest,
 
   return (
     <>
-      <Header title="Cihazlar">{editing && <Button variant="outlined" onClick={() => { setEditing(null); setForm(EMPTY); }}>Yeni cihaz</Button>}</Header>
-      {error}
-      {info && <Message key={info} text={info} />}
-      <FormPanel title={editing ? `Cihazı düzenle: ${editing.name}` : "Yeni cihaz"}
-        submit={<Button variant="contained" disabled={!form.name.trim()} onClick={attempt(() => onSave(editing?.id, form))}>Cihazı kaydet</Button>}>
-        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" } }}>
-          <TextField size="small" label="Cihaz adı" placeholder="ör. Pixel 8 emülatör" value={form.name} onChange={(e) => set("name")(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+      <Header title="Cihazlar">
+      <FormPanel add="Yeni cihaz" title={`Cihazı düzenle: ${editing?.name}`} editing={editing} onClose={() => { setEditing(null); setForm(EMPTY); }} width={560}
+        label="Cihazı kaydet" onSave={attempt(() => onSave(editing?.id, form))}>
+        <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "1fr" }}>
+          <Input required label="Cihaz adı" placeholder="ör. Pixel 8 emülatör" value={form.name} onChange={set("name")} />
           <Choice visible label="Platform" value={form.platform} onChange={set("platform")} options={Object.entries(PLATFORMS)} />
           {FIELDS.map(([key, label, hint]) => (
             <TextField key={key} size="small" label={label} placeholder={hint} value={form[key]} onChange={(e) => set(key)(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
@@ -87,6 +85,9 @@ export default function DevicesPage({ devices, sorting, compare, onSave, onTest,
           {tick("active", "Etkin", "Etkin")}
         </Box>
       </FormPanel>
+      </Header>
+      {error}
+      {info && <Message key={info} text={info} />}
       <Paper sx={paper}>
         {devices.length ? <DataTable id="devices" columns={["Cihaz", "Platform", "Durum", "Appium adresi"]} rows={rows} actions sorting={sorting} compare={compare} /> : <Steps />}
         <Typography variant="body2" color="text.secondary">"Hazır": Appium yanıt veriyor. Cihazın gerçekten bağlı olduğunu "Bağlantıyı dene" doğrular.</Typography>

@@ -32,7 +32,7 @@ def save_test(db: Session, source: str, actor: str, test_id: int | None = None,
     current = db.get(Test, test_id) if test_id is not None else None
     if test_id is not None and not current:
         raise LookupError("test bulunamadı")
-    team = current.project_id if current else library.new_item_team(db)
+    team = current.project_id if current else library.project_team(db, project)
     blocks = library.block_steps(db, team)
     filled = library.with_table(db, source, team)
     used = str(expand(load_yaml(filled), blocks))

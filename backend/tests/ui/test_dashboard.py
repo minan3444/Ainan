@@ -80,11 +80,13 @@ def test_user_journey(server, monkeypatch):
         expect(page.locator(".steps li")).to_have_count(5)
         assert page.locator("main img").count() == 0  # test adı HTML olarak işlenmedi
         page.get_by_role("link", name="Setler").click()
+        page.get_by_role("button", name="Yeni set", exact=True).click()
         page.get_by_label("Set adı").fill("Duman seti")
         page.locator(".checklist input").first.check()
         page.get_by_role("button", name="Seti kaydet").click()
         expect(page.get_by_role("link", name="Duman seti")).to_be_visible()
         page.get_by_role("link", name="Planlar").click()
+        page.get_by_role("button", name="Yeni plan", exact=True).click()
         page.get_by_label("Plan adı").fill("Gece planı")
         page.locator(".checklist input").first.check()
         page.get_by_role("button", name="Planı kaydet").click()
@@ -92,6 +94,7 @@ def test_user_journey(server, monkeypatch):
         expect(page.get_by_text("1 geçti")).to_be_visible(timeout=20000)
         # YAML bilmeden: blok yaz, form ile senaryo kur, çalıştır
         page.get_by_role("link", name="Ortak adımlar").click()
+        page.get_by_role("button", name="Yeni blok", exact=True).click()
         page.get_by_label("Blok adı").fill("Sayfayı aç")
         page.get_by_role("button", name="+ Adım ekle").click()
         page.get_by_label("Eylem 1").select_option("goto")

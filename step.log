@@ -180,3 +180,7 @@
 [01.01] 176 Onayda icerik parmak izi: inceledikten sonra veri tablosu veya ortak blok degisirse onay reddedilir; ayni blogu iki kez kullanan test onaydan sonra kosmuyordu, duzeltildi; F-190 | onay testleri gecti, tam paket calistirildi
 [01.01] 177 Çift onay: testin adım bloğunu en son kaydeden kişi o testi onaylayamaz (migration 0038) | test_governance
 [01.01] 178 Giris ekraninda "Beni hatirla" (kullanici adi dolu gelir, oturum en cok 8 saat; parola saklanmaz); yonetici Ayarlar > Giris ekrani bolumunden kapatabilir (migration 0039) | test_accounts, test_recording_ui
+[01.01] 179 Izin verilen siteler ekrani yeniden tasarlandi (ozet sayilar, Adres Ekle dugmesi, sag panel, zorunlu alanlar, duzenleme, silme onayi); PUT /api/allowlist/{id} | test_allowlist, test_recording_ui
+[01.01] 180 Ayarlar menusunde "Yonetim" basligi kaldirildi | ekran testleri
+[01.01] 181 Tum sayfalarda ekle dugmesi ve sag panel; zorunlu alanlar yildizli, bos gonderilince kizarir; Tum ekiplerim gorunumunde test, secilen projenin ekibine kaydedilir | ekran ve ekip testleri
+[01.01] 182 Projeler sekmesi icin ekran testi eklendi | ekran testi

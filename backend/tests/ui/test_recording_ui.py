@@ -15,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 from app.adapters.persistence import inventory
 from app.adapters.running import agent as agent_client, devices, recorder
 from app.adapters.running.worker import run_one
+from app.adapters.access.vault import Vault
 from app.adapters.ops.config import load_config
 from app.adapters.ops.files import parse_test
 from app.adapters.running.mobile_recorder import elements, target_at
@@ -253,6 +254,7 @@ def test_devices_screen_in_the_browser(app):  # noqa: F811
         expect(page.get_by_text("[object")).to_have_count(0)
         page.get_by_role("link", name="Cihazlar").click()
         expect(page.get_by_text("Henüz cihaz yok.")).to_be_visible()
+        page.get_by_role("button", name="Yeni cihaz", exact=True).click()
         page.get_by_label("Cihaz adı").fill("Pixel emülatör")
         page.get_by_label("Appium adresi").fill("http://127.0.0.1:9")
         page.get_by_role("button", name="Cihazı kaydet").click()
@@ -315,9 +317,11 @@ def test_plan_form_opens_fully_on_a_phone(app):  # noqa: F811
     with signed_in_browser(app) as page:
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(page.url.split("#")[0] + "#/plans")
-        form = page.locator(".form-body")
-        form.wait_for()
-        assert form.evaluate("f => f.scrollHeight - f.clientHeight") == 0  # iç kaydırma yok, sayfa kayar
+        page.get_by_role("button", name="Yeni plan").click()
+        save = page.get_by_role("button", name="Planı kaydet")
+        expect(save).to_be_in_viewport()  # panel ekrana sığar, kaydet düğmesi hep görünür
+        assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Vazgeç").click()
         page.evaluate("() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight }")
         box = page.get_by_role("tab", name="Son toplu koşumlar").bounding_box()
         assert box["y"] + box["height"] <= 844
@@ -384,3 +388,38 @@ def test_remember_me_and_admin_switch(app):  # noqa: F811
         sign_out()
         expect(page.get_by_label("Beni hatırla")).to_have_count(0)
         expect(page.get_by_placeholder("Kullanıcı adı")).to_have_value("")
+
+
+def test_allowed_sites_add_edit_and_delete(db, tmp_path):  # noqa: F811
+    config = dataclasses.replace(load_config(), allowlist_editable=True)  # yerel ayardan bağımsız
+    with signed_in_browser(create_app(db, tmp_path / "art", ["testserver"], config, Vault(tmp_path / "k"))) as page:
+        page.goto(page.url.split("#")[0] + "#/settings/allowlist")
+        page.get_by_role("button", name="Adres Ekle").click()
+        save = page.get_by_role("button", name="Adres ekle", exact=True)
+        save.click()  # iki zorunlu alan da boş
+        address, kind = page.get_by_role("textbox", name="Adres", exact=True), page.get_by_role("combobox", name="Tür")
+        expect(page.get_by_text("Adres zorunludur.")).to_be_visible()
+        expect(page.get_by_text("Tür seçin.")).to_be_visible()
+        expect(address).to_have_attribute("aria-invalid", "true")
+        address.fill("*")
+        kind.click()
+        page.get_by_role("option", name="Test edilen site").click()
+        save.click()
+        expect(page.get_by_text("geçersiz adres")).to_be_visible()  # hata panelde, panel açık kalır
+        address.fill("bir.kurum.local")
+        page.get_by_label("Açıklama").fill("Kredi test ortamı")
+        save.click()
+        page.get_by_text("Adres eklendi").wait_for()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("cell", name="Kredi test ortamı")).to_be_visible()
+        page.get_by_role("button", name="bir.kurum.local düzenle").click()
+        address.fill("https://uc.kurum.local/x")
+        page.get_by_role("button", name="Değişikliği kaydet").click()
+        page.get_by_text("Adres güncellendi").wait_for()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("cell", name="uc.kurum.local", exact=True)).to_be_visible()
+        page.get_by_role("button", name="uc.kurum.local sil").click()
+        page.get_by_role("button", name="Evet").click()
+        page.get_by_text("uc.kurum.local silindi").wait_for()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("cell", name="uc.kurum.local", exact=True)).to_have_count(0)

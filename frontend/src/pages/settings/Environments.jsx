@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Muted } from "../../components/sections.jsx";
 import { Choice } from "../../components/ui.jsx";
 import { confirm } from "../../lib/dialogs.jsx";
-import { Input, rowActions, Editor, Edit, Remove, Listing } from "./common.jsx";
+import { Input, rowActions, SectionHead, Editor, Edit, Remove, Listing } from "./common.jsx";
 
 const BROWSERS = [["", "Varsayılan"], ["chrome", "Chrome"], ["msedge", "Edge"], ["chromium", "Chromium (makine ayarı)"], ["firefox", "Firefox"], ["webkit", "Safari (WebKit)"]];
 
@@ -32,13 +32,15 @@ export default function Environments({ environments, api, act, refresh, sorting,
   }));
   return (
     <>
-      <Editor title={editing ? `Ortamı düzenle: ${editing.name}` : "Yeni ortam"} editing={editing} onCancel={() => pick(null)}
-        label={editing ? "Kaydet" : "Ortam ekle"} ready={name.trim() && url.trim()} onSave={save}>
-        <Input label="Ortam adı" placeholder="ör. Krediler Test" value={name} onChange={setName} disabled={Boolean(editing)} />
-        <Input label="Başlangıç adresi" placeholder="https://uygulama.kurum.local" value={url} onChange={setUrl} />
+      <SectionHead title="Ortamlar" description="Testlerin koşacağı adresleri yönetin.">
+      <Editor add="Yeni ortam" title={`Ortamı düzenle: ${editing?.name}`} editing={editing} onClose={() => pick(null)}
+        label={editing ? "Kaydet" : "Ortam ekle"} onSave={save}>
+        <Input required label="Ortam adı" placeholder="ör. Krediler Test" value={name} onChange={setName} disabled={Boolean(editing)} />
+        <Input required label="Başlangıç adresi" placeholder="https://uygulama.kurum.local" value={url} onChange={setUrl} />
         <Choice visible label="Tarayıcı" value={browser} onChange={setBrowser} options={BROWSERS} />
       </Editor>
-      <Listing title="Ortamlar" id="environments" columns={["Ortam", "Başlangıç adresi", "Tarayıcı"]} rows={rows} sorting={sorting} compare={compare} empty="Ortam yok."
+      </SectionHead>
+      <Listing id="environments" columns={["Ortam", "Başlangıç adresi", "Tarayıcı"]} rows={rows} sorting={sorting} compare={compare} empty="Ortam yok."
         hint={<Muted>Testlerin bu adrese gidebilmesi için sunucusu ayrıca izinli olmalıdır: <Link href="#/settings/allowlist">İzin verilen siteler</Link>.</Muted>} />
     </>
   );

@@ -102,8 +102,10 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_label("Proje süzgeci").select_option(label="Kredi")
         expect(page.get_by_text("1 / 2 test")).to_be_visible()
         page.get_by_role("link", name="Projeler").click()
-        expect(page.get_by_role("button", name="Projeyi kaydet")).to_be_disabled()
-        page.get_by_label("Proje adı", exact=True).fill("Döviz")
+        page.get_by_role("button", name="Yeni proje").click()
+        page.get_by_role("button", name="Projeyi kaydet").click()  # boş gönderilen zorunlu alan kızarır
+        expect(page.get_by_label("Proje adı")).to_have_attribute("aria-invalid", "true")
+        page.get_by_label("Proje adı").fill("Döviz")
         expect(page.get_by_label("Ekip", exact=True)).not_to_have_value("")
         for number, screen in enumerate(("Kur", "Çevirici"), 1):
             page.get_by_role("button", name="+ Ekran ekle").click()
@@ -128,25 +130,18 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_role("link", name="Setler").click()
         page.get_by_role("button", name="Evet").click()  # kaydedilmemiş yeni testten çıkılıyor
         # sayfa kaymaz, paneller kendi içinde kayar
-        for link, button in (("Setler", "Seti kaydet"), ("Planlar", "Planı kaydet"), ("Projeler", "Projeyi kaydet")):
+        for link, button in (("Setler", "Yeni set"), ("Planlar", "Yeni plan"), ("Projeler", "Yeni proje")):
             page.get_by_role("link", name=link).click()
             # her sayfanın kendi butonu beklenir: ".split" eski sayfada da görünür, geç gelen çizim yazılanı silerdi
             expect(page.get_by_role("button", name=button)).to_be_visible()
             assert page.locator("main").evaluate("m => m.scrollHeight <= m.clientHeight + 1"), link
         page.get_by_role("link", name="Setler").click()
-        save = page.get_by_role("button", name="Seti kaydet")
-        expect(save).to_be_disabled()
-        page.get_by_label("Set adı").fill("Gece")
-        expect(save).to_be_enabled()
-        page.get_by_role("link", name="Planlar").click()
-        save = page.get_by_role("button", name="Planı kaydet")
-        expect(save).to_be_disabled()
-        page.get_by_label("Plan adı").fill("Gece")
-        expect(save).to_be_enabled()
-        page.get_by_label("Plan adı").fill("")
-        expect(save).to_be_disabled()  # eski haline dönünce yine pasif
-        page.get_by_label("Cmt").check()
-        expect(save).to_be_enabled()
+        for link, add, save_name, name_label in (("Setler", "Yeni set", "Seti kaydet", "Set adı"), ("Planlar", "Yeni plan", "Planı kaydet", "Plan adı")):
+            page.get_by_role("link", name=link).click()
+            page.get_by_role("button", name=add).click()
+            page.get_by_role("button", name=save_name).click()  # boş gönderilen zorunlu alan kızarır, panel açık kalır
+            expect(page.get_by_label(name_label)).to_have_attribute("aria-invalid", "true")
+            page.get_by_role("button", name="Vazgeç").click()
         page.get_by_role("link", name="Ayarlar").click()
         page.get_by_role("link", name="Görünüm").click()
         page.get_by_label("Aydınlık tema").check()
@@ -293,18 +288,23 @@ def test_dark_theme_survives_reload_and_messages_are_popups(server, db):  # noqa
         page.get_by_role("link", name="Projeler").click()
         page.evaluate("localStorage.setItem('theme', 'dark')")
         page.reload()
-        name = page.get_by_label("Proje adı", exact=True)
+        page.get_by_role("button", name="Yeni proje", exact=True).click()
+        name = page.get_by_label("Proje adı")
         assert name.evaluate("e => getComputedStyle(e).color").startswith("rgb(255")  # yazı açık renk
+        page.get_by_role("button", name="Vazgeç").click()
+        page.get_by_role("button", name="Yeni proje", exact=True).click()
         name.fill("Döviz")
         page.get_by_role("button", name="Projeyi kaydet").click()
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()
         page.screenshot(path=os.environ.get("SHOT", os.devnull), type="png")
+        page.get_by_role("button", name="Yeni proje", exact=True).click()
         name.fill("Döviz")
         page.get_by_role("button", name="Projeyi kaydet").click()
         message = page.get_by_role("dialog")
         expect(message).to_contain_text("bu ad zaten kullanılıyor")
         expect(message).to_contain_text("Kontrol edin")
         message.get_by_role("button", name="Tamam").click()
+        page.get_by_role("button", name="Vazgeç").click()  # hata varken panel açık kalır
         expect(page.get_by_role("dialog")).to_have_count(0)
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
@@ -354,7 +354,8 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         page.get_by_placeholder("Parola").fill(PASSWORD)
         page.get_by_role("button", name="Giriş yap").click()
         page.get_by_role("link", name="Projeler").click()
-        page.get_by_label("Proje adı", exact=True).fill("Kredi")
+        page.get_by_role("button", name="Yeni proje", exact=True).click()
+        page.get_by_label("Proje adı").fill("Kredi")
         page.get_by_role("button", name="+ Ekran ekle").click()
         page.get_by_label("Ekran 1", exact=True).fill("Taksit")
         page.get_by_role("button", name="+ Adres ekle").click()
@@ -465,8 +466,8 @@ def test_database_settings_and_query_step(server, db, tmp_path):  # noqa: F811
         page.get_by_role("button", name="Tamam").click()
         page.get_by_role("button", name="2. Bağlantı ekle").click()
         page.get_by_label("Bağlantı adı").fill("Kredi Test")
-        page.get_by_label("Sunucu", exact=True).fill("dbtest.kurum.local")
-        page.get_by_label("Veritabanı", exact=True).fill("kredi")
+        page.get_by_role("textbox", name="Sunucu", exact=True).fill("dbtest.kurum.local")
+        page.get_by_role("textbox", name="Veritabanı", exact=True).fill("kredi")
         page.get_by_label("Veritabanı kullanıcısı", exact=True).select_option(label="Test okuyucu")
         page.screenshot(path=shots / "2-baglanti.png")
         page.get_by_role("button", name="Bağlantı ekle", exact=True).click()

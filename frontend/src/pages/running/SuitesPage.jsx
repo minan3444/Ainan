@@ -1,10 +1,9 @@
 import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Box } from "@mui/material";
-import { bar, BrowserChoice, Checklist, Choice, DataTable, FormPanel, Header, ListPanel, unique, useAttempt, useProjectFilter } from "../../components/ui.jsx";
+import { bar, BrowserChoice, Checklist, Choice, DataTable, FormPanel, Header, Input, ListPanel, unique, useAttempt, useProjectFilter } from "../../components/ui.jsx";
 
 export default function SuitesPage({ suites, tests, environments, projects, targets, current, teamColumn, filters, sorting, compare,
   canDesign, canRun, onSave, onRun, onRemove }) {
@@ -29,6 +28,10 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
   };
   const [initial] = useState(() => JSON.stringify(body));
   const [error, attempt] = useAttempt();
+  const close = () => {
+    if (current) { location.hash = "#/suites"; return; }
+    setName(""); setScreen(""); setTag(""); setPicks([]); setProduct(null);
+  };
   const by = useProjectFilter(filters, projects, suites);
 
   const rows = suites.filter(by.matches).map((s) => ({
@@ -55,15 +58,12 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
         <Typography variant="body2" color="text.secondary">Makine</Typography>
         <Choice label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />
         <BrowserChoice value={browser} onChange={setBrowser} />
-        {current && <Button variant="outlined" href="#/suites">Yeni set</Button>}
-      </Header>
-      {error}
-      {canDesign && (
-        <FormPanel title={current ? `Seti düzenle: ${current.name}` : "Yeni set"}
-          submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Seti kaydet</Button>}>
+        {canDesign && (
+        <FormPanel add="Yeni set" title={`Seti düzenle: ${current?.name}`} editing={current} onClose={close} width={760} noEnter
+          label="Seti kaydet" changed={JSON.stringify(body) !== initial} onSave={attempt(() => onSave(body))}>
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <TextField size="small" label="Set adı" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input required label="Set adı" value={name} onChange={setName} />
               <Choice visible label="Ekrandaki tüm testler" value={key(product, screen)} onChange={pickRule} empty="—"
                 options={[...rules].sort((a, b) => a[1].localeCompare(b[1], "tr"))} />
               <Choice visible label="Etiketi taşıyan testler" value={tag} onChange={setTag} empty="—" options={unique(tests.flatMap((t) => t.tags)).map((t) => [t, t])} />
@@ -75,7 +75,9 @@ export default function SuitesPage({ suites, tests, environments, projects, targ
             </Box>
           </Box>
         </FormPanel>
-      )}
+        )}
+      </Header>
+      {error}
       <ListPanel>
         <Box sx={bar}>{by.controls}</Box>
         <DataTable id="suites" columns={["Set", ...(teamColumn ? ["Ekip"] : []), "Kural", "Test"]} rows={rows} actions

@@ -1,0 +1,62 @@
+"""Projeler sekmesi: sağ panelden ekleme, zorunlu alan, düzenleme, arama, silme."""
+from playwright.sync_api import expect
+
+from test_platform import app, db  # noqa: F401  (fixtures)
+from test_recording_ui import signed_in_browser
+
+
+def test_projects_add_edit_search_and_delete(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Projeler").click()
+        add = page.get_by_role("button", name="Yeni proje", exact=True)
+        save = page.get_by_role("button", name="Projeyi kaydet")
+        name = page.get_by_label("Proje adı")
+        expect(save).to_have_count(0)  # panel kendiliğinden açılmaz
+
+        add.click()
+        name.fill("   ")  # yalnız boşluk da boş sayılır
+        save.click()
+        expect(name).to_have_attribute("aria-invalid", "true")
+        expect(page.get_by_text("Bu alan zorunludur.")).to_have_count(1)
+        name.fill("Vazgeçilen")
+        page.mouse.click(10, 400)  # panelin dışı: yazılan kaybolmaz
+        page.keyboard.press("Escape")
+        expect(name).to_have_value("Vazgeçilen")
+        page.get_by_role("button", name="Vazgeç").click()
+        expect(save).to_have_count(0)
+
+        add.click()
+        expect(name).to_have_value("")
+        name.fill("Kredi")
+        page.get_by_role("button", name="+ Ekran ekle").click()
+        page.get_by_label("Ekran 1", exact=True).fill("Taksit")
+        name.press("Enter")  # Enter da kaydeder
+        expect(save).to_have_count(0)
+        expect(page.get_by_role("link", name="Kredi", exact=True)).to_be_visible()
+
+        add.click()
+        name.fill("Kredi")
+        save.click()
+        message = page.get_by_role("dialog").filter(has_text="zaten kullanılıyor")
+        expect(message).to_be_visible()
+        message.get_by_role("button", name="Tamam").click()
+        expect(name).to_have_value("Kredi")  # hatada panel açık kalır
+        page.get_by_role("button", name="Kapat").click()
+
+        page.get_by_role("button", name="Düzenle").click()
+        expect(page.get_by_role("heading", name="Projeyi düzenle: Kredi")).to_be_visible()
+        expect(save).to_be_disabled()  # değişiklik yok
+        name.fill("Bireysel Kredi")
+        save.click()
+        expect(save).to_have_count(0)
+        expect(page.get_by_role("link", name="Bireysel Kredi")).to_be_visible()
+
+        page.get_by_label("Proje ara").fill("taksit")  # ekran adıyla da bulunur
+        expect(page.locator("tbody tr")).to_have_count(1)
+        page.get_by_label("Proje ara").fill("yok")
+        expect(page.get_by_text("Proje bulunamadı.")).to_be_visible()
+        page.get_by_label("Proje ara").fill("")
+
+        page.get_by_role("button", name="Sil", exact=True).click()
+        page.get_by_role("button", name="Evet").click()
+        expect(page.get_by_text("Proje bulunamadı.")).to_be_visible()

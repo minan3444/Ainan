@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Muted } from "../../components/sections.jsx";
 import { Choice } from "../../components/ui.jsx";
 import { confirm } from "../../lib/dialogs.jsx";
-import { Input, rowActions, useList, Editor, Edit, Remove, Listing } from "./common.jsx";
+import { Input, rowActions, useList, SectionHead, Editor, Edit, Remove, Listing } from "./common.jsx";
 
 // 10'larca bağlantı, birkaç kullanıcı: parola bir kez kullanıcıya girilir, bağlantılar onu seçer.
 const DB_KINDS = { mssql: "SQL Server", postgresql: "PostgreSQL" };
@@ -71,20 +71,21 @@ export default function Databases({ "data-sources": initial, teams, api, act, so
 
   return (
     <>
-      <Editor title={account ? `Veritabanı kullanıcısını düzenle: ${account.name}` : "1. Veritabanı kullanıcısı ekle"} editing={account} onCancel={() => pickUser(null)}
-        label={account ? "Kullanıcıyı kaydet" : "Veritabanı kullanıcısı ekle"} ready={user.name.trim() && user.username.trim() && (account || user.password)} onSave={saveUser}>
-        <Input label="Kullanıcı tanım adı" placeholder="ör. Test okuyucu" value={user.name} onChange={setField("name")} autoComplete="off" />
-        <Input label="Veritabanı kullanıcı adı" value={user.username} onChange={setField("username")} autoComplete="off" />
-        <Input label={account ? "Veritabanı parolası (boş: değişmez)" : "Veritabanı parolası"} type="password" autoComplete="new-password" value={user.password} onChange={setField("password")} />
+      <SectionHead title="Veritabanları" description="Önce veritabanı kullanıcısını, sonra bağlantıyı ekleyin.">
+      <Editor add="1. Veritabanı kullanıcısı ekle" title={`Veritabanı kullanıcısını düzenle: ${account?.name}`} editing={account} onClose={() => pickUser(null)}
+        label={account ? "Kullanıcıyı kaydet" : "Veritabanı kullanıcısı ekle"} onSave={saveUser}>
+        <Input required label="Kullanıcı tanım adı" placeholder="ör. Test okuyucu" value={user.name} onChange={setField("name")} autoComplete="off" />
+        <Input required label="Veritabanı kullanıcı adı" value={user.username} onChange={setField("username")} autoComplete="off" />
+        <Input required={!account} label={account ? "Veritabanı parolası (boş: değişmez)" : "Veritabanı parolası"} type="password" autoComplete="new-password" value={user.password} onChange={setField("password")} />
         <Box sx={{ flexBasis: "100%" }}><Muted>Yalnız okuma yetkisi olan bir kullanıcı verin. Parola şifreli saklanır ve bir daha gösterilmez.</Muted></Box>
       </Editor>
-      <Editor title={editing ? `Bağlantıyı düzenle: ${editing.name}` : "2. Bağlantı ekle"} editing={editing} onCancel={() => pick(null)}
-        label={editing ? "Bağlantıyı kaydet" : "Bağlantı ekle"} ready={form.name.trim() && form.host.trim() && form.database.trim() && (form.all || form.teams.length)} onSave={save}>
-        <Input label="Bağlantı adı" placeholder="ör. Kredi Test" value={form.name} onChange={set("name")} />
+      <Editor add="2. Bağlantı ekle" title={`Bağlantıyı düzenle: ${editing?.name}`} editing={editing} onClose={() => pick(null)}
+        label={editing ? "Bağlantıyı kaydet" : "Bağlantı ekle"} invalid={!form.all && !form.teams.length ? "En az bir ekip seçin." : null} onSave={save}>
+        <Input required label="Bağlantı adı" placeholder="ör. Kredi Test" value={form.name} onChange={set("name")} />
         <Choice visible label="Tür" value={form.kind} onChange={set("kind")} options={Object.entries(DB_KINDS)} />
-        <Input label="Sunucu" placeholder="ör. dbtest.kurum.local" value={form.host} onChange={set("host")} />
+        <Input required label="Sunucu" placeholder="ör. dbtest.kurum.local" value={form.host} onChange={set("host")} />
         <Input label="Port (isteğe bağlı)" value={form.port} onChange={set("port")} />
-        <Input label="Veritabanı" value={form.database} onChange={set("database")} />
+        <Input required label="Veritabanı" value={form.database} onChange={set("database")} />
         <Choice visible label="Veritabanı kullanıcısı" value={String(form.account_id)} onChange={set("account_id")}
           options={data.accounts.map((a) => [String(a.id), a.name])} empty={form.kind === "mssql" ? "Windows kimliği" : "Seçin"} />
         <FormControlLabel label="Sunucu sertifikasını doğrula" control={<Checkbox size="small" checked={form.verify} onChange={(e) => set("verify")(e.target.checked)} />} />
@@ -96,6 +97,7 @@ export default function Databases({ "data-sources": initial, teams, api, act, so
             renderInput={(params) => <TextField {...params} label="Bu bağlantıyı kullanabilecek ekipler" />} />
         )}
       </Editor>
+      </SectionHead>
       <Listing title="Bağlantılar" id="connections" columns={["Bağlantı", "Tür", "Sunucu / veritabanı", "Kullanıcı", "Ekipler"]} rows={connections} sorting={sorting} compare={compare} empty="Bağlantı yok." />
       <Listing title="Veritabanı kullanıcıları" id="db-accounts" columns={["Tanım adı", "Kullanıcı adı"]} rows={users} sorting={sorting} compare={compare} empty="Veritabanı kullanıcısı yok." />
     </>

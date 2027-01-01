@@ -7,7 +7,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { bar, BROWSER_OPTIONS, Checklist, Choice, DataTable, FormPanel, Header, ListPanel, useAttempt, useProjectFilter } from "../../components/ui.jsx";
+import { bar, BROWSER_OPTIONS, Checklist, Choice, DataTable, FormPanel, Header, Input, ListPanel, useAttempt, useProjectFilter } from "../../components/ui.jsx";
 
 const DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const PRIORITIES = [["P1", "P1 · kritik"], ["P2", "P2 · normal"], ["P3", "P3 · düşük"]];
@@ -52,6 +52,11 @@ export default function PlansPage({ plans, suites, environments, batches, projec
     run_time: time, run_days: [...days].sort(), target, browser, priorities: [...wanted].sort().join(",") };
   const [initial] = useState(() => JSON.stringify(body));
   const [error, attempt] = useAttempt();
+  const close = () => {
+    if (current) { location.hash = "#/plans"; return; }
+    setName(""); setPicks([]); setWanted([]); setTarget(""); setTime(""); setBrowser("");
+    setEnvironment(String(environments[0]?.id ?? "")); setDays([0, 1, 2, 3, 4]);
+  };
   const by = useProjectFilter(filters, projects, plans);
   const names = (ids) => suites.filter((s) => ids.includes(s.id)).map((s) => s.name).join(", ");
 
@@ -75,15 +80,14 @@ export default function PlansPage({ plans, suites, environments, batches, projec
 
   return (
     <>
-      <Header title="Planlar">{current && <Button variant="outlined" href="#/plans">Yeni plan</Button>}</Header>
-      {error}
-      {canDesign && (
-        <FormPanel title={current ? `Planı düzenle: ${current.name}` : "Yeni plan"}
-          submit={<Button variant="contained" disabled={JSON.stringify(body) === initial} onClick={attempt(() => onSave(body))}>Planı kaydet</Button>}>
+      <Header title="Planlar">
+        {canDesign && (
+        <FormPanel add="Yeni plan" title={`Planı düzenle: ${current?.name}`} editing={current} onClose={close} width={760} noEnter
+          label="Planı kaydet" invalid={picks.length ? null : "En az bir set seçin."} changed={JSON.stringify(body) !== initial} onSave={attempt(() => onSave(body))}>
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <TextField size="small" label="Plan adı" value={name} onChange={(e) => setName(e.target.value)} />
-              <Choice visible label="Plan ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+              <Input required label="Plan adı" value={name} onChange={setName} />
+              <Choice visible required label="Plan ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
               <Checklist items={suites.map((s) => [s.id, `${s.name} (${s.count} test)`])} chosen={picks} onChange={setPicks} />
               <div>
                 <Typography variant="body2" color="text.secondary">Öncelik (hiçbiri işaretli değilse hepsi koşar)</Typography>
@@ -100,7 +104,9 @@ export default function PlansPage({ plans, suites, environments, batches, projec
             <Preview suites={suites} tests={tests} picks={picks} wanted={wanted} sorting={sorting} compare={compare} />
           </Box>
         </FormPanel>
-      )}
+        )}
+      </Header>
+      {error}
       <ListPanel>
         <Tabs value={history ? 1 : 0} onChange={(_, value) => setHistory(value === 1)} sx={{ borderBottom: 1, borderColor: "divider", minHeight: 40, flex: "none" }}>
           <Tab label="Planlar" />

@@ -6,7 +6,7 @@ import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import { Muted } from "../../components/sections.jsx";
 import { Choice } from "../../components/ui.jsx";
-import { Input, useList, Editor, Edit, Listing } from "./common.jsx";
+import { Input, useList, SectionHead, Editor, Edit, Listing } from "./common.jsx";
 
 const ROLES = [["viewer", "İzleyici"], ["runner", "Koşucu"], ["designer", "Tasarımcı"], ["admin", "Yönetici"]];
 const ROLE_HELP = {
@@ -48,10 +48,11 @@ export default function Users({ users, teams, api, act, sorting, compare }) {
   });
   return (
     <>
-      <Editor title={editing ? `Kullanıcıyı düzenle: ${editing.username}` : "Yeni kullanıcı"} editing={editing} onCancel={() => pick(null)}
-        label={editing ? "Kaydet" : "Kullanıcı ekle"} ready={editing ? changed : form.username.trim() && form.password} onSave={save}>
-        {!editing && <Input label="Yeni kullanıcı adı" value={form.username} onChange={set("username")} autoComplete="off" />}
-        {!ldap && <Input label={editing ? "Yeni parola (boş: değişmez)" : "İlk parola"} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} />}
+      <SectionHead title="Kullanıcılar" description="Kimlerin girebileceğini, rolünü ve ekibini yönetin.">
+      <Editor add="Yeni kullanıcı" title={`Kullanıcıyı düzenle: ${editing?.username}`} editing={editing} onClose={() => pick(null)}
+        label={editing ? "Kaydet" : "Kullanıcı ekle"} changed={Boolean(changed)} onSave={save}>
+        {!editing && <Input required label="Yeni kullanıcı adı" value={form.username} onChange={set("username")} autoComplete="off" />}
+        {!ldap && <Input required={!editing} label={editing ? "Yeni parola (boş: değişmez)" : "İlk parola"} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} />}
         <Choice visible label="Rol" value={form.role} onChange={set("role")} options={ROLES} disabled={ldap} />
         <Autocomplete multiple disableCloseOnSelect size="small" limitTags={4} options={teams} noOptionsText="Ekip yok" disabled={ldap}
           value={teams.filter((t) => form.members.includes(t.id))} getOptionLabel={(t) => t.name} isOptionEqualToValue={(a, b) => a.id === b.id}
@@ -62,7 +63,8 @@ export default function Users({ users, teams, api, act, sorting, compare }) {
           <Muted>{ldap ? "Rol ve ekipler LDAP grubundan gelir." : ROLE_HELP[form.role]}</Muted>
         </Box>
       </Editor>
-      <Listing title="Kullanıcılar" id="users" columns={["Kullanıcı", "Rol", "Ekipler", "Durum"]} rows={rows} sorting={sorting} compare={compare} empty="Kullanıcı yok." />
+      </SectionHead>
+      <Listing id="users" columns={["Kullanıcı", "Rol", "Ekipler", "Durum"]} rows={rows} sorting={sorting} compare={compare} empty="Kullanıcı yok." />
     </>
   );
 }

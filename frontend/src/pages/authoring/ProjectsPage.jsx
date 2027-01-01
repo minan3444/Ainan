@@ -6,7 +6,7 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, DataTable, FormPanel, Header, ListPanel, useAttempt } from "../../components/ui.jsx";
+import { Choice, DataTable, FormPanel, Header, Input, ListPanel, useAttempt } from "../../components/ui.jsx";
 
 const lower = (text) => text.toLocaleLowerCase("tr");
 
@@ -39,10 +39,12 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
   const relink = (index, part) => setLinks(links.map((l, i) => (i === index ? { ...l, ...part } : l)));
   const moved = environments.some((e) => (addresses[e.id] || "").trim() !== (current?.addresses?.[e.id] || ""));
   const changed = moved || name !== (current?.name || "") || names.join("\n") !== (current?.screens || []).join("\n");
-  const ready = changed && name.trim() && (current || chosen);
   const save = attempt(() => onSave({ name, team_id: current ? null : Number(chosen), screens: names, ...(canAdmin && moved ? { addresses } : {}),
     renames: Object.fromEntries(screens.filter((s) => s.old && s.name.trim() && s.name.trim() !== s.old).map((s) => [s.old, s.name.trim()])) }));
-  const enter = (e) => { if (e.key === "Enter" && ready) save(); };
+  const close = () => {
+    if (current) { location.hash = "#/projects"; return; }
+    setName(""); setScreens([]); setLinks([]); setChosen(String(team || ""));
+  };
   const matches = (p) => [p.name, ...p.screens].some((text) => lower(text).includes(lower(search)));
   const rows = projects.filter(matches).map((p) => ({
     key: p.id,
@@ -68,16 +70,15 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
   }));
   return (
     <>
-      <Header title="Projeler">{current && <Button variant="outlined" href="#/projects">Yeni proje</Button>}</Header>
-      {error}
-      {canDesign && (
-        <FormPanel title={current ? `Projeyi düzenle: ${current.name}` : "Yeni proje"}
-          submit={<Button variant="contained" disabled={!ready} onClick={save}>Projeyi kaydet</Button>}>
+      <Header title="Projeler">
+        {canDesign && (
+        <FormPanel add="Yeni proje" title={`Projeyi düzenle: ${current?.name}`} editing={current} onClose={close}
+          label="Projeyi kaydet" changed={changed} onSave={save}>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "flex-start" }}>
-              <Choice label="Ekip" visible value={chosen} onChange={setChosen} disabled={Boolean(current || team)} empty="— ekip seçin —"
+              <Choice label="Ekip" visible required={!current} value={chosen} onChange={setChosen} disabled={Boolean(current || team)} empty="— ekip seçin —"
                 options={teams.map((t) => [String(t.id), t.name])} sx={{ flex: "1 1 180px" }} />
-              <TextField size="small" label="Proje adı" placeholder="ör. Mobil Bankacılık" value={name} onChange={(e) => setName(e.target.value)}
-                onKeyDown={enter} slotProps={{ htmlInput: { maxLength: 100 }, inputLabel: { shrink: true } }} sx={{ flex: "1 1 220px" }} />
+              <Input required label="Proje adı" placeholder="ör. Mobil Bankacılık" value={name} onChange={setName}
+                slotProps={{ htmlInput: { maxLength: 100 } }} sx={{ flex: "1 1 220px" }} />
           </Box>
           {(canAdmin || links.length > 0) && (
             <>
@@ -89,7 +90,7 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
                   <Choice label={`${i + 1}. adresin ortamı`} value={link.env} disabled={!canAdmin} onChange={(env) => relink(i, { env })}
                     options={environments.filter((e) => String(e.id) === link.env || free.includes(e)).map((e) => [String(e.id), e.name])} />
                   <TextField size="small" value={link.url} placeholder="https://" disabled={!canAdmin} sx={{ flex: 1, maxWidth: 520 }}
-                    onChange={(e) => relink(i, { url: e.target.value })} onKeyDown={enter}
+                    onChange={(e) => relink(i, { url: e.target.value })}
                     slotProps={{ htmlInput: { maxLength: 500, "aria-label": `${i + 1}. adres` } }} />
                   {canAdmin && <IconButton size="small" aria-label={`${i + 1}. adresi sil`} onClick={() => setLinks(links.filter((_, n) => n !== i))}>✕</IconButton>}
                 </Box>
@@ -101,15 +102,16 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
             {screens.map((screen, i) => (
               <Box key={i} sx={{ display: "flex", alignItems: "center" }}>
-                <TextField size="small" value={screen.name} placeholder="ör. Kredi Başvurusu" onChange={(e) => edit(i, e.target.value)}
-                  onKeyDown={enter} slotProps={{ htmlInput: { maxLength: 100, "aria-label": `Ekran ${i + 1}` } }} />
+                <TextField size="small" value={screen.name} placeholder="ör. Kredi Başvurusu" onChange={(e) => edit(i, e.target.value)} slotProps={{ htmlInput: { maxLength: 100, "aria-label": `Ekran ${i + 1}` } }} />
                 <IconButton size="small" aria-label={`${i + 1}. ekranı sil`} onClick={() => setScreens(screens.filter((_, n) => n !== i))}>✕</IconButton>
               </Box>
             ))}
             <Button size="small" onClick={() => setScreens([...screens, { old: "", name: "" }])}>+ Ekran ekle</Button>
           </Box>
         </FormPanel>
-      )}
+        )}
+      </Header>
+      {error}
       <ListPanel>
           <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Proje veya ekran adı ile ara"
             slotProps={{ htmlInput: { "aria-label": "Proje ara" } }} />

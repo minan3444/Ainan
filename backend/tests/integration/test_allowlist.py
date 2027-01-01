@@ -114,3 +114,18 @@ def test_jira_cloud_needs_email(db, tmp_path):  # noqa: F811
                           "https://x.atlassian.net", "QA", "t", {"mode": "cloud"})
     with integrations._jira_client("https://x.atlassian.net", "t", {"mode": "cloud", "email": "a@b.co"}) as http:
         assert http.auth is not None and "Authorization" not in http.headers
+
+
+def test_admin_edits_an_address(editable):
+    admin = _client(editable, "admin")
+    admin.post("/api/allowlist", json={"kind": "test", "text": "a.kurum.local\nb.kurum.local"})
+    ids = {i["host"]: i["id"] for i in admin.get("/api/allowlist").json()["items"] if i["id"]}
+    put = lambda host, kind="test", key=ids["a.kurum.local"]: admin.put(
+        f"/api/allowlist/{key}", json={"kind": kind, "host": host, "note": " Kredi "}).status_code
+    assert put("*") == 422 and put("localhost") == 422 and put("b.kurum.local") == 422  # aynı kurallar
+    assert put("c.kurum.local", key=999999) == 404
+    assert _client(editable, "designer").put(f"/api/allowlist/{ids['a.kurum.local']}",
+                                             json={"kind": "test", "host": "x.local"}).status_code == 403
+    assert put("https://Yeni.kurum.local/giris") == 200
+    row = next(i for i in admin.get("/api/allowlist").json()["items"] if i["id"] == ids["a.kurum.local"])
+    assert (row["host"], row["note"], row["added_by"]) == ("yeni.kurum.local", "Kredi", "admin")

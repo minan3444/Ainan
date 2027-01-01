@@ -249,6 +249,15 @@ def delete_product(db: Session, actor: str, product_id: int) -> Product:
     return product
 
 
+def project_team(db: Session, name: str | None) -> int:
+    """Yeni testin ekibi: seçili ekip; "Tüm ekiplerim"de adı yalnız bir ekipte olan projenin ekibi."""
+    if not scope.writing.get() and name and name.strip():
+        teams = db.scalars(select(Product.project_id).where(Product.name == name.strip()).distinct().limit(2)).all()
+        if len(teams) == 1:
+            return teams[0]
+    return new_item_team(db)
+
+
 def assign_product(db: Session, actor: str, test: Test, name: str) -> None:
     """Boş ad bağlantıyı kaldırır; ekipte olmayan ad yeni proje olarak eklenir."""
     name = name.strip()

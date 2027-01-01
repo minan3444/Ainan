@@ -39,6 +39,7 @@ def test_editor_dry_run_and_csv(app, tmp_path):  # noqa: F811
 def test_shared_data_table_screen(app):  # noqa: F811
     with signed_in_browser(app) as page:
         page.get_by_role("link", name="Veri tabloları").click()
+        page.get_by_role("button", name="Yeni tablo", exact=True).click()
         page.get_by_label("Tablo adı").fill("Kullanıcılar")
         page.get_by_label("1. sütun adı").click()
         # Excel'den yapıştırma: sekmeli metin, tıklanan kutudan başlayarak dolar
@@ -58,6 +59,7 @@ def test_shared_data_table_screen(app):  # noqa: F811
         page.get_by_role("button", name="Tabloyu kaydet").click()
         page.get_by_role("link", name="Kullanıcılar").click()
         expect(page.get_by_label("1. satır adı")).to_have_value("zengin müşteri")
+        page.get_by_role("button", name="Vazgeç").click()
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         page.get_by_role("tab", name="Test verisi").click()

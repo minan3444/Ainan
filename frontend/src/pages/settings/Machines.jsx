@@ -5,7 +5,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import { useState } from "react";
 import { Card } from "../../components/sections.jsx";
 import { capabilities, Choice } from "../../components/ui.jsx";
-import { Input, useList, Editor, Edit, Listing } from "./common.jsx";
+import { Input, useList, SectionHead, Editor, Edit, Listing } from "./common.jsx";
 
 const KINDS = { agent: "Koşum makinesi", pipeline: "Pipeline anahtarı" };
 
@@ -53,14 +53,16 @@ export default function Machines({ agents, teams, api, act, sorting, compare }) 
   });
   return (
     <>
-      <Editor title={editing ? `Makineyi düzenle: ${editing.name}` : "Yeni makine veya pipeline anahtarı"} editing={editing} onCancel={() => pick(null)}
-        label={editing ? "Kaydet" : "Anahtar oluştur"} ready={editing || name.trim()} onSave={save}>
+      <SectionHead title="Koşum makineleri" description="Testleri koşan uzak makineler ve pipeline anahtarları.">
+      <Editor add="Yeni makine veya pipeline anahtarı" title={`Makineyi düzenle: ${editing?.name}`} editing={editing} onClose={() => pick(null)}
+        label={editing ? "Kaydet" : "Anahtar oluştur"} onSave={save}>
         {!editing && <Choice visible label="Tür" value={kind} onChange={setKind} options={Object.entries(KINDS)} />}
-        {!editing && <Input label="Makine adı" placeholder="ör. vm01" value={name} onChange={setName} />}
+        {!editing && <Input required label="Makine adı" placeholder="ör. vm01" value={name} onChange={setName} />}
         {agent ? <Input label="Grup (isteğe bağlı)" value={group} onChange={setGroup} />
           : !editing && <Choice visible label="Anahtar ekibi" value={team} onChange={setTeam} options={teams.map((t) => [String(t.id), t.name])} />}
         {editing && <FormControlLabel label="Etkin" control={<Checkbox size="small" checked={active} onChange={(e) => setActive(e.target.checked)} />} />}
       </Editor>
+      </SectionHead>
       {created && (
         <Card title="Yeni anahtar">
           <div role="status">
@@ -69,7 +71,7 @@ export default function Machines({ agents, teams, api, act, sorting, compare }) 
           </div>
         </Card>
       )}
-      <Listing title="Koşum makineleri ve pipeline anahtarları" id="machines" columns={["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin"]}
+      <Listing id="machines" columns={["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin"]}
         rows={rows} sorting={sorting} compare={compare} empty="Henüz uzak makine yok; testler sunucuda koşar." />
     </>
   );

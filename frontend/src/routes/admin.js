@@ -9,8 +9,8 @@ import IntegrationsPage from "../pages/admin/IntegrationsPage.jsx";
 import SettingsPage from "../pages/settings/SettingsPage.jsx";
 import { screen } from "./common.js";
 
-const SECTIONS = [["environments", "Ortamlar", "Yönetim"], ["allowlist", "İzin verilen siteler", "Yönetim"], ["teams", "Ekipler", "Yönetim"],
-  ["databases", "Veritabanları", "Yönetim"], ["users", "Kullanıcılar", "Yönetim"], ["machines", "Koşum makineleri", "Yönetim"], ["login", "Giriş ekranı", "Yönetim"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
+const SECTIONS = [["environments", "Ortamlar"], ["allowlist", "İzin verilen siteler"], ["teams", "Ekipler"],
+  ["databases", "Veritabanları"], ["users", "Kullanıcılar"], ["machines", "Koşum makineleri"], ["login", "Giriş ekranı"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
 const NEEDS = { environments: ["environments"], allowlist: ["allowlist"], teams: ["teams"], users: ["users", "teams"], machines: ["agents", "teams"], databases: ["data-sources", "teams"], login: ["login-options"] };
 
 export async function settings({ id, refresh }) {

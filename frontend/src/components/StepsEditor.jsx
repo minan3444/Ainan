@@ -108,7 +108,7 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replac
       {readOnly ? <Box component="b" sx={{ minWidth: 20, color: "text.secondary" }}>{n}</Box> : (
         // Numarayı değiştirmek adımı o sıraya taşır (Enter ya da başka yere tıklayınca).
         <TextField key={n} size="small" defaultValue={n} title="Sırayı değiştirmek için yeni numarayı yazın" sx={{ width: 52 }}
-          onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }}
+          onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } }}
           onBlur={(e) => { const to = Math.trunc(Number(e.target.value)); if (to >= 1 && to !== n) move(index, to - 1); else e.target.value = n; }}
           slotProps={{ htmlInput: { "aria-label": `${n}. adımın sırası`, inputMode: "numeric", style: { textAlign: "center" } } }} />
       )}

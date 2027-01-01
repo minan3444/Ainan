@@ -1,11 +1,13 @@
 // Sayfaların ortak parçaları: başlık, yerel seçim kutusu, sıralanabilir tablo, işaret listesi, iki sütun.
-import Accordion from "@mui/material/Accordion";
-import AccordionDetails from "@mui/material/AccordionDetails";
-import AccordionSummary from "@mui/material/AccordionSummary";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Drawer from "@mui/material/Drawer";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -17,7 +19,7 @@ import TableRow from "@mui/material/TableRow";
 import TableSortLabel from "@mui/material/TableSortLabel";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Message, problemKind } from "./messages.jsx";
 
 export const bar = { display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" };
@@ -37,18 +39,65 @@ export function Header({ title, children }) {
 // Bütün ekranlarda kart / panel başlığı aynı boydadır.
 export const CardTitle = ({ children, sx }) => <Typography component="h2" sx={{ fontSize: 15, fontWeight: 650, ...sx }}>{children}</Typography>;
 
-// Yeni kayıt ve düzenleme formu her ekranda aynı yerdedir: listenin üstünde, açılır panelde.
-// Başlık değişince (ör. düzenlemeye geçince) panel yeniden açık gelir; uzun form kendi içinde kayar.
-export function FormPanel({ title, children, submit, collapsed }) {
+// Yeni kayıt ve düzenleme formu her ekranda aynıdır: "ekle" düğmesi ve sağdan açılan panel.
+// Zorunlu alanlar yıldızlıdır; boş gönderilirse kızarır.
+const Tried = createContext(false);
+
+function useMissing(required, value) {
+  const tried = useContext(Tried);
+  return Boolean(required && tried && !String(value ?? "").trim());
+}
+
+export function Input({ label, value, onChange, required, slotProps, ...rest }) {
+  const missing = useMissing(required, value);
   return (
-    <Accordion key={title} defaultExpanded={!collapsed} disableGutters variant="outlined" sx={{ flexShrink: 0 }}>
-      <AccordionSummary expandIcon={<span aria-hidden="true">▾</span>}><CardTitle>{title}</CardTitle></AccordionSummary>
-      <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        {/* Listeye yer kalsın diye form kendi içinde kayar; telefonda sayfa zaten kaydığı için tam açılır. */}
-        <Box className="form-body" sx={{ overflow: "auto", pt: 1, "@media (min-width: 721px)": { maxHeight: "32vh" } }}>{children}</Box>
-        <Box>{submit}</Box>
-      </AccordionDetails>
-    </Accordion>
+    <TextField size="small" label={label} value={value} required={required} error={missing} helperText={missing ? "Bu alan zorunludur." : undefined}
+      onChange={(e) => onChange(e.target.value)} {...rest}
+      slotProps={{ ...slotProps, inputLabel: { shrink: true }, htmlInput: { pattern: required ? ".*\\S.*" : undefined, ...slotProps?.htmlInput } }} />
+  );
+}
+
+// add: düğmenin ve yeni kayıt panelinin adı. editing doluysa panel kendiliğinden açılır; changed değilse kaydedilemez.
+// invalid: kutu olmayan zorunlu seçimler (liste, tablo) için hata metni. onSave false dönerse panel açık kalır.
+export function FormPanel({ add, title, editing, onClose, label, changed = true, invalid, onSave, width = 480, noEnter, extra, children }) {
+  const [adding, setAdding] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const close = () => { setAdding(false); setTried(false); onClose?.(); };
+  const submit = async (e) => {
+    e.preventDefault();
+    setTried(true);
+    const form = e.currentTarget;
+    // Zorunlu olmayan kutudaki geçersiz değer (ör. yarım saat) sessiz kalmasın.
+    form.querySelector("input:invalid:not([required])")?.reportValidity();
+    if (busy || !form.checkValidity() || invalid) return;
+    setBusy(true);
+    const saved = await onSave();
+    setBusy(false);
+    if (saved !== false) { setAdding(false); setTried(false); }
+  };
+  const keys = (e) => { if (noEnter && e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); };
+  return (
+    <>
+      <Button variant="contained" disableElevation startIcon={<AddIcon />} onClick={() => { close(); setAdding(true); }}>{add}</Button>
+      <Drawer anchor="right" open={adding || Boolean(editing)} slotProps={{ paper: { sx: { width, maxWidth: "100%" } } }}>
+        <Box component="form" noValidate onSubmit={submit} onKeyDown={keys} sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: "1px solid var(--line)" }}>
+            <Typography component="h2" sx={{ flex: 1, fontSize: 18, fontWeight: 650, m: 0 }}>{editing ? title : add}</Typography>
+            <IconButton aria-label="Kapat" disabled={busy} onClick={close}><CloseIcon fontSize="small" /></IconButton>
+          </Box>
+          <Box sx={{ flex: 1, overflow: "auto", p: 3, display: "flex", flexDirection: "column", gap: 2.5, "& > *": { flex: "0 0 auto !important" } }}>
+            <Tried.Provider value={tried}>{children}</Tried.Provider>
+            {tried && invalid && <Alert severity="error">{invalid}</Alert>}
+          </Box>
+          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, p: 2, borderTop: "1px solid var(--line)" }}>
+            {extra && <Box sx={{ mr: "auto" }}>{extra}</Box>}
+            <Button disabled={busy} onClick={close}>Vazgeç</Button>
+            <Button type="submit" variant="contained" disableElevation disabled={busy || (Boolean(editing) && !changed)}>{label}</Button>
+          </Box>
+        </Box>
+      </Drawer>
+    </>
   );
 }
 
@@ -58,9 +107,11 @@ export const ListPanel = ({ children }) => (
 );
 
 // Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
-export function Choice({ label, value, onChange, options, empty, visible, sx, disabled }) {
+export function Choice({ label, value, onChange, options, empty, visible, sx, disabled, required }) {
+  const missing = useMissing(required, value);
   return (
-    <TextField select size="small" value={value} disabled={disabled} label={visible ? label : undefined} onChange={(e) => onChange(e.target.value)}
+    <TextField select size="small" value={value} disabled={disabled} label={visible ? label : undefined} required={required} error={missing}
+      helperText={missing ? "Bu alan zorunludur." : undefined} onChange={(e) => onChange(e.target.value)}
       slotProps={{ select: { native: true }, htmlInput: { "aria-label": label }, inputLabel: { shrink: true } }} sx={{ minWidth: 140, ...sx }}>
       {empty != null && <option value="">{empty}</option>}
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
@@ -215,8 +266,10 @@ export function useAttempt() {
     setProblem(null);
     try {
       await task();
+      return true;
     } catch (caught) {
       setProblem(caught);
+      return false;
     }
   };
   return [problem && <Message kind={problemKind(problem)} text={problem.message} onClose={() => setProblem(null)} />, attempt];

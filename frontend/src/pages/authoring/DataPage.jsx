@@ -1,12 +1,10 @@
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useRef, useState } from "react";
 import DataGrid from "../../components/DataGrid.jsx";
 import { Card } from "../../components/sections.jsx";
-import { DataTable, FormPanel, Header, useAttempt } from "../../components/ui.jsx";
+import { DataTable, FormPanel, Header, Input, useAttempt } from "../../components/ui.jsx";
 import { confirm } from "../../lib/dialogs.jsx";
 
 export default function DataPage({ tables, current, api, teamColumn, sorting, compare, canDesign, canRun, onSave, onDeleted }) {
@@ -14,6 +12,10 @@ export default function DataPage({ tables, current, api, teamColumn, sorting, co
   const rows = useRef(current?.rows || null);
   const [filled, setFilled] = useState(Boolean(current));
   const [error, attempt] = useAttempt();
+  const close = () => {
+    if (current) { location.hash = "#/data"; return; }
+    setName(""); rows.current = null; setFilled(false);
+  };
   const remove = async () => {
     if (!await confirm(`"${current.name}" tablosu silinsin mi?`)) return;
     await api(`/data-tables/${current.id}`, "DELETE");
@@ -30,23 +32,20 @@ export default function DataPage({ tables, current, api, teamColumn, sorting, co
   return (
     <>
       <Header title="Veri tabloları">
-        {current && canRun && <Button color="error" variant="outlined" onClick={attempt(remove)}>Tabloyu sil</Button>}
-        {current && <Button variant="outlined" href="#/data">Yeni tablo</Button>}
+        {current && canRun && !canDesign && <Button color="error" variant="outlined" onClick={attempt(remove)}>Tabloyu sil</Button>}
+        {canDesign && (
+          <FormPanel add="Yeni tablo" title={`Tabloyu düzenle: ${current?.name}`} editing={current} onClose={close} width={1000} noEnter
+            label="Tabloyu kaydet"
+            extra={current && canRun && <Button color="error" onClick={attempt(remove)}>Tabloyu sil</Button>} invalid={filled ? null : "En az bir satır doldurun."} onSave={attempt(() => onSave(name, rows.current))}>
+            <Input required label="Tablo adı" placeholder="ör. Deneme kullanıcıları" value={name} disabled={Boolean(current)} onChange={setName} />
+            <DataGrid rows={current?.rows} onChange={(value) => { rows.current = value; setFilled(Boolean(value)); }} />
+          </FormPanel>
+        )}
       </Header>
       <Typography color="text.secondary">
         Aynı verileri birden çok testte kullanmak için: tabloyu bir kez yazın, testin "Test verisi" sekmesinden seçin. Tabloyu değiştirince kullanan testler yeni veriyle koşar (çift onay açıksa yeniden onaylanınca).
       </Typography>
       {error}
-      {canDesign && (
-        <FormPanel title={current ? `Tabloyu düzenle: ${current.name}` : "Yeni tablo"}
-          submit={<Button variant="contained" disabled={!name.trim() || !filled} onClick={attempt(() => onSave(name, rows.current))}>Tabloyu kaydet</Button>}>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, alignItems: "stretch" }}>
-            <TextField size="small" label="Tablo adı" placeholder="ör. Deneme kullanıcıları" value={name} disabled={Boolean(current)}
-              onChange={(e) => setName(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-            <DataGrid rows={current?.rows} onChange={(value) => { rows.current = value; setFilled(Boolean(value)); }} />
-          </Box>
-        </FormPanel>
-      )}
       <Card title="Tablolar">
         <DataTable id="data" columns={["Tablo", ...(teamColumn ? ["Ekip"] : []), "Satır sayısı"]} rows={list} sorting={sorting} compare={compare} empty="Henüz tablo yok." />
       </Card>
