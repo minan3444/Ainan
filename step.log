@@ -190,3 +190,4 @@
 [01.01] 186 Cok ekranli proje: listede aramali pencere, panelde ekran listesi ve geri al; Esc ile kapanma (degisiklik varsa sorar); ayar menusunde Yonetim ve Hesabim basliklari | arayuz testleri
 [01.01] 187 Testler, Toplu taslak, Yeni test ve Kayit ekranlari yeni tasarim; kayit ekraninda bos gorunen makine kutusu duzeltildi | arayuz testleri
 [01.01] 188 Tema: renkler tek dosyada, yeni rapor kartlari ve MUI X grafikleri, Genel bakis dugmeleri basliga; bos/dolu, koyu tema ve 0/0 kart kontrol edildi | arayuz testleri 79
+[01.02] 189 Raporlar: Kararsiz test satirindan yaniltici renk noktasi kaldirildi; kuyruk karti ve dagilim satirlari icin kalici arayuz testi | 79 gecti, test_user_journey bir kez kaldi (tek basina 3/3 gecti)

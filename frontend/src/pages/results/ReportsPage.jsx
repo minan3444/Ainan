@@ -199,9 +199,10 @@ export default function ReportsPage({ data: d, trend, period, tab, onlyFailed, s
               { kind: "queued", label: "Bekleyen", value: other, color: palette.warning.main }]}
               centre={d.pass_rate == null ? "—" : `%${d.pass_rate}`} />
             <List dense className="keys" disablePadding>
-              {[["Geçti", d.passed, "success.main"], ["Kaldı / hata", d.failed, "error.main"], ["Bekleyen", other, "warning.main"], ["Kararsız test", d.flaky.length, "warning.main"]].map(([label, value, color]) => (
-                <ListItem key={label} disableGutters sx={{ py: 0.25, gap: 1 }}>
-                  <Box component="span" sx={{ width: 9, height: 9, borderRadius: "3px", bgcolor: color, flex: "none" }} />
+              {[["Geçti", d.passed, "success.main"], ["Kaldı / hata", d.failed, "error.main"], ["Bekleyen", other, "warning.main"], ["Kararsız test", d.flaky.length]].map(([label, value, color]) => (
+                // Renkli nokta halkadaki dilimi gösterir; "Kararsız test" koşum değil test sayısıdır, dilimi yoktur.
+                <ListItem key={label} disableGutters sx={{ py: 0.25, gap: 1, ...(!color && { borderTop: 1, borderColor: "divider", mt: 0.5, pt: 0.75 }) }}>
+                  {color && <Box component="span" sx={{ width: 9, height: 9, borderRadius: "3px", bgcolor: color, flex: "none" }} />}
                   <Box component="span" sx={{ flex: 1, color: "text.secondary" }}>{label}</Box><Box component="b">{value}</Box>
                 </ListItem>
               ))}
