@@ -19,7 +19,7 @@ def test_projects_add_edit_search_and_delete(app):  # noqa: F811
         expect(page.get_by_text("Bu alan zorunludur.")).to_have_count(1)
         name.fill("Vazgeçilen")
         page.mouse.click(10, 400)  # panelin dışı: yazılan kaybolmaz
-        page.wait_for_function("document.activeElement !== document.body")  # dışarı tıklayınca odak panele döner
+        expect(page.locator("body")).not_to_be_focused()  # dışarı tıklayınca odak panele döner
         page.keyboard.press("Escape")  # yazı varken sorar
         question = page.get_by_role("dialog").filter(has_text="Kaydedilmemiş")
         question.get_by_role("button", name="Hayır").click()
