@@ -32,12 +32,13 @@ const lower = (text) => text.toLocaleLowerCase("tr");
 export const TeamSlot = createContext(null);
 const oneHeight = { "& .MuiButton-root, & .MuiInputBase-root": { height: 40 } };
 
-export function Header({ title, children }) {
+// noTeam: ekip seçimi sayfanın kendi koşum şeridinde gösterilecekse.
+export function Header({ title, noTeam, children }) {
   const team = useContext(TeamSlot);
   return (
     <Box className="head" sx={{ ...bar, justifyContent: "space-between", m: 0, flexShrink: 0 }}>
       {title ? <Typography component="h1" sx={{ fontSize: 22, fontWeight: 650 }}>{title}</Typography> : <span />}
-      <Box sx={{ ...bar, gap: 1.25, ml: "auto", ...oneHeight }}>{team}{children}</Box>
+      <Box sx={{ ...bar, gap: 1.25, ml: "auto", ...oneHeight }}>{noTeam ? null : team}{children}</Box>
     </Box>
   );
 }

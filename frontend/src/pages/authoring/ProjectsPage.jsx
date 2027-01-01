@@ -55,7 +55,7 @@ function Screens({ project, names }) {
   return (
     <>
       <Button size="small" variant="outlined" aria-haspopup="dialog" aria-expanded={Boolean(anchor)} endIcon={<ExpandIcon />}
-        onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 999, borderColor: "divider" }}>{`${names.length} ekran`}</Button>
+        onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 999, borderColor: "divider", whiteSpace: "nowrap" }}>{`${names.length} ekran`}</Button>
       <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={close} anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{ paper: { role: "dialog", "aria-label": `${project} ekranları`, sx: { width: 300, mt: 0.75 } } }}>
         <Box sx={{ px: 1.5, py: 1.25, borderBottom: 1, borderColor: "divider", display: "flex", flexDirection: "column", gap: 0.75 }}>

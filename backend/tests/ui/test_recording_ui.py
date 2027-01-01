@@ -345,7 +345,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         page.get_by_label("Görünen testlerin hepsini seç").check()
         expect(page.get_by_text("2 seçili")).to_be_visible()
         page.get_by_label("Yeni set adı").fill("Regresyon")
-        page.get_by_role("button", name="Seçilenlerden set oluştur").click()
+        page.get_by_role("button", name="Yalnız set oluştur").click()
         row = page.get_by_role("row", name="Regresyon")
         expect(row).to_contain_text("2")
         choose(page.get_by_label("Ekip", exact=True), label="Tüm ekiplerim")

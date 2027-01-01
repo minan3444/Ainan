@@ -11,14 +11,14 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useContext, useEffect, useReducer, useRef, useState } from "react";
 import StepsEditor from "../../components/StepsEditor.jsx";
 import { DraftDialog, DryRun, lastEnvironment } from "../../components/drafting.jsx";
 import DataGrid from "../../components/DataGrid.jsx";
 import { useRecordFill } from "../../components/recording.jsx";
 import { Message } from "../../components/messages.jsx";
 import { Muted } from "../../components/sections.jsx";
-import { bar, BrowserChoice, CardTitle, Choice, Header, unique, useAttempt } from "../../components/ui.jsx";
+import { bar, BROWSER_OPTIONS, CardTitle, Choice, Header, TeamSlot, unique, useAttempt } from "../../components/ui.jsx";
 import { confirm } from "../../lib/dialogs.jsx";
 import { setUnsaved } from "../../lib/guard.js";
 
@@ -171,6 +171,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
     if (value && !own.includes(d.screen)) d.screen = own.length === 1 ? own[0] : "";
     setNewScreen(false);
   };
+  const teamPicker = useContext(TeamSlot);
   const address = environments.find((x) => String(x.id) === environment)?.variables.base_url;
   const onPage = !["android", "ios"].includes(d.platform);
   // Ekran, seçili projenin listesinden gelir; serbest yazım yalnız "Yeni ekran" ile.
@@ -206,16 +207,10 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
   return (
     <>
       <Box ref={top} />
-      <Header title={test.code ? `${test.code} · ${test.name}` : test.name}>
+      <Box sx={{ position: "sticky", top: 0, zIndex: 3, bgcolor: "background.default", py: 0.5, flexShrink: 0 }}>
+      <Header title={test.code ? `${test.code} · ${test.name}` : test.name} noTeam={canRun || !readOnly}>
         {test.approval === "pending" && <Chip color="warning" variant="outlined" label="Onay bekliyor" />}
         {!readOnly && test.approval === "pending" && <Button variant="outlined" disabled={recording.busy} onClick={approve}>Onayla</Button>}
-        {(canRun || !readOnly) && (
-          <>
-            <Typography variant="body2" color="text.secondary">Ortam</Typography>
-            <Choice label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
-          </>
-        )}
-        {canRun && <BrowserChoice value={browser} onChange={setBrowser} />}
         {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" disabled={recording.busy} onClick={run}>Çalıştır</Button>}
         {!readOnly && <Button variant="contained" disabled={recording.busy} onClick={save}>Kaydet</Button>}
         <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>
@@ -224,10 +219,16 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
           {!readOnly && id !== "new" && <MenuItem disabled={recording.busy} onClick={() => { setMenu(null); copy(); }}>Kopyala</MenuItem>}
         </Menu>
       </Header>
+      </Box>
       {(canRun || !readOnly) && onPage && (
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
-          Koşulacak adres: <Box component="b">{address || "tanımlı değil"}</Box>
-        </Typography>
+        <Paper variant="outlined" sx={{ ...bar, gap: 1.5, px: 2, py: 1.5, borderRadius: 1.5, flexShrink: 0 }}>
+          {teamPicker}
+          <Choice visible label="Ortam" value={environment} onChange={pickEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
+          {canRun && <Choice visible label="Tarayıcı" value={browser} onChange={setBrowser} empty="Ortama göre" options={BROWSER_OPTIONS} />}
+          <Typography variant="body2" color="text.secondary" sx={{ ml: "auto", overflowWrap: "anywhere", minWidth: 0 }}>
+            Koşulacak adres: <Box component="b">{address || "tanımlı değil"}</Box>
+          </Typography>
+        </Paper>
       )}
       {error}
       {recording.notice}

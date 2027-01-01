@@ -10,6 +10,9 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
+import Typography from "@mui/material/Typography";
+import CloseIcon from "@mui/icons-material/Close";
 import TextField from "@mui/material/TextField";
 import { useEffect, useState } from "react";
 import { FilePick, Fold } from "./parts.jsx";
@@ -43,7 +46,7 @@ function Draft({ draft, project, readable, api, onSaved }) {
 }
 
 // Gereksinim metninden toplu taslak: tek teste ait olmadığı için Testler listesinden açılır.
-export function BulkDraftDialog({ environment, project, readable, api, onClose }) {
+export function BulkDraftDialog({ environment, environmentName, project, readable, api, onClose }) {
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -51,28 +54,40 @@ export function BulkDraftDialog({ environment, project, readable, api, onClose }
   const [saved, setSaved] = useState(false);
   const close = () => onClose(saved);
   useCloseOnNavigate(close);
-  const load = async (e) => { if (e.target.files[0]) setText((await e.target.files[0].text()).slice(0, 8000)); };
+  const [file, setFile] = useState("");
+  const load = async (e) => {
+    const picked = e.target.files[0];
+    if (!picked) return;
+    setText((await picked.text()).slice(0, 8000));
+    setFile(`${picked.name} yüklendi`);
+  };
   const produce = async () => {
     setBusy(true);
     await attempt(async () => setDrafts((await api("/drafts/scenarios", "POST", { text, environment_id: Number(environment) })).drafts))();
     setBusy(false);
   };
   return (
-    <Dialog open onClose={close} maxWidth="md" fullWidth>
-      <DialogTitle>Toplu taslak</DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+    <Dialog open onClose={close} maxWidth="md" fullWidth aria-labelledby="bulk-title">
+      <DialogTitle component="div" id="bulk-head" sx={{ display: "flex", justifyContent: "space-between", gap: 1.5, borderBottom: 1, borderColor: "divider" }}>
+        <Box>
+          <Typography id="bulk-title" component="h2" sx={{ fontSize: 18, fontWeight: 650 }}>Toplu taslak</Typography>
+          <Muted>Gereksinim metninden birden fazla test taslağı üretin.</Muted>
+        </Box>
+        <IconButton aria-label="Pencereyi kapat" onClick={close} sx={{ alignSelf: "flex-start" }}><CloseIcon fontSize="small" /></IconButton>
+      </DialogTitle>
+      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5, pt: "16px !important" }}>
+        <Muted>{`Proje: ${project ? project.name : "süzülmedi (testler projesiz kaydedilir)"} · Ortam: ${environmentName || "—"}`}</Muted>
         <TextField multiline minRows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Gereksinimi veya kontrol listesini yapıştırın"
           slotProps={{ htmlInput: { "aria-label": "Gereksinim metni" } }} sx={{ mt: 0.5 }} />
-        <Muted>{project ? `Proje: ${project.name} (listede süzülen).` : "Proje süzülmedi: sayfa ortamın adresinden okunur, testler projesiz kaydedilir."}</Muted>
         <Muted>Metin ve sayfanın yapısı seçili sağlayıcıya gönderilir. Yalnız “Kaydet” dediğiniz taslak eklenir.</Muted>
         {error}
         {drafts.map((d, i) => <Draft key={`${i}-${d.sentence}`} draft={d} project={project} readable={readable} api={api} onSaved={() => setSaved(true)} />)}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}>
         <FilePick label="Gereksinim dosyası" accept=".txt,.md,.csv" onChange={load}>Dosyadan yükle</FilePick>
-        <Box sx={{ flex: 1 }} />
+        <Typography variant="body2" color="primary" role="status" sx={{ flex: 1 }}>{file}</Typography>
         <Button onClick={close}>Kapat</Button>
-        <Button variant="contained" disabled={busy} onClick={produce}>{busy ? "Üretiliyor…" : "Metinden taslaklar üret"}</Button>
+        <Button variant="contained" disableElevation disabled={busy || !text.trim()} onClick={produce}>{busy ? "Üretiliyor…" : "Metinden taslaklar üret"}</Button>
       </DialogActions>
     </Dialog>
   );

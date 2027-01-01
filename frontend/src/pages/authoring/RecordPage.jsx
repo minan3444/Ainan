@@ -128,7 +128,6 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
   return (
     <Box ref={here} className="desk">
       <Header title="Kayıt ile senaryo">
-        <Muted>Ortam</Muted>
         <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
       </Header>
       {error}
@@ -137,10 +136,14 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
           <Choice visible label="Proje" value={project} onChange={pickProject} empty="— proje yok —"
             options={projects.map((p) => [String(p.id), teamColumn ? `${p.name} (${p.team})` : p.name])} />
           <Named label="Başlangıç adresi" value={url} onChange={setUrl} grow />
-          <Choice label="Tarayıcının açılacağı makine" value={machine} onChange={setMachine} options={machines} />
-          <Button variant="contained" disabled={!machines.length} onClick={startWeb}>Tarayıcıyı aç ve kaydet</Button>
+          <Choice label="Tarayıcının açılacağı makine" value={machine} onChange={setMachine} empty={local ? "Bu bilgisayar" : undefined} options={agents.map((a) => [a, a])} />
         </Box>
-        {url.includes("{{base_url}}") && <Muted>{"{{base_url}} seçili projenin ve ortamın adresidir; olduğu gibi bırakabilirsiniz."}</Muted>}
+        <Box sx={{ ...bar, justifyContent: "space-between" }}>
+          <Box sx={{ overflowWrap: "anywhere", minWidth: 0 }}>
+            {url.includes("{{base_url}}") && <Muted>{"{{base_url}} = "}<b>{environments.find((e) => String(e.id) === environment)?.variables?.base_url || "tanımlı değil"}</b></Muted>}
+          </Box>
+          <Button variant="contained" disableElevation sx={{ ml: "auto" }} disabled={!machines.length} onClick={startWeb}>Tarayıcıyı aç ve kaydet</Button>
+        </Box>
         {!machines.length && <Muted>Sunucudan başka bir bilgisayardasınız. Kendi bilgisayarınızda `tap agent --record` çalıştırın.</Muted>}
       </Card>
       <Card title="Android / iOS">
