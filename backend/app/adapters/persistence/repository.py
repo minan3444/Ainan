@@ -95,7 +95,12 @@ def approve(db: Session, actor: str, test_id: int, number: int, stamp: str) -> T
         raise ValueError("test bu arada değişti; son sürümü inceleyin")
     if version.created_by == actor:
         raise ValueError("kendi değişikliğinizi onaylayamazsınız")
-    name = load_yaml(version.source).get("data_table")
+    written = load_yaml(version.source)
+    used = {step.get("value") for section in ("setup", "steps", "teardown")
+            for step in written.get(section) or [] if step.get("action") == "use"}
+    if used & library.blocks_saved_by(db, test.project_id, actor):
+        raise ValueError("testin adım bloğunu en son siz değiştirdiniz; başka biri onaylamalı")
+    name = written.get("data_table")
     table = name and library.table_named(db, test.project_id, str(name))
     if table and table.updated_by == actor:
         raise ValueError("testin veri tablosunu en son siz değiştirdiniz; başka biri onaylamalı")

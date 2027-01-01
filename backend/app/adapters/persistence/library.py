@@ -128,7 +128,9 @@ def save_block(db: Session, actor: str, block_id: int | None, name: str,
     if existing and existing.name != name.strip():
         raise ValueError("blok adı değiştirilemez (senaryolar bu adla çağırır)")
     block = _named(db, Block, block_id, name.strip())
-    block.steps = [step.model_dump(exclude_none=True) for step in parsed]
+    new = [step.model_dump(exclude_none=True) for step in parsed]
+    if new != block.steps:  # değiştirmeden kaydetmek yazarı silmesin (çift onay)
+        block.steps, block.updated_by = new, actor
     db.add(block)
     db.flush()
     audit.record(db, actor, "block.saved", block_id=block.id, steps=len(parsed))
@@ -142,7 +144,8 @@ def save_table(db: Session, actor: str, table_id: int | None, name: str,
     if existing and existing.name != name.strip():
         raise ValueError("tablo adı değiştirilemez (testler bu adla kullanır)")
     table = _named(db, DataTable, table_id, name.strip())
-    table.rows, table.updated_by = rows, actor
+    if rows != table.rows:
+        table.rows, table.updated_by = rows, actor
     db.add(table)
     db.flush()
     audit.record(db, actor, "data_table.saved", table_id=table.id, rows=len(rows))
@@ -268,6 +271,10 @@ def add_user(db: Session, actor: str, username: str, password: str, role: str,
     db.flush()
     audit.record(db, actor, "user.created", username=username, role=role)
     return user
+
+
+def blocks_saved_by(db: Session, team: int, actor: str) -> set[str]:
+    return set(db.scalars(select(Block.name).where(Block.project_id == team, Block.updated_by == actor)))
 
 
 def block_steps(db: Session, team: int) -> dict[str, list]:

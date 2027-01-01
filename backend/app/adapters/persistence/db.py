@@ -290,6 +290,7 @@ class Block(Base):
     id: Mapped[int] = key_column()
     name: Mapped[str] = mapped_column(Unicode(100))
     steps: Mapped[list] = mapped_column(JsonText, default=list)
+    updated_by: Mapped[str] = mapped_column(Unicode(64), default="")  # çift onay: kendi bloğunu onaylayamaz
 
 
 class DataTable(Base):

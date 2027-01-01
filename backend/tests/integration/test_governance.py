@@ -73,6 +73,23 @@ def test_block_used_twice_still_runs_after_approval(app, db, tmp_path):  # noqa:
     assert job.status_code == 202, job.text
 
 
+def test_block_editor_cannot_approve(app, db):  # noqa: F811
+    db.configure(info={"four_eyes": True})
+    author, other = client(app, "designer"), second_designer(app, db)
+    steps = [{"action": "goto", "url": "{{base_url}}"}]
+    block = author.post("/api/blocks", json={"name": "Aç", "steps": steps}).json()["id"]
+    source = ('{"name": "b", "steps": [{"action": "use", "value": "Aç"},'
+              ' {"action": "assert_visible", "target": {"label": "Şifre"}}]}')
+    test_id = author.post("/api/tests", json={"source": source}).json()["id"]
+    changed = [{**steps[0], "url": "{{base_url}}/"}]
+    other.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": changed})
+    author.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": changed})  # değişmeden kaydetmek aklamaz
+    refused = approve(other, test_id)
+    assert refused.status_code == 422 and "adım bloğunu" in refused.text
+    author.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": steps})
+    assert approve(other, test_id).status_code == 200
+
+
 def test_without_four_eyes_nothing_changes(app):  # noqa: F811
     author = client(app, "designer")
     author.post("/api/tests", json={"source": SOURCE})
