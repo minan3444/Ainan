@@ -5,6 +5,7 @@ import { api, onUnauthorized } from "../lib/api.js";
 import { isAsking, mayLeave } from "../lib/guard.js";
 import { chooseTeam, me, setMe } from "../lib/session.js";
 import { resetTeamFilters } from "../lib/viewState.js";
+import { Header } from "../components/ui.jsx";
 import LoginPage, { NewPasswordPage } from "../pages/account/LoginPage.jsx";
 import { loaderFor } from "../routes/index.js";
 import PageBoundary, { PageError } from "./PageBoundary.jsx";
@@ -91,7 +92,7 @@ export default function App() {
     <Themed>
       <Shell page={page} onTeam={selectTeam} onLogout={logout}>
         {problem
-          ? <Box className="desk" key={key}><PageError error={problem} /></Box>
+          ? <Box className="desk" key={key}><Header /><PageError error={problem} /></Box>
           : <Box className="desk-page" key={page}><Box className="desk"><PageBoundary key={key}><view.Page {...view.props} /></PageBoundary></Box></Box>}
       </Shell>
     </Themed>

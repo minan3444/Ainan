@@ -136,8 +136,8 @@ function lists(d, sorting, compare) {
   return items;
 }
 
-export default function ReportsPage({ data: d, icons, trend, period, teams, team, tab, onlyFailed, sorting, compare,
-  canDesign, canRecord, onFilter, onTeam, onRefresh, onTab, onOnlyFailed }) {
+export default function ReportsPage({ data: d, icons, trend, period, tab, onlyFailed, sorting, compare,
+  canDesign, canRecord, onFilter, onRefresh, onTab, onOnlyFailed }) {
   const [shownTab, setShownTab] = useState(tab);
   const max = Math.max(1, ...trend.map((t) => t.passed + t.failed));
   const past = d.previous;
@@ -150,8 +150,6 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
   return (
     <Box className="dash">
       <Header title="Raporlar">
-        {teams.length > 0 && <Choice label="Ekip süzgeci" value={team} onChange={onTeam} empty={teams.length > 1 ? "Tüm ekiplerim" : null}
-          options={teams.map((t) => [String(t.id), t.name])} />}
         <Choice label="Dönem" value={period.days} onChange={(v) => onFilter("days", v)} options={PERIODS} />
         <Choice label="Ortam süzgeci" value={period.environment} onChange={(v) => onFilter("environment", v)} empty="Tüm ortamlar"
           options={d.environments.map((e) => [String(e.id), e.name])} />

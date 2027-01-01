@@ -1,13 +1,16 @@
-// Uygulama çerçevesi: yan menü, üst çubuk (geri + ekip) ve sayfa alanı.
+// Uygulama çerçevesi: yan menü, geri düğmesi ve sayfa alanı. Ekip seçimi sayfa başlığında çizilir.
 import Box from "@mui/material/Box";
 import { useState } from "react";
-import { SideMenu, TopBar } from "../components/Chrome.jsx";
+import Button from "@mui/material/Button";
+import { SideMenu, TeamChoice } from "../components/Chrome.jsx";
+import { TeamSlot } from "../components/ui.jsx";
 import { me, selectedTeam } from "../lib/session.js";
 import { ICONS, menuGroups } from "./menu.js";
 
 // Ayrıntı ekranlarında "Geri": uygulama içinde gezildiyse önceki ekran, doğrudan açıldıysa üst liste.
-const PARENTS = { projects: "#/projects", runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", blocks: "#/blocks",
-  data: "#/data", suites: "#/suites", plans: "#/plans", history: "#/history" };
+// Projeler, ortak adımlar, veri tabloları, setler ve planlar listede yoktur: oradaki #/sayfa/<no> ayrı ekran
+// değil, listenin üstünde açılan düzenleme panelidir (panelin kendi kapatma düğmesi var).
+const PARENTS = { runs: "#/tests", tests: "#/tests", record: "#/tests", batches: "#/plans", history: "#/history" };
 let moves = 0;
 window.addEventListener("hashchange", () => { moves += 1; });
 function backTo(page) {
@@ -44,13 +47,13 @@ export default function Shell({ page, onTeam, onLogout, children }) {
           }} />
       </Box>
       <Box component="main" key={page}> {/* sayfa değişince kaydırma başa döner */}
-        {(onBack || me.teams.length > 0) && (
-          <Box className="desk chrome">
-            <TopBar onBack={onBack} team={selectedTeam()} onTeam={onTeam} teamName={me.teams[0]?.name}
-              teams={me.teams.length > 1 ? me.teams.map((t) => [String(t.id), t.name]) : null} />
-          </Box>
-        )}
-        {children}
+        {onBack && <Button variant="outlined" size="small" onClick={onBack} sx={{ alignSelf: "flex-start", mb: 1, flexShrink: 0 }}>← Geri</Button>}
+        <TeamSlot.Provider value={me.teams.length > 0 && (
+          <TeamChoice team={selectedTeam()} onTeam={onTeam} teamName={me.teams[0]?.name}
+            teams={me.teams.length > 1 ? me.teams.map((t) => [String(t.id), t.name]) : null} />
+        )}>
+          {children}
+        </TeamSlot.Provider>
       </Box>
     </Box>
   );

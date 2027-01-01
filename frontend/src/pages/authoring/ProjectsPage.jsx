@@ -1,10 +1,13 @@
-import ListItem from "@mui/material/ListItem";
-import List from "@mui/material/List";
 import AddIcon from "@mui/icons-material/Add";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import FolderIcon from "@mui/icons-material/CreateNewFolderOutlined";
+import DeleteIcon from "@mui/icons-material/DeleteOutlined";
+import EditIcon from "@mui/icons-material/EditOutlined";
 import ExpandIcon from "@mui/icons-material/KeyboardArrowDown";
+import SearchIcon from "@mui/icons-material/Search";
+import InputAdornment from "@mui/material/InputAdornment";
+import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -17,7 +20,7 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { Choice, DataTable, FormPanel, Header, ListPanel, useAttempt, useMissing } from "../../components/ui.jsx";
+import { DataTable, FormPanel, Header, useAttempt, useMissing } from "../../components/ui.jsx";
 
 const lower = (text) => text.toLocaleLowerCase("tr");
 
@@ -28,10 +31,25 @@ function Screens({ names }) {
   return (
     <>
       <Button size="small" aria-expanded={open} onClick={() => setOpen(!open)}>{`${names.length} ekran ${open ? "▴" : "▾"}`}</Button>
-      {open && <Box component="ul" sx={{ m: 0, pl: 2.5 }}>{names.map((s) => <ListItem key={s} sx={{ display: "list-item", py: 0, px: 0.5 }}>{s}</ListItem>)}</Box>}
+      {open && (
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
+          {names.map((s) => <Chip key={s} size="small" variant="outlined" label={s} />)}
+        </Box>
+      )}
     </>
   );
 }
+
+// Kart içeriği kadar yer kaplar; uzun listede tablo kendi içinde kayar.
+const card = {
+  display: "flex", flexDirection: "column", minHeight: 0, borderRadius: 1.5, overflow: "hidden",
+  "& .MuiTableCell-root": { px: 2.5, py: 1.5 },
+  "& .MuiTableCell-head": { py: 1.25, fontSize: 12, textTransform: "none", letterSpacing: 0, bgcolor: "background.default", borderTop: 1, borderColor: "divider" },
+  "& .MuiTableCell-body": { height: 60 },
+  "& .MuiTableBody-root .MuiTableRow-root:hover": { bgcolor: "background.default" },
+  "& .MuiTableBody-root .MuiTableRow-root:last-of-type .MuiTableCell-root": { borderBottom: 0 },
+};
+const rowButton = (hover) => ({ color: "text.primary", borderColor: "divider", "&:hover": hover });
 
 const ADD_TEAM = "ekip-ekle";
 const label = { display: "block", mb: 0.75, fontSize: 14, fontWeight: 600, color: "text.primary" };
@@ -71,7 +89,7 @@ function NameField({ value, onChange }) {
 
 function Section({ title, description, action, onAction, children }) {
   return (
-    <Box component="section" aria-label={title} sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
+    <Box component="section" aria-label={title} sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, px: 2.5, py: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1.5 }}>
         <Box>
           <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, m: 0 }}>{title}</Typography>
@@ -84,7 +102,7 @@ function Section({ title, description, action, onAction, children }) {
   );
 }
 
-export default function ProjectsPage({ projects, environments, canAdmin, current, teamColumn, sorting, compare, canDesign, teams, team, onSave, onRemove }) {
+export default function ProjectsPage({ projects, canAdmin, current, teamColumn, sorting, compare, canDesign, teams, team, onSave, onRemove }) {
   const [search, setSearch] = useState("");
   const [name, setName] = useState(current?.name || "");
   // old: kayıtlı ad (yeni satırda boş); ad değişince testler ve setler de güncellenir.
@@ -103,44 +121,33 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
   // Üstte bir ekip seçiliyse proje ona eklenir; "Tüm ekiplerim"de burada seçilir.
   const [chosen, setChosen] = useState(String(current?.team_id || team || ""));
   const [error, attempt] = useAttempt();
-  // Yalnız yazılan adresler satır olur; ortam sayısı arttıkça form büyümez.
-  const [links, setLinks] = useState(() => Object.entries(current?.addresses || {}).map(([env, url]) => ({ env, url })));
-  const addresses = Object.fromEntries(links.filter((l) => l.url.trim()).map((l) => [l.env, l.url]));
-  const free = environments.filter((e) => !links.some((l) => l.env === String(e.id)));
-  const relink = (index, part) => setLinks(links.map((l, i) => (i === index ? { ...l, ...part } : l)));
-  const moved = environments.some((e) => (addresses[e.id] || "").trim() !== (current?.addresses?.[e.id] || ""));
-  const changed = moved || name !== (current?.name || "") || names.join("\n") !== (current?.screens || []).join("\n");
-  const save = attempt(() => onSave({ name, team_id: current ? null : Number(chosen), screens: names, ...(canAdmin && moved ? { addresses } : {}),
+  const changed = name !== (current?.name || "") || names.join("\n") !== (current?.screens || []).join("\n");
+  const save = attempt(() => onSave({ name, team_id: current ? null : Number(chosen), screens: names,
     renames: Object.fromEntries(screens.filter((s) => s.old && s.name.trim() && s.name.trim() !== s.old).map((s) => [s.old, s.name.trim()])) }));
   const close = () => {
     if (current) { location.hash = "#/projects"; return; }
-    setName(""); setScreens([]); setDraft(null); setRenaming(-1); setLinks([]); setChosen(String(team || ""));
+    setName(""); setScreens([]); setDraft(null); setRenaming(-1); setChosen(String(team || ""));
   };
   const matches = (p) => [p.name, ...p.screens].some((text) => lower(text).includes(lower(search)));
   const rows = projects.filter(matches).map((p) => ({
     key: p.id,
     cells: [
-      { text: p.name, node: <Link href={`#/projects/${p.id}`} underline="hover">{p.name}</Link> },
+      { text: p.name, node: <Link href={`#/projects/${p.id}`} underline="hover" sx={{ fontWeight: 600 }}>{p.name}</Link> },
       ...(teamColumn ? [{ text: p.team }] : []),
       { text: p.tests },
       { text: p.screens.length, node: <Screens names={p.screens} /> },
-      { text: environments.filter((e) => p.addresses[e.id]).length, node: environments.some((e) => p.addresses[e.id]) ? (
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-          {environments.filter((e) => p.addresses[e.id]).map((e) => (
-            <Chip key={e.id} size="small" variant="outlined" title={p.addresses[e.id]} label={e.name} />
-          ))}
-        </Box>
-      ) : "—" },
     ],
     actions: canDesign && (
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
-        <Button size="small" variant="outlined" onClick={() => { location.hash = `#/projects/${p.id}`; }}>Düzenle</Button>
-        <Button size="small" color="error" onClick={attempt(() => onRemove(p))}>Sil</Button>
+        <Button size="small" variant="outlined" color="inherit" startIcon={<EditIcon />} onClick={() => { location.hash = `#/projects/${p.id}`; }}
+          sx={rowButton({ color: "primary.main", borderColor: "primary.main", bgcolor: "action.selected" })}>Düzenle</Button>
+        <Button size="small" variant="outlined" color="inherit" startIcon={<DeleteIcon />} onClick={attempt(() => onRemove(p))}
+          sx={{ ...rowButton({ color: "error.main", borderColor: "error.light", bgcolor: "rgba(194, 47, 58, 0.08)" }), color: "text.secondary" }}>Sil</Button>
       </Box>
     ),
   }));
   return (
-    <>
+    <Box sx={{ width: "100%", maxWidth: 1200, mx: "auto", display: "flex", flexDirection: "column", gap: 2, minHeight: 0, flex: 1 }}>
       <Header title="Projeler">
         {canDesign && (
         <FormPanel add="Yeni proje" title={`Projeyi düzenle: ${current?.name}`} editing={current} onClose={close} width={600}
@@ -148,22 +155,6 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
           <NameField value={name} onChange={setName} />
           <TeamSelect value={chosen} onChange={setChosen} teams={teams} disabled={Boolean(current || team)} canAdd={canAdmin}
             hint={current ? "Ekip sonradan değiştirilemez." : team ? "Sağ üstte seçili ekipten gelir." : ""} />
-          {(canAdmin || links.length > 0) && (
-            <Section title="Projeye özel adres" action="Adres ekle"
-              description={canAdmin ? "İsteğe bağlı. Boşsa ortamın adresi kullanılır." : "Yalnız yönetici değiştirir."}
-              onAction={canAdmin && free.length > 0 ? () => setLinks([...links, { env: String(free[0].id), url: "" }]) : null}>
-              {links.map((link, i) => (
-                <Box key={i} sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-                  <Choice label={`${i + 1}. adresin ortamı`} value={link.env} disabled={!canAdmin} onChange={(env) => relink(i, { env })}
-                    options={environments.filter((e) => String(e.id) === link.env || free.includes(e)).map((e) => [String(e.id), e.name])} />
-                  <TextField size="small" value={link.url} placeholder="https://" disabled={!canAdmin} sx={{ flex: 1 }}
-                    onChange={(e) => relink(i, { url: e.target.value })}
-                    slotProps={{ htmlInput: { maxLength: 500, "aria-label": `${i + 1}. adres` } }} />
-                  {canAdmin && <IconButton size="small" aria-label={`${i + 1}. adresi sil`} onClick={() => setLinks(links.filter((_, n) => n !== i))}><CloseIcon fontSize="small" /></IconButton>}
-                </Box>
-              ))}
-            </Section>
-          )}
           <Section title="Ekranlar" description="Testler bu ekranlara göre gruplanır." action="Ekran ekle" onAction={() => { addScreen(); }}>
             {draft !== null && (
               <TextField size="small" autoFocus value={draft} placeholder="Ekran adı yazıp Enter'a basın" onChange={(e) => setDraft(e.target.value)}
@@ -189,12 +180,15 @@ export default function ProjectsPage({ projects, environments, canAdmin, current
         )}
       </Header>
       {error}
-      <ListPanel>
-          <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Proje veya ekran adı ile ara"
-            slotProps={{ htmlInput: { "aria-label": "Proje ara" } }} />
-          <DataTable id="projects" search={false} columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar", "Özel adres"]} rows={rows} actions
-            sorting={sorting} compare={compare} empty="Proje bulunamadı." />
-      </ListPanel>
-    </>
+      <Paper component="section" aria-label="Proje listesi" variant="outlined" sx={card}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1.5, px: 2.5, py: 2 }}>
+          <TextField size="small" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Proje veya ekran adı ile ara" sx={{ width: "100%", maxWidth: 360 }}
+            slotProps={{ htmlInput: { "aria-label": "Proje ara" }, input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
+          <Typography variant="body2" color="text.secondary" aria-live="polite">{`${rows.length} proje`}</Typography>
+        </Box>
+        <DataTable id="projects" search={false} columns={["Proje", ...(teamColumn ? ["Ekip"] : []), "Test", "Ekranlar"]} rows={rows} actions
+          sorting={sorting} compare={compare} empty="Proje bulunamadı." />
+      </Paper>
+    </Box>
   );
 }

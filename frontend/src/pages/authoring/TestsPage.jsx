@@ -18,7 +18,7 @@ import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { bar, BrowserChoice, Choice, usePages } from "../../components/ui.jsx";
+import { bar, BrowserChoice, Choice, usePages, Header } from "../../components/ui.jsx";
 import { Message } from "../../components/messages.jsx";
 import { BulkDraftDialog } from "../../components/drafting.jsx";
 import { confirm } from "../../lib/dialogs.jsx";
@@ -94,9 +94,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 0 }}>
-      <Box sx={{ ...bar, justifyContent: "space-between" }}>
-        <Typography component="h1" sx={{ fontSize: 22, fontWeight: 650 }}>Testler</Typography>
-        <Box sx={bar}>
+      <Header title="Testler">
           <Typography variant="body2" color="text.secondary">Ortam</Typography>
           <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
           <Button color="inherit" onClick={(e) => setSettings(e.currentTarget)}>Koşum ayarları{changed ? " •" : ""}</Button>
@@ -119,8 +117,7 @@ export default function TestsPage({ tests, environments, projects, plans, target
           {canDesign && <Button variant="outlined" onClick={() => { location.hash = "#/record"; }}>Kayıt ile oluştur</Button>}
           {ai && <Button variant="outlined" title="Gereksinim metninden birden fazla taslak" onClick={() => setBulk(true)}>Toplu taslak</Button>}
           {canDesign && <Button variant="contained" onClick={() => { location.hash = "#/tests/new"; }}>Yeni test</Button>}
-        </Box>
-      </Box>
+      </Header>
       {error && <Message key={error} kind="error" text={error} />}
       {bulk && <BulkDraftDialog environment={environment} project={projects.find((p) => String(p.id) === filters.project)} readable={readable} api={api}
         onClose={(saved) => { setBulk(false); if (saved) refresh(); }} />}

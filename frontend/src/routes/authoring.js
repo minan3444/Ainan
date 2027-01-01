@@ -22,11 +22,11 @@ function openInEditor(testCase, project) {
 }
 
 export async function projects({ id, refresh }) {
-  const [found, environments] = await Promise.all([api("/projects"), api("/environments")]);
+  const found = await api("/projects");
   const current = found.find((p) => String(p.id) === id);
   return screen(ProjectsPage, {
     projects: found.map((p) => ({ ...p, team: teamName(p.team_id) })), current,
-    environments, canAdmin: can("admin"), teams: me.teams, team: selectedTeam(), onSave: saveItem(api, "projects", current, refresh),
+    canAdmin: can("admin"), teams: me.teams, team: selectedTeam(), onSave: saveItem(api, "projects", current, refresh),
     onRemove: async (project) => {
       if (!await confirm(`"${project.name}" silinsin mi? Geçmiş koşumlar kalır.`)) return;
       await api(`/projects/${project.id}`, "DELETE");
@@ -79,7 +79,7 @@ async function editor({ id, refresh }) {
   const test = id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : await api(`/tests/${id}`);
   const [blocks, found, environments, tables] = await Promise.all([
     api("/blocks"), api("/projects"), api("/environments"), api("/data-tables")]);
-  // Kayıttan gelen senaryoda tahmin yok: adımlar hangi projenin adresiyle kaydedildiyse o.
+  // Kayıttan gelen senaryoda tahmin yok: kayıt başlarken seçilen proje.
   const project = test.project || (id === "new" && (recorded ? recorded.project : startProject(found, test.case))) || "";
   const unsavedStart = id === "new" && Boolean(recorded?.case); // kayıttan gelen adımlar henüz kaydedilmedi
   if (id === "new") recorded = null; // kayıttan gelen senaryo bir kez açılır

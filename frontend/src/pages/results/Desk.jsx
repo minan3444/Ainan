@@ -134,12 +134,10 @@ function Recent({ runs }) {
 const PERIODS = [["7", "Son 7 gün"], ["14", "Son 14 gün"], ["30", "Son 30 gün"], ["90", "Son 90 gün"]];
 
 export default function Desk({ failing, flaky, quick, recent, canRun, canDesign, canRecord, onRun,
-  period, environments, teams, team, alarm, onFilter, onTeam }) {
+  period, environments, alarm, onFilter }) {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, flex: 1, minHeight: 0 }}>
       <Header title="Bugün ilgilenmen gerekenler">
-        {teams.length > 0 && <Choice label="Ekip süzgeci" value={team} onChange={onTeam} empty={teams.length > 1 ? "Tüm ekiplerim" : null}
-          options={teams.map((t) => [String(t.id), t.name])} />}
         <Choice label="Dönem" value={period.days} onChange={(v) => onFilter("days", v)} options={PERIODS} />
         <Choice label="Ortam süzgeci" value={period.environment} onChange={(v) => onFilter("environment", v)} empty="Tüm ortamlar"
           options={environments.map((e) => [String(e.id), e.name])} />

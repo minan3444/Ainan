@@ -28,11 +28,16 @@ export const byName = (a, b) => a.localeCompare(b, "tr");
 export const unique = (values) => [...new Set(values.filter(Boolean))].sort(byName);
 const lower = (text) => text.toLocaleLowerCase("tr");
 
+// Ekip seçimi her sayfada başlık satırında, sayfanın düğmeleriyle yan yana ve aynı boydadır.
+export const TeamSlot = createContext(null);
+const oneHeight = { "& .MuiButton-root, & .MuiInputBase-root": { height: 40 } };
+
 export function Header({ title, children }) {
+  const team = useContext(TeamSlot);
   return (
-    <Box className="head" sx={{ ...bar, justifyContent: "space-between", m: 0 }}>
-      <Typography component="h1" sx={{ fontSize: 22, fontWeight: 650 }}>{title}</Typography>
-      <Box sx={bar}>{children}</Box>
+    <Box className="head" sx={{ ...bar, justifyContent: "space-between", m: 0, flexShrink: 0 }}>
+      {title ? <Typography component="h1" sx={{ fontSize: 22, fontWeight: 650 }}>{title}</Typography> : <span />}
+      <Box sx={{ ...bar, gap: 1.25, ml: "auto", ...oneHeight }}>{team}{children}</Box>
     </Box>
   );
 }
@@ -83,7 +88,7 @@ export function FormPanel({ add, title, editing, onClose, label, changed = true,
       <Button variant="contained" disableElevation startIcon={<AddIcon />} onClick={() => { close(); setAdding(true); }}>{add}</Button>
       <Drawer anchor="right" open={adding || Boolean(editing)} slotProps={{ paper: { sx: { width, maxWidth: "100%" } } }}>
         <Box component="form" noValidate onSubmit={submit} onKeyDown={keys} sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: "1px solid var(--line)" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, px: 3, py: 2.25, borderBottom: "1px solid var(--line)" }}>
             {icon && <Box aria-hidden="true" sx={{ width: 40, height: 40, borderRadius: 1, bgcolor: "action.selected", color: "primary.main", display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</Box>}
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography component="h2" sx={{ fontSize: 18, fontWeight: 650, m: 0 }}>{editing ? title : add}</Typography>

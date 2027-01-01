@@ -4,7 +4,7 @@ import Button from "@mui/material/Button";
 import { useEffect, useRef, useState } from "react";
 import { useAttempt } from "./ui.jsx";
 
-export function useRecordFill({ environment, projectId, api, onSteps, here }) {
+export function useRecordFill({ environment, api, onSteps, here }) {
   const [key, setKey] = useState(null); // süren kayıt
   const [starting, setStarting] = useState(false);
   const [error, attempt] = useAttempt();
@@ -50,7 +50,7 @@ export function useRecordFill({ environment, projectId, api, onSteps, here }) {
     const found = await api("/record/options");
     const target = found.local ? "" : found.agents[0];
     if (target === undefined) throw new Error("Sunucudan başka bir bilgisayardasınız. Kendi bilgisayarınızda `tap agent --record` çalıştırın.");
-    setKey((await api("/record/web", "POST", { url: "{{base_url}}", environment_id: Number(environment), target, project_id: projectId })).id);
+    setKey((await api("/record/web", "POST", { url: "{{base_url}}", environment_id: Number(environment), target })).id);
   });
   const start = async () => {
     setStarting(true);

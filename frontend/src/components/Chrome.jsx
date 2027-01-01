@@ -48,16 +48,7 @@ export function SideMenu({ page, groups, icons, user, pinned, onPin, onOpen, onL
   );
 }
 
-// Geri düğmesi solda, ekip seçimi sağda.
-export function TopBar({ onBack, teamName, teams, team, onTeam }) {
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1, flexShrink: 0 }}>
-      {onBack && <Button variant="outlined" size="small" onClick={onBack}>← Geri</Button>}
-      <Box sx={{ ml: "auto" }}>
-        {teams
-          ? <Choice label="Ekip" value={team} onChange={onTeam} options={teams} empty="Tüm ekiplerim" />
-          : teamName && <Typography variant="body2" color="text.secondary">{teamName}</Typography>}
-      </Box>
-    </Box>
-  );
+export function TeamChoice({ teamName, teams, team, onTeam }) {
+  if (teams) return <Choice label="Ekip" value={team} onChange={onTeam} options={teams} empty="Tüm ekiplerim" />;
+  return teamName ? <Typography variant="body2" color="text.secondary">{teamName}</Typography> : null;
 }

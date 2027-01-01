@@ -2,7 +2,7 @@
 import { readableStep } from "../domain/steps.js";
 import { api } from "../lib/api.js";
 import { batchLine, buckets, when } from "../lib/format.js";
-import { can, has, me, selectedTeam } from "../lib/session.js";
+import { can, has } from "../lib/session.js";
 import { filters, reportView } from "../lib/viewState.js";
 import { ICONS } from "../app/menu.js";
 import AuditPage from "../pages/results/AuditPage.jsx";
@@ -21,7 +21,7 @@ const dashboard = (extra = {}) => {
 };
 
 // Genel bakış: QA çalışma masası.
-export async function desk({ refresh, selectTeam }) {
+export async function desk({ refresh }) {
   const [d, plans, suites] = await Promise.all([dashboard(), api("/plans"), api("/suites")]);
   const environmentName = (id) => d.environments.find((e) => e.id === id)?.name || "";
   const quick = [
@@ -35,8 +35,8 @@ export async function desk({ refresh, selectTeam }) {
       failing: d.changes.filter((c) => c.kind !== "fixed").map((c) => ({ test: c.test, row: c.row, runId: c.last_run,
         cause: c.cause, isNew: c.kind === "new", environment: environmentName(c.environment_id) })),
       flaky: d.flaky.map((t) => ({ test: t.test, passed: t.passed, failed: t.failed, runId: t.last_run })),
-      quick, recent: d.recent, period: { ...filters }, environments: d.environments, teams: me.teams, team: selectedTeam(),
-      alarm: d.healing_alarm, onTeam: selectTeam, onFilter: (name, value) => { filters[name] = value; refresh(); },
+      quick, recent: d.recent, period: { ...filters }, environments: d.environments,
+      alarm: d.healing_alarm, onFilter: (name, value) => { filters[name] = value; refresh(); },
       canRun: can("runner"), canDesign: can("designer"), canRecord: has("recording"),
       onRun: async (item) => {
         const batch = await api(item.path, "POST", item.body);
@@ -46,14 +46,14 @@ export async function desk({ refresh, selectTeam }) {
   };
 }
 
-export async function reports({ refresh, selectTeam }) {
+export async function reports({ refresh }) {
   const d = await dashboard(filters.screen ? { screen: filters.screen } : {});
   return screen(ReportsPage, {
     data: { ...d, recent: d.recent.map((r) => ({ ...r, when: when(r.created_at) })) },
-    icons: ICONS, trend: buckets(d.trend), period: { ...filters }, teams: me.teams, team: selectedTeam(),
+    icons: ICONS, trend: buckets(d.trend), period: { ...filters },
     tab: reportView.tab, onlyFailed: reportView.onlyFailed, canRecord: can("designer") && has("recording"),
     onFilter: (name, value) => { filters[name] = value; refresh(); },
-    onTeam: selectTeam, onRefresh: () => refresh(),
+    onRefresh: () => refresh(),
     onTab: (value) => { reportView.tab = value; },
     onOnlyFailed: (value) => { reportView.onlyFailed = value; },
   }, { poll: d.queued || d.running ? 3000 : 0 });

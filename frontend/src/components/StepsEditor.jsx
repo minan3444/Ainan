@@ -1,11 +1,12 @@
 // Form ile adım yazma: test düzenleyici ve ortak adımlar ekranı kullanır. steps dizisi yerinde değişir.
+import DragIcon from "@mui/icons-material/DragIndicator";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
-import { useReducer, useState } from "react";
+import { useReducer, useRef, useState } from "react";
 import { Choice, bar } from "./ui.jsx";
 import { Message } from "./messages.jsx";
 
@@ -21,7 +22,7 @@ const parseHeaders = (text) => Object.fromEntries(text.split("\n").filter((line)
   return at < 0 ? [line.trim(), ""] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
 }));
 
-function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replace, pick, tools }) {
+function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replace, pick, tools, drag }) {
   const n = index + 1;
   const input = (label, value, onInput, hint, extra) => (
     <TextField size="small" value={value ?? ""} placeholder={hint || label} disabled={readOnly} sx={{ flex: 1, minWidth: 150 }}
@@ -103,7 +104,13 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replac
   };
   const actions = Object.entries(kit.ACTIONS).filter(([key]) => (key !== "use" || blocks.length) && (!apiOnly || key === "use" || key === "assert_response"));
   return (
-    <Box sx={{ ...bar, mb: 1 }}>
+    // Satır tutamaçtan sürüklenir; bırakılacağı yer çizgiyle gösterilir.
+    <Box onDragOver={drag?.over(index)} onDrop={drag?.drop(index)} onDragLeave={drag?.leave}
+      sx={{ ...bar, mb: 1, borderRadius: 1, outline: drag?.target === index ? "2px dashed" : "none", outlineColor: "primary.main" }}>
+      {drag && (
+        <Box component="span" draggable onDragStart={drag.start(index)} onDragEnd={drag.end} aria-label={`${n}. adımı sürükle`} role="img"
+          title="Sürükleyip bırakın" sx={{ display: "flex", cursor: "grab", color: "text.disabled" }}><DragIcon fontSize="small" /></Box>
+      )}
       {pick}
       {readOnly ? <Box component="b" sx={{ minWidth: 20, color: "text.secondary" }}>{n}</Box> : (
         // Numarayı değiştirmek adımı o sıraya taşır (Enter ya da başka yere tıklayınca).
@@ -125,6 +132,27 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
   const [name, setName] = useState("");
   const [notice, setNotice] = useState("");
   const move = (from, to) => { steps.splice(Math.min(to, steps.length - 1), 0, ...steps.splice(from, 1)); update(); };
+  const dragged = useRef(null); // yalnız bu listenin satırları; başka yerden sürüklenen kabul edilmez
+  const [target, setTarget] = useState(null);
+  const finish = () => { dragged.current = null; setTarget(null); };
+  const drag = {
+    target,
+    start: (i) => (e) => {
+      dragged.current = i;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", String(i + 1));
+      e.dataTransfer.setDragImage(e.currentTarget.parentElement, 12, 12);
+    },
+    over: (i) => (e) => { if (dragged.current !== null) { e.preventDefault(); setTarget(i); } },
+    leave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTarget(null); },
+    drop: (i) => (e) => {
+      if (dragged.current === null) return;
+      e.preventDefault();
+      if (dragged.current !== i) move(dragged.current, i);
+      finish();
+    },
+    end: finish,
+  };
   const add = (step) => { steps.push(step); update(); };
   const share = async () => {
     try {
@@ -146,7 +174,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
     <Box>
       {steps.map((step, i) => (
         <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update} move={move}
-          replace={(next) => { steps[i] = next; }}
+          replace={(next) => { steps[i] = next; }} drag={readOnly ? null : drag}
           pick={shareable && !readOnly && step.action !== "use" && (
             <Checkbox size="small" checked={chosen.includes(step)} slotProps={{ input: { "aria-label": `${i + 1}. adımı seç` } }}
               onChange={(e) => setChosen(e.target.checked ? [...chosen, step] : chosen.filter((s) => s !== step))} />

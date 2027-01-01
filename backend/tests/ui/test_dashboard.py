@@ -120,6 +120,10 @@ def test_user_journey(server, monkeypatch):
         page.get_by_label("2. adımın sırası").fill("1")
         page.get_by_label("2. adımın sırası").press("Enter")
         expect(chosen(page.get_by_label("Eylem 1"))).to_have_value("use")
+        # fareyle sürükle bırak: ikinci satır birincinin yerine, sonra geri
+        for first in ("assert_visible", "use"):
+            page.get_by_label("2. adımı sürükle").drag_to(page.get_by_label("1. adımı sürükle"))
+            expect(chosen(page.get_by_label("Eylem 1"))).to_have_value(first)
         page.get_by_role("button", name="Kaydet").click()
         page.get_by_role("row", name=re.compile("Formla yazıldı")).get_by_role("button", name="Çalıştır").click()
         expect(page.locator(".head .badge")).to_have_text("Geçti", timeout=30_000)

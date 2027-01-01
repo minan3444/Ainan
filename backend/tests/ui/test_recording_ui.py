@@ -356,9 +356,9 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         # genel bakışta sağ üstten ekip seçimi: kenar menüyle aynı seçim
         page.get_by_role("link", name="Raporlar").click()
         tests_card = page.locator(".card", has_text="Test sayısı").locator("b")
-        choose(page.get_by_label("Ekip süzgeci"), label="Kredi")
+        choose(page.get_by_label("Ekip", exact=True), label="Kredi")
         expect(tests_card).to_have_text("0")
-        choose(page.get_by_label("Ekip süzgeci"), label="Varsayılan")
+        choose(page.get_by_label("Ekip", exact=True), label="Varsayılan")
         expect(tests_card).to_have_text("3")
         expect(chosen(page.get_by_label("Ekip", exact=True))).to_have_value("1")
 

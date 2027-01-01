@@ -71,7 +71,7 @@ function MobileStage({ session, secrets, api, act, openInEditor, refresh }) {
 export default function RecordPage({ environments, projects, teamColumn, agents, local, devices, secrets, deviceNames, actions, canAdmin, api, openInEditor, refresh }) {
   const machines = [...(local ? [["", "Bu bilgisayar"]] : []), ...agents.map((a) => [a, a])];
   const [environment, setEnvironment] = useState(String(environments[0]?.id ?? ""));
-  // Projenin adresi varsa {{base_url}} odur; son seçilen proje hazır gelir.
+  // Kaydedilen test bu projeyle açılır; son seçilen proje hazır gelir.
   const [project, setProject] = useState(() => String(projects.find((p) => p.name === localStorage.getItem("lastProject"))?.id ?? ""));
   const pickProject = (value) => {
     setProject(value);
@@ -108,8 +108,7 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
   const startWeb = act(async () => {
     setSession(null);
     startedFor.current = projectName();
-    setRecording((await api("/record/web", "POST", { url, environment_id: Number(environment), target: machine,
-      project_id: project ? Number(project) : null })).id);
+    setRecording((await api("/record/web", "POST", { url, environment_id: Number(environment), target: machine })).id);
   });
   const connect = async () => {
     setConnecting(true);

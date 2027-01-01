@@ -52,7 +52,7 @@ def test_project_lifecycle_and_filters(app):  # noqa: F811
     assert viewer.get("/api/plans").json()[0]["project_ids"] == [project]
     assert designer.put(f"/api/projects/{project}", json={"name": "Mobil Şube"}).status_code == 200
     assert viewer.get("/api/projects").json() == [
-        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": ["Giriş"], "addresses": {},
+        {"id": project, "team_id": 1, "name": "Mobil Şube", "tests": 1, "defined": ["Giriş"],
          "screens": ["Giriş"]}]
     # silinen projenin testi kalır, bağlantısı kalkar
     assert designer.delete(f"/api/projects/{project}").status_code == 200
@@ -113,7 +113,7 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
             page.get_by_label("Ekran adı", exact=True).fill(screen)  # ikincisi Enter'sız: kaydedince yine girer
         page.get_by_role("button", name="Projeyi kaydet").click()
         page.get_by_role("button", name="2 ekran").click()  # listede sayı; tıklayınca alt alta
-        expect(page.get_by_role("listitem").filter(has_text="Çevirici")).to_be_visible()
+        expect(page.get_by_text("Çevirici", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi
         page.get_by_label("Proje ara").fill("döv")
         expect(page.locator("tbody tr")).to_have_count(1)
@@ -344,7 +344,7 @@ def test_long_lists_are_paged_and_searchable(server, app, db):  # noqa: F811
         browser.close()
 
 
-def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noqa: F811
+def test_new_project_is_ready_on_the_test_page(server, db):  # noqa: F811
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=load_config().browser_channel)
         page = browser.new_page(viewport={"width": 1440, "height": 860})
@@ -359,10 +359,7 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         page.get_by_label("Proje adı").fill("Kredi")
         page.get_by_role("button", name="Ekran ekle").click()
         page.get_by_label("Ekran adı", exact=True).fill("Taksit")
-        page.get_by_role("button", name="Adres ekle").click()
-        page.get_by_label("1. adres", exact=True).fill("https://kredi.ornek/")
         page.get_by_role("button", name="Projeyi kaydet").click()
-        expect(page.get_by_role("cell", name="demo", exact=True)).to_be_visible()
         page.get_by_label("Proje ara").fill("taks")  # ekran adı da aranır
         expect(page.locator("tbody tr")).to_have_count(1)
         page.get_by_role("link", name="Testler").click()
@@ -370,9 +367,7 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         # ekibin tek projesi ve tek ekranı hazır gelir
         expect(chosen(page.get_by_label("Proje", exact=True))).to_have_value("Kredi")
         expect(chosen(page.get_by_label("Ekran / modül"))).to_have_value("Taksit")
-        expect(page.get_by_text("Koşulacak adres: https://kredi.ornek/")).to_be_visible()
-        choose(page.get_by_label("Proje", exact=True), "")
-        expect(page.get_by_text("(ortamın adresi)")).to_be_visible()
+        expect(page.get_by_text(re.compile("Koşulacak adres: (?!tanımlı)"))).to_be_visible()  # seçili ortamın adresi
         assert not errors
         browser.close()
 

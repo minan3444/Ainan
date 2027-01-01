@@ -19,8 +19,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from app.adapters.access import audit
-from app.adapters.persistence import inventory, repository
-from app.adapters.persistence.db import Agent, Environment, Product, User
+from app.adapters.persistence import inventory
+from app.adapters.persistence.db import Agent, Environment, User
 from app.adapters.ops.config import Config
 from app.adapters.ops.files import load_yaml
 from app.adapters.ops.logs import log, redact
@@ -37,7 +37,6 @@ LOOPBACK = ("127.0.0.1", "::1", "testclient")
 class WebStart(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
     environment_id: int
-    project_id: int | None = None   # projenin o ortam için adresi varsa {{base_url}} odur
     target: str = Field(default="", max_length=100)  # "" = sunucunun çalıştığı bilgisayar
 
 
@@ -72,15 +71,12 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         return (config.local_recording and request.client is not None
                 and request.client.host in LOOPBACK and "x-forwarded-for" not in request.headers)
 
-    def environment(environment_id: int, project_id: int | None = None) -> dict:
+    def environment(environment_id: int) -> dict:
         with db.begin() as session:
             found = session.get(Environment, environment_id)
             if not found:
                 raise LookupError("ortam bulunamadı")
-            product = project_id and session.scalar(select(Product).where(Product.id == project_id))
-            if project_id and not product:
-                raise LookupError("proje bulunamadı")
-            return repository.environment_variables(found, product, config.variables)
+            return {**config.variables, **found.variables}
 
     def recording_agents(session) -> list[str]:
         query = select(Agent).where(Agent.kind == "agent", Agent.active).order_by(Agent.name)
@@ -103,7 +99,7 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
     # --- web ---
     @routes.post("/web", status_code=201)
     def start_web(body: WebStart, request: Request, user: User = require("designer")):
-        base = str(environment(body.environment_id, body.project_id).get("base_url", ""))
+        base = str(environment(body.environment_id).get("base_url", ""))
         url = body.url.replace("{{base_url}}", base)
         if not config.policy.allows(url) or urlsplit(url).scheme not in ("http", "https", "file"):
             raise HTTPException(422, "adres izin listesinde değil (config/tap.yaml)")

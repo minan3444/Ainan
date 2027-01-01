@@ -54,7 +54,7 @@ export function BulkDraftDialog({ environment, project, readable, api, onClose }
   const load = async (e) => { if (e.target.files[0]) setText((await e.target.files[0].text()).slice(0, 8000)); };
   const produce = async () => {
     setBusy(true);
-    await attempt(async () => setDrafts((await api("/drafts/scenarios", "POST", { text, environment_id: Number(environment), project_id: project?.id ?? null })).drafts))();
+    await attempt(async () => setDrafts((await api("/drafts/scenarios", "POST", { text, environment_id: Number(environment) })).drafts))();
     setBusy(false);
   };
   return (
@@ -87,7 +87,7 @@ const RULES = [
 const EXAMPLE = "Kullanıcı adı alanına ornek.kullanici yaz\nŞehir listesinden Ankara seç\nGiriş butonuna tıkla\n'Hoş geldiniz' yazısını gör";
 
 // Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
-export function DraftDialog({ environment, projectId, projectNeeded, api, onDraft, onClose }) {
+export function DraftDialog({ environment, api, onDraft, onClose }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
@@ -103,7 +103,7 @@ export function DraftDialog({ environment, projectId, projectNeeded, api, onDraf
     if (started) return;
     setSeconds(0);
     setStarted(Date.now());
-    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment), project_id: projectId })))();
+    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment) })))();
     setStarted(null);
   };
   return (
@@ -117,7 +117,6 @@ export function DraftDialog({ environment, projectId, projectNeeded, api, onDraf
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
           placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
-        {projectNeeded && <Alert severity="warning">Proje seçmediniz; sayfa ortamın kendi adresinden okunacak.</Alert>}
         <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. 10 ve daha fazla haneli numaralar gizlenerek gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
         {error}
       </DialogContent>
@@ -134,13 +133,13 @@ export function DraftDialog({ environment, projectId, projectNeeded, api, onDraf
 const CHECK = { found: ["Bulundu", "success"], missing: ["Bulunamadı", "error"], skipped: ["Denenemedi", "default"] };
 
 // Kaydetmeden deneme: hiçbir şey yazılmaz / tıklanmaz; sonuç bilgi amaçlıdır. children: aynı satırdaki diğer düğmeler.
-export function DryRun({ web, environment, projectId, source, readable, api, sorting, compare, children }) {
+export function DryRun({ web, environment, source, readable, api, sorting, compare, children }) {
   const [steps, setSteps] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, attempt] = useAttempt();
   const check = async () => {
     setBusy(true);
-    await attempt(async () => setSteps((await api("/drafts/check", "POST", { source: await source(), environment_id: Number(environment), project_id: projectId })).steps))();
+    await attempt(async () => setSteps((await api("/drafts/check", "POST", { source: await source(), environment_id: Number(environment) })).steps))();
     setBusy(false);
   };
   return (

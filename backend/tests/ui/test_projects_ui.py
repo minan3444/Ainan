@@ -53,6 +53,7 @@ def test_projects_add_edit_search_and_delete(app):  # noqa: F811
         page.get_by_role("button", name="Düzenle").click()
         expect(page.get_by_role("heading", name="Projeyi düzenle: Kredi")).to_be_visible()
         expect(save).to_be_disabled()  # değişiklik yok
+        expect(page.get_by_text("← Geri")).to_have_count(0)  # düzenleme paneli ayrı ekran değil
         page.get_by_role("button", name="Taksit", exact=True).click()  # etikete tıklayınca adı değişir
         page.get_by_label("Ekran 1", exact=True).fill("Taksit Hesabı")
         page.get_by_label("Ekran 1", exact=True).press("Enter")
@@ -63,6 +64,7 @@ def test_projects_add_edit_search_and_delete(app):  # noqa: F811
         expect(page.get_by_role("link", name="Bireysel Kredi")).to_be_visible()
 
         page.get_by_label("Proje ara").fill("hesabı")  # ekran adıyla da bulunur
+        expect(page.get_by_text("1 proje")).to_be_visible()  # sayaç süzülen sayıyı gösterir
         expect(page.locator("tbody tr")).to_have_count(1)
         page.get_by_label("Proje ara").fill("yok")
         expect(page.get_by_text("Proje bulunamadı.")).to_be_visible()

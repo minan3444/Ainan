@@ -171,10 +171,8 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
     if (value && !own.includes(d.screen)) d.screen = own.length === 1 ? own[0] : "";
     setNewScreen(false);
   };
-  const ownAddress = product?.addresses?.[environment];
-  const address = ownAddress || environments.find((x) => String(x.id) === environment)?.variables.base_url;
+  const address = environments.find((x) => String(x.id) === environment)?.variables.base_url;
   const onPage = !["android", "ios"].includes(d.platform);
-  const needsProject = !product && projects.some((p) => Object.keys(p.addresses || {}).length);
   // Ekran, seçili projenin listesinden gelir; serbest yazım yalnız "Yeni ekran" ile.
   const screens = unique([...projects.filter((p) => !newProject && p.name === project).flatMap((p) => p.screens),
     ...(d.screen && !newScreen ? [d.screen] : [])]);
@@ -184,7 +182,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
     redraw();
   };
   // Kayıttan gelen adımlar: dokunulmamış yeni testin hazır adımlarının yerine, değilse sonuna.
-  const recording = useRecordFill({ environment, projectId: product?.id ?? null, api, here: top, onSteps: (recorded) => {
+  const recording = useRecordFill({ environment, api, here: top, onSteps: (recorded) => {
     const current = data.current;
     const untouched = id === "new" && JSON.stringify(current.steps) === JSON.stringify(newCase.steps);
     replace({ ...current, steps: untouched ? recorded : [...current.steps, ...recorded] });
@@ -228,7 +226,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       </Header>
       {(canRun || !readOnly) && onPage && (
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
-          Koşulacak adres: <Box component="b">{address || "tanımlı değil"}</Box>{!ownAddress && address ? " (ortamın adresi)" : ""}
+          Koşulacak adres: <Box component="b">{address || "tanımlı değil"}</Box>
         </Typography>
       )}
       {error}
@@ -243,7 +241,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
             {drafted.skipped.map((line) => <Box key={line}>{line}</Box>)}
           </>}
         </>} />}
-      {drafting && <DraftDialog environment={environment} projectId={product?.id ?? null} projectNeeded={needsProject} api={api} onClose={() => setDrafting(false)}
+      {drafting && <DraftDialog environment={environment} api={api} onClose={() => setDrafting(false)}
         onDraft={(result) => { replace(result.case); setTab("steps"); setDrafting(false); setDrafted(result); }} />}
       {yaml == null && (
         <Paper key={`details-${version}`} sx={{ p: 2, display: "grid", gap: 2, flexShrink: 0, alignItems: "start", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
@@ -285,9 +283,9 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
             {tab === "steps" && (
               <>
                 {!readOnly && (
-                  <DryRun web={(d.platform || "web") === "web"} environment={environment} projectId={product?.id ?? null} source={source} readable={readable} api={api} sorting={sorting} compare={compare}>
-                    {canRecord && (d.platform || "web") === "web" && <Button size="small" variant="outlined" disabled={recording.busy || needsProject}
-                      title={needsProject ? "Önce proje seçin" : "Seçili ortamın adresinde yaptıklarınız adım olur"} onClick={recording.start}>⏺ Kayıt ile doldur</Button>}
+                  <DryRun web={(d.platform || "web") === "web"} environment={environment} source={source} readable={readable} api={api} sorting={sorting} compare={compare}>
+                    {canRecord && (d.platform || "web") === "web" && <Button size="small" variant="outlined" disabled={recording.busy}
+                      title="Seçili ortamın adresinde yaptıklarınız adım olur" onClick={recording.start}>⏺ Kayıt ile doldur</Button>}
                     {ai && <Button size="small" variant="outlined" onClick={() => setDrafting(true)}>✨ Yapay zekâ ile doldur</Button>}
                   </DryRun>
                 )}
