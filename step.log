@@ -187,3 +187,4 @@
 [01.01] 183 Yeni proje paneli yeni tasarim; tum acilir listeler ve duz HTML parcalari Material UI bilesenlerine cevrildi | ekran testleri
 [01.01] 184 Projeler listesi yeni tasarim; ekip secimi her sayfada baslik satirina tasindi | ekran testleri
 [01.01] 185 Projeye ozel adres kaldirildi; adimlar surukle birakla tasiniyor; duzenleme panelinde Geri dugmesi gizlendi | tum testler
+[01.01] 186 Cok ekranli proje: listede aramali pencere, panelde ekran listesi ve geri al; Esc ile kapanma (degisiklik varsa sorar); ayar menusunde Yonetim ve Hesabim basliklari | arayuz testleri

@@ -10,7 +10,11 @@ import InputAdornment from "@mui/material/InputAdornment";
 import Paper from "@mui/material/Paper";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemText from "@mui/material/ListItemText";
+import Popover from "@mui/material/Popover";
+import Alert from "@mui/material/Alert";
 import FormHelperText from "@mui/material/FormHelperText";
 import FormLabel from "@mui/material/FormLabel";
 import MenuItem from "@mui/material/MenuItem";
@@ -20,23 +24,118 @@ import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
-import { DataTable, FormPanel, Header, useAttempt, useMissing } from "../../components/ui.jsx";
+import { DataTable, FormPanel, Header, SEARCH_FROM, useAttempt, useMissing } from "../../components/ui.jsx";
+import { confirm } from "../../lib/dialogs.jsx";
 
 const lower = (text) => text.toLocaleLowerCase("tr");
 
-// Listede yalnız sayı görünür; tıklanınca ekranlar alt alta açılır.
-function Screens({ names }) {
-  const [open, setOpen] = useState(false);
+const has = (text, query) => lower(text).includes(lower(query));
+
+// Aranan parçayı işaretler.
+function Marked({ text, query }) {
+  const at = query ? lower(text).indexOf(lower(query)) : -1;
+  if (at < 0) return text;
+  return <>{text.slice(0, at)}<Box component="mark" sx={{ bgcolor: "action.selected", color: "inherit", borderRadius: 0.5 }}>{text.slice(at, at + query.length)}</Box>{text.slice(at + query.length)}</>;
+}
+
+function ScreenSearch({ value, onChange, label: name, placeholder, autoFocus }) {
+  // Esc önce aramayı temizler; boşken üstteki pencereye geçer.
+  const clear = (e) => { if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); } if (e.key === "Enter") e.preventDefault(); };
+  return <TextField fullWidth size="small" autoFocus={autoFocus} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={clear}
+    slotProps={{ htmlInput: { "aria-label": name }, input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />;
+}
+
+// Listede yalnız sayı görünür; ekranlar satırı büyütmeden, üstte açılan pencerede listelenir.
+function Screens({ project, names }) {
+  const [anchor, setAnchor] = useState(null);
+  const [query, setQuery] = useState("");
   if (!names.length) return "—";
+  const found = names.filter((s) => has(s, query));
+  const close = () => { setAnchor(null); setQuery(""); };
   return (
     <>
-      <Button size="small" aria-expanded={open} onClick={() => setOpen(!open)}>{`${names.length} ekran ${open ? "▴" : "▾"}`}</Button>
-      {open && (
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
-          {names.map((s) => <Chip key={s} size="small" variant="outlined" label={s} />)}
+      <Button size="small" variant="outlined" aria-haspopup="dialog" aria-expanded={Boolean(anchor)} endIcon={<ExpandIcon />}
+        onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 999, borderColor: "divider" }}>{`${names.length} ekran`}</Button>
+      <Popover open={Boolean(anchor)} anchorEl={anchor} onClose={close} anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        slotProps={{ paper: { role: "dialog", "aria-label": `${project} ekranları`, sx: { width: 300, mt: 0.75 } } }}>
+        <Box sx={{ px: 1.5, py: 1.25, borderBottom: 1, borderColor: "divider", display: "flex", flexDirection: "column", gap: 0.75 }}>
+          <Typography variant="subtitle2">{`${project} · ${query ? `${found.length} / ` : ""}${names.length} ekran`}</Typography>
+          {names.length >= SEARCH_FROM && <ScreenSearch autoFocus value={query} onChange={setQuery} label="Ekran ara" placeholder="Ekran ara" />}
         </Box>
-      )}
+        <List dense sx={{ maxHeight: 264, overflow: "auto" }}>
+          {found.map((s) => <ListItem key={s}><ListItemText primary={<Marked text={s} query={query} />} /></ListItem>)}
+          {!found.length && <ListItem><ListItemText secondary="Ekran bulunamadı." /></ListItem>}
+        </List>
+      </Popover>
     </>
+  );
+}
+
+let added = 0; // yeni eklenen satırların anahtarı (randomUUID yalnız https'te çalışır)
+
+// Paneldeki ekran listesi: ekle, ada tıklayıp değiştir, sil ve geri al.
+function ScreenEditor({ screens, setScreens, draft, setDraft }) {
+  const [query, setQuery] = useState("");
+  const [renaming, setRenaming] = useState(null);
+  const [removed, setRemoved] = useState(null);
+  const [duplicate, setDuplicate] = useState(false);
+  const add = () => {
+    const value = draft.trim();
+    if (!value) return;
+    if (screens.some((s) => lower(s.name.trim()) === lower(value))) { setDuplicate(true); return; }
+    setScreens([{ key: `yeni-${(added += 1)}`, old: "", name: value }, ...screens]);
+    setDraft(""); setQuery("");
+  };
+  const remove = (screen, at) => { setRemoved({ screen, at }); setScreens(screens.filter((s) => s.key !== screen.key)); };
+  const undo = () => { setScreens([...screens.slice(0, removed.at), removed.screen, ...screens.slice(removed.at)]); setRemoved(null); };
+  const filter = screens.length >= SEARCH_FROM ? query : "";
+  // Adı değiştirilen satır, arama dışına düşse de yazarken kaybolmaz.
+  const shown = screens.map((s, i) => ({ ...s, i })).filter((s) => s.key === renaming || has(s.name, filter));
+  const done = (e) => { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setRenaming(null); } };
+  return (
+    <Box component="section" aria-label="Ekranlar" sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, overflow: "hidden" }}>
+      <Box sx={{ px: 2.5, py: 2, display: "flex", flexDirection: "column", gap: 1.5, borderBottom: screens.length ? 1 : 0, borderColor: "divider" }}>
+        <Box>
+          <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, m: 0 }}>{`Ekranlar (${filter ? `${shown.length} / ` : ""}${screens.length})`}</Typography>
+          <Typography variant="body2" color="text.secondary">Testler bu ekranlara göre gruplanır.</Typography>
+        </Box>
+        <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+          <TextField fullWidth size="small" value={draft} placeholder="Yeni ekran adı yazıp Enter'a basın" error={duplicate} helperText={duplicate ? "Bu ekran zaten ekli." : undefined}
+            onChange={(e) => { setDraft(e.target.value); setDuplicate(false); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }}
+            slotProps={{ htmlInput: { maxLength: 100, "aria-label": "Ekran adı" } }} />
+          <Button variant="outlined" startIcon={<AddIcon />} onClick={add} sx={{ flexShrink: 0, height: 40 }}>Ekran ekle</Button>
+        </Box>
+        {screens.length >= SEARCH_FROM && <ScreenSearch value={query} onChange={setQuery} label="Eklenmiş ekranlarda ara" placeholder="Eklenmiş ekranlarda ara" />}
+      </Box>
+      {screens.length > 0 && (
+        <List dense disablePadding sx={{ maxHeight: 320, overflow: "auto" }}>
+          {shown.map((screen) => (
+            <ListItem key={screen.key} divider sx={{ gap: 1 }}>
+              {renaming === screen.key ? (
+                <TextField fullWidth size="small" autoFocus value={screen.name} onBlur={() => setRenaming(null)} onKeyDown={done}
+                  onChange={(e) => setScreens(screens.map((s) => (s.key === screen.key ? { ...s, name: e.target.value } : s)))}
+                  slotProps={{ htmlInput: { maxLength: 100, "aria-label": `Ekran ${screen.i + 1}` } }} />
+              ) : (
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Button size="small" color="inherit" title="Adını değiştir" onClick={() => setRenaming(screen.key)} sx={{ textAlign: "left" }}>
+                    {screen.name ? <Marked text={screen.name} query={filter} /> : "(adsız)"}
+                  </Button>
+                </Box>
+              )}
+              <IconButton size="small" aria-label={`${screen.name || "adsız"} ekranını kaldır`} onClick={() => remove(screen, screen.i)}>
+                <CloseIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </ListItem>
+          ))}
+          {!shown.length && <ListItem><ListItemText secondary="Ekran bulunamadı." /></ListItem>}
+        </List>
+      )}
+      {removed && (
+        <Alert severity="info" icon={false} action={<Button color="inherit" size="small" onClick={undo}>Geri al</Button>} sx={{ borderRadius: 0 }}>
+          {`“${removed.screen.name}” kaldırıldı.`}
+        </Alert>
+      )}
+    </Box>
   );
 }
 
@@ -87,37 +186,15 @@ function NameField({ value, onChange }) {
   );
 }
 
-function Section({ title, description, action, onAction, children }) {
-  return (
-    <Box component="section" aria-label={title} sx={{ border: 1, borderColor: "divider", borderRadius: 1.5, px: 2.5, py: 2, display: "flex", flexDirection: "column", gap: 1.5 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1.5 }}>
-        <Box>
-          <Typography component="h3" sx={{ fontSize: 14, fontWeight: 600, m: 0 }}>{title}</Typography>
-          <Typography variant="body2" color="text.secondary">{description}</Typography>
-        </Box>
-        {onAction && <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={onAction} sx={{ flexShrink: 0 }}>{action}</Button>}
-      </Box>
-      {children}
-    </Box>
-  );
-}
-
 export default function ProjectsPage({ projects, canAdmin, current, teamColumn, sorting, compare, canDesign, teams, team, onSave, onRemove }) {
   const [search, setSearch] = useState("");
   const [name, setName] = useState(current?.name || "");
   // old: kayıtlı ad (yeni satırda boş); ad değişince testler ve setler de güncellenir.
-  const [screens, setScreens] = useState(() => (current?.screens || []).map((s) => ({ old: s, name: s })));
-  const [draft, setDraft] = useState(null); // yazılmakta olan yeni ekran; null: kutu kapalı
-  const [renaming, setRenaming] = useState(-1);
+  const saved = () => (current?.screens || []).map((s) => ({ key: s, old: s, name: s }));
+  const [screens, setScreens] = useState(saved);
+  const [draft, setDraft] = useState(""); // yazılmakta olan yeni ekran
   // Enter'a basılmadan kaydedilirse yazılan ekran kaybolmaz.
-  const names = [...new Set([...screens.map((s) => s.name.trim()), (draft || "").trim()].filter(Boolean))];
-  const addScreen = () => {
-    const value = (draft || "").trim();
-    if (value && !screens.some((s) => s.name.trim() === value)) setScreens([...screens, { old: "", name: value }]);
-    setDraft("");
-  };
-  const onEnter = (task) => (e) => { if (e.key === "Enter") { e.preventDefault(); task(); } };
-  const edit = (index, value) => setScreens(screens.map((s, i) => (i === index ? { ...s, name: value } : s)));
+  const names = [...new Set([draft.trim(), ...screens.map((s) => s.name.trim())].filter(Boolean))];
   // Üstte bir ekip seçiliyse proje ona eklenir; "Tüm ekiplerim"de burada seçilir.
   const [chosen, setChosen] = useState(String(current?.team_id || team || ""));
   const [error, attempt] = useAttempt();
@@ -126,7 +203,11 @@ export default function ProjectsPage({ projects, canAdmin, current, teamColumn, 
     renames: Object.fromEntries(screens.filter((s) => s.old && s.name.trim() && s.name.trim() !== s.old).map((s) => [s.old, s.name.trim()])) }));
   const close = () => {
     if (current) { location.hash = "#/projects"; return; }
-    setName(""); setScreens([]); setDraft(null); setRenaming(-1); setChosen(String(team || ""));
+    setName(""); setScreens([]); setDraft(""); setChosen(String(team || ""));
+  };
+  // Esc: kaydedilmemiş yazı varsa sorar.
+  const escape = async (closePanel) => {
+    if (!changed || await confirm("Kaydedilmemiş değişiklikler silinsin ve panel kapatılsın mı?")) closePanel();
   };
   const matches = (p) => [p.name, ...p.screens].some((text) => lower(text).includes(lower(search)));
   const rows = projects.filter(matches).map((p) => ({
@@ -135,7 +216,7 @@ export default function ProjectsPage({ projects, canAdmin, current, teamColumn, 
       { text: p.name, node: <Link href={`#/projects/${p.id}`} underline="hover" sx={{ fontWeight: 600 }}>{p.name}</Link> },
       ...(teamColumn ? [{ text: p.team }] : []),
       { text: p.tests },
-      { text: p.screens.length, node: <Screens names={p.screens} /> },
+      { text: p.screens.length, node: <Screens project={p.name} names={p.screens} /> },
     ],
     actions: canDesign && (
       <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end" }}>
@@ -151,31 +232,11 @@ export default function ProjectsPage({ projects, canAdmin, current, teamColumn, 
       <Header title="Projeler">
         {canDesign && (
         <FormPanel add="Yeni proje" title={`Projeyi düzenle: ${current?.name}`} editing={current} onClose={close} width={600}
-          icon={<FolderIcon />} subtitle="Testlerinizi gruplayacağınız projeyi tanımlayın." label="Projeyi kaydet" changed={changed} onSave={save}>
+          icon={<FolderIcon />} subtitle="Testlerinizi gruplayacağınız projeyi tanımlayın." label="Projeyi kaydet" changed={changed} onSave={save} onEscape={escape}>
           <NameField value={name} onChange={setName} />
           <TeamSelect value={chosen} onChange={setChosen} teams={teams} disabled={Boolean(current || team)} canAdd={canAdmin}
             hint={current ? "Ekip sonradan değiştirilemez." : team ? "Sağ üstte seçili ekipten gelir." : ""} />
-          <Section title="Ekranlar" description="Testler bu ekranlara göre gruplanır." action="Ekran ekle" onAction={() => { addScreen(); }}>
-            {draft !== null && (
-              <TextField size="small" autoFocus value={draft} placeholder="Ekran adı yazıp Enter'a basın" onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={onEnter(addScreen)} slotProps={{ htmlInput: { maxLength: 100, "aria-label": "Ekran adı" } }} />
-            )}
-            {screens.length > 0 && (
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                {screens.map((screen, i) => (renaming === i ? (
-                  <TextField key={i} size="small" autoFocus value={screen.name} onChange={(e) => edit(i, e.target.value)} onBlur={() => setRenaming(-1)}
-                    onKeyDown={onEnter(() => setRenaming(-1))} slotProps={{ htmlInput: { maxLength: 100, "aria-label": `Ekran ${i + 1}` } }} />
-                ) : (
-                  <Box key={i} sx={{ display: "flex", alignItems: "center", border: 1, borderColor: "divider", borderRadius: 1 }}>
-                    <Button size="small" color="inherit" title="Adını değiştir" onClick={() => setRenaming(i)}>{screen.name || "(adsız)"}</Button>
-                    <IconButton size="small" aria-label={`${i + 1}. ekranı sil`} onClick={() => { setScreens(screens.filter((_, n) => n !== i)); setRenaming(-1); }}>
-                      <CloseIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
-                  </Box>
-                )))}
-              </Box>
-            )}
-          </Section>
+          <ScreenEditor screens={screens} setScreens={setScreens} draft={draft} setDraft={setDraft} />
         </FormPanel>
         )}
       </Header>

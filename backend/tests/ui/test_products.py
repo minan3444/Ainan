@@ -114,6 +114,7 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_role("button", name="Projeyi kaydet").click()
         page.get_by_role("button", name="2 ekran").click()  # listede sayı; tıklayınca alt alta
         expect(page.get_by_text("Çevirici", exact=True)).to_be_visible()
+        page.keyboard.press("Escape")  # pencere açıkken arkadaki liste erişilemez
         expect(page.get_by_role("link", name="Döviz")).to_be_visible()  # liste yenilendi
         page.get_by_label("Proje ara").fill("döv")
         expect(page.locator("tbody tr")).to_have_count(1)

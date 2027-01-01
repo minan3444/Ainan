@@ -221,7 +221,7 @@ th[aria-sort="descending"] button::after { content: " ▼"; }
 }
 
 /* Ayarlar ve Entegrasyonlar: solda başlık listesi, sağda içerik. */
-.sections { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+.sections { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 12px; align-items: start; }
 .sections > .menu { display: flex; flex-direction: column; gap: 2px; padding: 8px; margin: 0; }
 .menu a { padding: 8px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; }
 .menu a:hover { background: var(--soft); }

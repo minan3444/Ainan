@@ -65,7 +65,7 @@ export function Input({ label, value, onChange, required, slotProps, ...rest }) 
 
 // add: düğmenin ve yeni kayıt panelinin adı. editing doluysa panel kendiliğinden açılır; changed değilse kaydedilemez.
 // invalid: kutu olmayan zorunlu seçimler (liste, tablo) için hata metni. onSave false dönerse panel açık kalır.
-export function FormPanel({ add, title, editing, onClose, label, changed = true, invalid, onSave, width = 480, noEnter, extra, icon, subtitle, children }) {
+export function FormPanel({ add, title, editing, onClose, label, changed = true, invalid, onSave, width = 480, noEnter, extra, icon, subtitle, onEscape, children }) {
   const [adding, setAdding] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,8 @@ export function FormPanel({ add, title, editing, onClose, label, changed = true,
   return (
     <>
       <Button variant="contained" disableElevation startIcon={<AddIcon />} onClick={() => { close(); setAdding(true); }}>{add}</Button>
-      <Drawer anchor="right" open={adding || Boolean(editing)} slotProps={{ paper: { sx: { width, maxWidth: "100%" } } }}>
+      <Drawer anchor="right" open={adding || Boolean(editing)}
+        onClose={(_, reason) => { if (reason === "escapeKeyDown" && onEscape && !busy) onEscape(close); }} slotProps={{ paper: { sx: { width, maxWidth: "100%" } } }}>
         <Box component="form" noValidate onSubmit={submit} onKeyDown={keys} sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, px: 3, py: 2.25, borderBottom: "1px solid var(--line)" }}>
             {icon && <Box aria-hidden="true" sx={{ width: 40, height: 40, borderRadius: 1, bgcolor: "action.selected", color: "primary.main", display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</Box>}
@@ -161,7 +162,7 @@ export function useProjectFilter(filters, projects, rows) {
 }
 
 export const PAGE_ROWS = 25; // sunucudaki sayfa boyu ile aynı
-const SEARCH_FROM = 10; // bundan kısa listede arama kutusu yer kaplamasın
+export const SEARCH_FROM = 10; // bundan kısa listede arama kutusu yer kaplamasın
 
 // Bütün listelerin sayfalaması buradan çizilir; tek sayfalık listede görünmez.
 export function Pager({ count, page, onChange, perPage = PAGE_ROWS }) {
