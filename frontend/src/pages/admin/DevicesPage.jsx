@@ -1,3 +1,4 @@
+import { DeviceSteps } from "../../components/parts.jsx";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -20,11 +21,7 @@ const paper = { p: 2, display: "flex", flexDirection: "column", gap: 1.5, flex: 
 const Steps = () => (
   <Box sx={{ color: "text.secondary" }}>
     <Typography>Henüz cihaz yok.</Typography>
-    <ol>
-      <li>Cihazı hazırlayın: USB ile telefon takın (geliştirici modu açık) veya emülatör / simülatör başlatın.</li>
-      <li>Aynı makinede Appium sunucusunu başlatın (varsayılan adres http://127.0.0.1:4723).</li>
-      <li>Cihazlar ekranından ekleyin ve "Bağlantıyı dene" ile doğrulayın. Ayrıntı: docs/KURULUM.md, Mobil.</li>
-    </ol>
+    <DeviceSteps />
   </Box>
 );
 

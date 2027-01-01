@@ -201,10 +201,10 @@ function KeyForm({ title, intro, example, teams, api }) {
       <Buttons><Button variant="contained" onClick={add}>Anahtar oluştur</Button></Buttons>
       {status}
       {created && (
-        <div role="status">
+        <Box role="status">
           <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
-          <pre>{created}</pre>
-        </div>
+          <Box component="pre">{created}</Box>
+        </Box>
       )}
     </Card>
   );
@@ -227,16 +227,16 @@ export default function IntegrationsPage({ sections, category, cards, selected, 
   const Form = FORMS[selected];
   return (
     <Sections page="integrations" title="Entegrasyonlar" sections={sections} current={category}>
-      <div className="tiles">
+      <Box className="tiles">
         {cards.map(([id, title, text, letters]) => (
           <Paper key={id} component="a" className="tile" href={`#/integrations/${category}/${id}`} aria-current={id === selected ? "true" : undefined}>
-            <span className={`logo logo-${id}`} aria-hidden="true">{letters}</span>
+            <Box component="span" className={`logo logo-${id}`} aria-hidden="true">{letters}</Box>
             <Typography component="b" sx={{ fontWeight: 650 }}>{title}</Typography>
             <Muted>{text}</Muted>
             {id in connected && <Chip size="small" variant="outlined" color={connected[id] ? "success" : "default"} label={connected[id] ? "Bağlı" : "Tanımlı değil"} />}
           </Paper>
         ))}
-      </div>
+      </Box>
       <Form key={selected} selected={selected} {...props} />
     </Sections>
   );

@@ -1,3 +1,5 @@
+import ListItem from "@mui/material/ListItem";
+import List from "@mui/material/List";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -51,16 +53,16 @@ function MobileStage({ session, secrets, api, act, openInEditor, refresh }) {
             {button("Yukarı kaydır", { kind: "swipe", value: "up" })}{button("Aşağı kaydır", { kind: "swipe", value: "down" })}
             {button("Geri", { kind: "back" })}{button("Ekranı yenile", { kind: "refresh" })}{button("Son adımı sil", { kind: "undo" })}
           </Box>
-          <ol className="steps">
-            {screen.steps.map((s, index) => <li key={index}>{`${s.text} ${s.target ? Object.values(s.target).join(" ") : ""} ${s.value || ""}`}</li>)}
-          </ol>
+          <List component="ol" className="steps" dense sx={{ listStyle: "decimal", pl: 3 }}>
+            {screen.steps.map((s, index) => <ListItem key={index} sx={{ display: "list-item", py: 0, px: 0.5 }}>{`${s.text} ${s.target ? Object.values(s.target).join(" ") : ""} ${s.value || ""}`}</ListItem>)}
+          </List>
           <Box sx={bar}>
             <Named label="Senaryo adı" value={name} onChange={setName} grow />
             <Button variant="contained" onClick={act(async () => openInEditor((await api(`${base}/finish`, "POST", { name })).case))}>Bitir ve düzenleyicide aç</Button>
             <Button onClick={act(async () => { await api(base, "DELETE"); refresh(); })}>İptal</Button>
           </Box>
         </Box>
-        <img className={busy ? "phone busy" : "phone"} alt="Cihaz ekranı" src={`/api${base}/screen?t=${screen.stamp}`} onClick={tap} />
+        <Box component="img" className={busy ? "phone busy" : "phone"} alt="Cihaz ekranı" src={`/api${base}/screen?t=${screen.stamp}`} onClick={tap} />
       </Box>
     </Card>
   );
@@ -125,7 +127,7 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
   };
 
   return (
-    <div ref={here} className="desk">
+    <Box ref={here} className="desk">
       <Header title="Kayıt ile senaryo">
         <Muted>Ortam</Muted>
         <Choice label="Ortam" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
@@ -150,10 +152,10 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
           </Box>
         )}
         {!devices.length && (
-          <div>
+          <Box>
             <Typography>Henüz cihaz yok. {canAdmin ? <Link href="#/devices">Cihaz ekle</Link> : "Yöneticiden cihaz eklemesini isteyin."}</Typography>
             <DeviceSteps />
-          </div>
+          </Box>
         )}
       </Card>
       {recording && (
@@ -163,6 +165,6 @@ export default function RecordPage({ environments, projects, teamColumn, agents,
         </Card>
       )}
       {session && <MobileStage session={session} secrets={secrets} api={named} act={act} openInEditor={(testCase) => openInEditor(testCase, projectName())} refresh={refresh} />}
-    </div>
+    </Box>
   );
 }

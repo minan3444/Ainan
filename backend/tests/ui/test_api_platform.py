@@ -4,18 +4,19 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from mui import choose, chosen
 from playwright.sync_api import expect, sync_playwright
 from sqlalchemy import select
+from test_dashboard import server  # noqa: F401
+from test_platform import PASSWORD, app, db  # noqa: F401  (fixtures)
 
-from app.adapters.persistence import repository
-from app.adapters.running import execution
-from app.adapters.persistence.db import TestVersion
 from app.adapters.ops.config import load_config
+from app.adapters.persistence import repository
+from app.adapters.persistence.db import TestVersion
+from app.adapters.running import execution
 from app.domain.model import TestCase
 from app.domain.policy import UrlPolicy
 from app.domain.values import Secrets
-from test_dashboard import server  # noqa: F401
-from test_platform import PASSWORD, app, db  # noqa: F401  (fixtures)
 
 
 class Service(BaseHTTPRequestHandler):
@@ -93,9 +94,11 @@ def test_api_test_can_be_written_on_screen(server, db):  # noqa: F811
         page.get_by_role("link", name="Testler").click()
         page.goto(f"{server}/#/tests/new")
         page.get_by_label("Senaryo adı").fill("Servis ayakta")
-        page.locator("select:has(option[value=api])").select_option("api")
-        expect(page.get_by_label("Eylem 1")).to_have_value("assert_response")
-        assert page.get_by_label("Eylem 1").locator("option").count() == 1
+        choose(page.get_by_label("Tür", exact=True), "api")
+        expect(chosen(page.get_by_label("Eylem 1"))).to_have_value("assert_response")
+        page.get_by_label("Eylem 1").click()
+        expect(page.get_by_role("option")).to_have_count(1)
+        page.keyboard.press("Escape")
         page.get_by_label("Başlıklar 1").fill("Authorization: Bearer {{secret:servis}}")
         page.get_by_role("button", name="Kaydet").click()
         expect(page.get_by_role("link", name="Servis ayakta")).to_be_visible()

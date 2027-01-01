@@ -1,3 +1,4 @@
+import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
@@ -65,10 +66,10 @@ export default function Machines({ agents, teams, api, act, sorting, compare }) 
       </SectionHead>
       {created && (
         <Card title="Yeni anahtar">
-          <div role="status">
+          <Box role="status">
             <Typography>Anahtar yalnız şimdi gösteriliyor. Kopyalayın; sayfadan ayrılınca bir daha görülemez.</Typography>
-            <pre>{created}</pre>
-          </div>
+            <Box component="pre">{created}</Box>
+          </Box>
         </Card>
       )}
       <Listing id="machines" columns={["Ad", "Tür", "Durum", "Yapabildikleri", "Grup", "Son görülme", "Etkin"]}

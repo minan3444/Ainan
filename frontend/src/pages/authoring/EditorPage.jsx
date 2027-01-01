@@ -207,7 +207,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
 
   return (
     <>
-      <div ref={top} />
+      <Box ref={top} />
       <Header title={test.code ? `${test.code} · ${test.name}` : test.name}>
         {test.approval === "pending" && <Chip color="warning" variant="outlined" label="Onay bekliyor" />}
         {!readOnly && test.approval === "pending" && <Button variant="outlined" disabled={recording.busy} onClick={approve}>Onayla</Button>}
@@ -228,7 +228,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       </Header>
       {(canRun || !readOnly) && onPage && (
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: "right", overflowWrap: "anywhere" }}>
-          Koşulacak adres: <b>{address || "tanımlı değil"}</b>{!ownAddress && address ? " (ortamın adresi)" : ""}
+          Koşulacak adres: <Box component="b">{address || "tanımlı değil"}</Box>{!ownAddress && address ? " (ortamın adresi)" : ""}
         </Typography>
       )}
       {error}
@@ -236,11 +236,11 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied ? "warning" : "success"} onClose={() => setDrafted(false)}
         text={<>
           Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
-          {drafted.unchecked && <p>Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</p>}
-          {drafted.emptied && <p><b>Değeri boş bırakılan alanlar (cümlede yazmıyordu, siz yazın):</b> {drafted.emptied.join(", ")}</p>}
+          {drafted.unchecked && <Box component="p">Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</Box>}
+          {drafted.emptied && <Box component="p"><Box component="b">Değeri boş bırakılan alanlar (cümlede yazmıyordu, siz yazın):</Box> {drafted.emptied.join(", ")}</Box>}
           {drafted.skipped?.length > 0 && <>
-            <p><b>Adıma dönüşmeyen cümleler ({drafted.skipped.length}):</b></p>
-            {drafted.skipped.map((line) => <div key={line}>{line}</div>)}
+            <Box component="p"><Box component="b">Adıma dönüşmeyen cümleler ({drafted.skipped.length}):</Box></Box>
+            {drafted.skipped.map((line) => <Box key={line}>{line}</Box>)}
           </>}
         </>} />}
       {drafting && <DraftDialog environment={environment} projectId={product?.id ?? null} projectNeeded={needsProject} api={api} onClose={() => setDrafting(false)}

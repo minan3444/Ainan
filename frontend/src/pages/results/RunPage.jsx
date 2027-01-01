@@ -68,7 +68,7 @@ function Step({ id, step: s, canDesign, ai, api }) {
   const base = `/runs/${id}/steps/${s.number}`;
   return (
     <ListItem component="li" className={s.passed ? "passed" : "failed"} sx={{ display: "block" }}>
-      <span title={s.description}>{`${s.passed ? "✓" : "✗"} ${s.number}. ${s.text}`}</span>
+      <Box component="span" title={s.description}>{`${s.passed ? "✓" : "✗"} ${s.number}. ${s.text}`}</Box>
       {s.error && <Alert severity={s.passed ? "info" : "error"} sx={{ my: 1 }}>{s.error}</Alert>}
       {canDesign && !s.passed && s.screenshot && s.description.startsWith("assert_screenshot") && (
         <Ask label="Yeni görünümü onayla" waiting="Kaydediliyor…" task={() => api(`${base}/baseline`, "POST")}
@@ -80,8 +80,8 @@ function Step({ id, step: s, canDesign, ai, api }) {
           task={async () => { const reply = await api(`${base}/proposal`, "POST"); if (reply.proposal) location.hash = "#/proposals"; return reply; }}
           done={(reply) => !reply.proposal && <Muted>Model uygun bir öğe bulamadı.</Muted>} />
       )}
-      {s.evidence && <Fold title="Konsol ve ağ hataları"><pre>{s.evidence}</pre></Fold>}
-      {s.screenshot && <img src={`/api${base}/screenshot`} alt={`Adım ${s.number} ekran görüntüsü`} />}
+      {s.evidence && <Fold title="Konsol ve ağ hataları"><Box component="pre">{s.evidence}</Box></Fold>}
+      {s.screenshot && <Box component="img" src={`/api${base}/screenshot`} alt={`Adım ${s.number} ekran görüntüsü`} />}
     </ListItem>
   );
 }

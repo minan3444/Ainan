@@ -10,20 +10,22 @@ from pathlib import Path
 
 import pytest
 import uvicorn
+from mui import choose, chosen
 from playwright.sync_api import expect, sync_playwright
+from test_mobile import MOBILE, FakeAppium, appium, phone  # noqa: F401  (fixtures)
+from test_platform import PASSWORD, app, client, db  # noqa: F401  (fixtures)
 
-from app.adapters.persistence import inventory
-from app.adapters.running import agent as agent_client, devices, recorder
-from app.adapters.running.worker import run_one
 from app.adapters.access.vault import Vault
 from app.adapters.ops.config import load_config
 from app.adapters.ops.files import parse_test
+from app.adapters.persistence import inventory
+from app.adapters.running import agent as agent_client
+from app.adapters.running import devices, recorder
 from app.adapters.running.mobile_recorder import elements, target_at
 from app.adapters.running.runners.mobile import DriverError
+from app.adapters.running.worker import run_one
 from app.api import recording
 from app.api.main import create_app
-from test_mobile import MOBILE, FakeAppium, appium, phone  # noqa: F401  (fixtures)
-from test_platform import PASSWORD, client, db, app  # noqa: F401  (fixtures)
 
 XML = """<?xml version="1.0" encoding="UTF-8"?><hierarchy>
 <android.widget.FrameLayout bounds="[0,0][1080,2400]">
@@ -205,7 +207,7 @@ def test_mobile_recording_screen_in_the_browser(device_app):
         page.get_by_role("button", name="Cihazı bağla").click()
         screen = page.get_by_alt_text("Cihaz ekranı")
         expect(screen).to_be_visible()
-        page.get_by_label("Ekrana tıklayınca").select_option("assert")
+        choose(page.get_by_label("Ekrana tıklayınca"), "assert")
         box = screen.bounding_box()
         screen.click(position={"x": box["width"] * 0.5, "y": box["height"] * 0.27})
         expect(page.get_by_text("Görünür olmalı Giriş")).to_be_visible()
@@ -300,7 +302,7 @@ def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # no
         page.set_viewport_size({"width": width, "height": height})
         page.get_by_role("link", name="Raporlar").click()
         page.locator(".dash").wait_for()
-        expect(page.get_by_label("Dönem")).to_have_value("14")  # kutu gösterilen verinin dönemini söyler
+        expect(chosen(page.get_by_label("Dönem"))).to_have_value("14")  # kutu gösterilen verinin dönemini söyler
         main = page.evaluate("() => { const m = document.querySelector('main');"
                              " return [m.scrollHeight - m.clientHeight, m.scrollWidth - m.clientWidth,"
                              " document.documentElement.scrollHeight - innerHeight] }")
@@ -334,9 +336,9 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
     admin.post("/api/teams", json={"name": "Kredi"})
     with signed_in_browser(app) as page:
         page.get_by_role("link", name="Testler").click()
-        expect(page.get_by_label("Ekip", exact=True)).to_have_value("2")  # adı ilk gelen ekip seçili
+        expect(chosen(page.get_by_label("Ekip", exact=True))).to_have_value("2")  # adı ilk gelen ekip seçili
         expect(page.get_by_text("Henüz test yok.")).to_be_visible()      # öbür ekibinkiler görünmez
-        page.get_by_label("Ekip", exact=True).select_option(label="Varsayılan")
+        choose(page.get_by_label("Ekip", exact=True), label="Varsayılan")
         expect(page.locator("th", has_text="Ekip")).to_have_count(0)
         expect(page.get_by_role("cell", name="Kart limiti", exact=True)).to_be_visible()  # yeni liste geldi
         page.get_by_label("Test ara").fill("kredi")
@@ -346,7 +348,7 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         page.get_by_role("button", name="Seçilenlerden set oluştur").click()
         row = page.get_by_role("row", name="Regresyon")
         expect(row).to_contain_text("2")
-        page.get_by_label("Ekip", exact=True).select_option(label="Tüm ekiplerim")
+        choose(page.get_by_label("Ekip", exact=True), label="Tüm ekiplerim")
         expect(page.locator("th", has_text="Ekip")).to_be_visible()
         row.get_by_role("button", name="Sil").click()
         page.get_by_role("dialog").get_by_role("button", name="Evet").click()
@@ -354,11 +356,11 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         # genel bakışta sağ üstten ekip seçimi: kenar menüyle aynı seçim
         page.get_by_role("link", name="Raporlar").click()
         tests_card = page.locator(".card", has_text="Test sayısı").locator("b")
-        page.get_by_label("Ekip süzgeci").select_option(label="Kredi")
+        choose(page.get_by_label("Ekip süzgeci"), label="Kredi")
         expect(tests_card).to_have_text("0")
-        page.get_by_label("Ekip süzgeci").select_option(label="Varsayılan")
+        choose(page.get_by_label("Ekip süzgeci"), label="Varsayılan")
         expect(tests_card).to_have_text("3")
-        expect(page.get_by_label("Ekip", exact=True)).to_have_value("1")
+        expect(chosen(page.get_by_label("Ekip", exact=True))).to_have_value("1")
 
 
 def test_remember_me_and_admin_switch(app):  # noqa: F811

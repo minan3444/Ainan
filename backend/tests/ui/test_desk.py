@@ -2,9 +2,15 @@
 import re
 
 import pytest
+from mui import choose, chosen
 from playwright.sync_api import expect
-
-from test_recording_ui import app, client, db, fake_record, signed_in_browser  # noqa: F401
+from test_recording_ui import (  # noqa: F401
+    app,
+    client,
+    db,
+    fake_record,
+    signed_in_browser,
+)
 
 
 @pytest.mark.parametrize("width, height", [(1366, 700), (1920, 960)])
@@ -82,14 +88,14 @@ def test_new_step_types_can_be_written_in_the_form(app):  # noqa: F811
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
-        page.get_by_label("Eylem 2", exact=True).select_option("switch_window")
+        choose(page.get_by_label("Eylem 2", exact=True), "switch_window")
         expect(page.get_by_label("Değer 2", exact=True)).to_have_value("new")
-        page.get_by_label("Eylem 2", exact=True).select_option("assert_dialog")
+        choose(page.get_by_label("Eylem 2", exact=True), "assert_dialog")
         page.get_by_label("Değer 2", exact=True).fill("Parola girin")
         page.get_by_role("button", name="+ Adım ekle").nth(1).click()
-        page.get_by_label("Eylem 3", exact=True).select_option("dialog_answer")
-        expect(page.get_by_label("Cevap 3", exact=True)).to_have_value("accept")
-        page.get_by_label("Eylem 3", exact=True).select_option("close_window")
+        choose(page.get_by_label("Eylem 3", exact=True), "dialog_answer")
+        expect(chosen(page.get_by_label("Cevap 3", exact=True))).to_have_value("accept")
+        choose(page.get_by_label("Eylem 3", exact=True), "close_window")
         expect(page.get_by_label("Öğe 3", exact=True)).to_have_count(0)
         page.get_by_role("button", name="Diğer işlemler").click()
         page.get_by_role("menuitem", name="YAML görünümü").click()

@@ -1,4 +1,5 @@
 // Ortak parçalar: açılır bölüm, dosya seçme, onay penceresi, cihaz hazırlama adımları.
+import Box from "@mui/material/Box";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -18,7 +19,7 @@ const hidden = { position: "absolute", width: 1, height: 1, opacity: 0, overflow
 export const FilePick = ({ label, accept, onChange, children }) => (
   <Button component="label" variant="outlined" size="small" sx={{ alignSelf: "flex-start" }}>
     {children}
-    <input type="file" accept={accept} aria-label={label} onChange={onChange} style={hidden} />
+    <Box component="input" type="file" accept={accept} aria-label={label} onChange={onChange} style={hidden} />
   </Button>
 );
 

@@ -1,8 +1,8 @@
 """Kuru koşum: öğeleri arar, hiçbir şeyi değiştirmez; CSV yükleme tarayıcıda denenir."""
 import os
 
+from mui import choose
 from playwright.sync_api import expect
-
 from test_platform import SOURCE, app, client, db  # noqa: F401  (fixtures)
 from test_recording_ui import signed_in_browser
 
@@ -67,7 +67,7 @@ def test_shared_data_table_screen(app):  # noqa: F811
         page.get_by_role("tab", name="Adımlar").click()
         page.get_by_role("tab", name="Test verisi").click()
         expect(page.get_by_label("1. sütun adı")).to_have_value("kelime")
-        page.get_by_label("Veri kaynağı").select_option("Kullanıcılar")
+        choose(page.get_by_label("Veri kaynağı"), "Kullanıcılar")
         expect(page.get_by_label("1. satır 1. sütun")).to_have_value("ayse")
         if folder := os.environ.get("AINAN_EKRAN"):
             page.screenshot(path=f"{folder}/ortak-tablo.png")

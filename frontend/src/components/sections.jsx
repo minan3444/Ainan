@@ -11,7 +11,7 @@ export default function Sections({ page, title, sections, current, children }) {
   return (
     <>
       <Header title={title} />
-      <div className="sections">
+      <Box className="sections">
         <Paper component="nav" className="menu" aria-label={`${title} bölümleri`} sx={{ p: 1 }}>
           <List dense disablePadding>
             {sections.map(([key, label, group], i) => [
@@ -22,7 +22,7 @@ export default function Sections({ page, title, sections, current, children }) {
           </List>
         </Paper>
         <Box className="sections-content" sx={{ display: "flex", flexDirection: "column", gap: 1.5, maxWidth: 1100 }}>{children}</Box>
-      </div>
+      </Box>
     </>
   );
 }

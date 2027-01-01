@@ -1,4 +1,5 @@
 // Uygulama çerçevesi: yan menü, üst çubuk (geri + ekip) ve sayfa alanı.
+import Box from "@mui/material/Box";
 import { useState } from "react";
 import { SideMenu, TopBar } from "../components/Chrome.jsx";
 import { me, selectedTeam } from "../lib/session.js";
@@ -32,8 +33,8 @@ export default function Shell({ page, onTeam, onLogout, children }) {
   const onBack = backTo(page);
   const names = ["shell", isPinned && "pinned", quiet && "quiet", open && "open"].filter(Boolean).join(" ");
   return (
-    <div className={names} onClick={click} onMouseMove={move}>
-      <div className="desk chrome">
+    <Box className={names} onClick={click} onMouseMove={move}>
+      <Box className="desk chrome">
         <SideMenu page={page} groups={menuGroups()} icons={ICONS} user={`${me.username} · ${me.role}`} pinned={isPinned}
           onLogout={onLogout} onLeave={() => setQuiet(false)} onOpen={() => setOpen((value) => !value)}
           onPin={() => {
@@ -41,16 +42,16 @@ export default function Shell({ page, onTeam, onLogout, children }) {
             setPinned(!isPinned);
             return !isPinned;
           }} />
-      </div>
-      <main key={page}> {/* sayfa değişince kaydırma başa döner */}
+      </Box>
+      <Box component="main" key={page}> {/* sayfa değişince kaydırma başa döner */}
         {(onBack || me.teams.length > 0) && (
-          <div className="desk chrome">
+          <Box className="desk chrome">
             <TopBar onBack={onBack} team={selectedTeam()} onTeam={onTeam} teamName={me.teams[0]?.name}
               teams={me.teams.length > 1 ? me.teams.map((t) => [String(t.id), t.name]) : null} />
-          </div>
+          </Box>
         )}
         {children}
-      </main>
-    </div>
+      </Box>
+    </Box>
   );
 }

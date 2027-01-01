@@ -2,12 +2,12 @@
 import re
 
 from playwright.sync_api import expect
+from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
+from test_recording_ui import signed_in_browser
 
 from app.adapters.access.vault import Vault
 from app.adapters.ops.config import load_config
 from app.api.main import create_app
-from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
-from test_recording_ui import signed_in_browser
 
 
 def test_batch_is_paged_and_filtered(db, tmp_path):  # noqa: F811

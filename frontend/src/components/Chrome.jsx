@@ -17,14 +17,14 @@ export function SideMenu({ page, groups, icons, user, pinned, onPin, onOpen, onL
       <IconButton className="menu-open" aria-label="Menü" onClick={(e) => { e.stopPropagation(); onOpen(); }}
         sx={{ display: "none", "@media (max-width: 720px)": { display: "inline-flex" } }}>☰</IconButton>
       <Box component="nav" className="side" aria-label="Ana menü" onMouseLeave={onLeave}>
-        <div className="brand">
-          <img src="mark.png" alt="" />
-          <span>Ainan</span>
+        <Box className="brand">
+          <Box component="img" src="mark.png" alt="" />
+          <Box component="span">Ainan</Box>
           <IconButton className="pin" title="Menüyü sabitle / bırak" aria-label="Menüyü sabitle" aria-pressed={isPinned}
             onClick={(e) => { setPinned(onPin()); e.currentTarget.blur(); }}>
             <Icon path={icons.pin} />
           </IconButton>
-        </div>
+        </Box>
         {groups.map(([title, links]) => [
           title && <ListSubheader key={title} component="p" className="group" disableSticky disableGutters
             sx={{ lineHeight: 1.5, bgcolor: "transparent" }}>{title}</ListSubheader>,
@@ -32,17 +32,17 @@ export function SideMenu({ page, groups, icons, user, pinned, onPin, onOpen, onL
             <ListItemButton key={hash} component="a" href={hash} title={label} disableRipple
               aria-current={page === hash.slice(2) ? "page" : undefined}>
               <Icon path={icons[icon]} />
-              <span>{label}</span>
+              <Box component="span">{label}</Box>
             </ListItemButton>
           )),
         ])}
-        <div className="user">
-          <span>{user}</span>
+        <Box className="user">
+          <Box component="span">{user}</Box>
           <Button variant="outlined" size="small" title="Çıkış" disableRipple onClick={onLogout} sx={{ minWidth: 0 }}>
             <Icon path={icons.logout} />
-            <span>Çıkış</span>
+            <Box component="span">Çıkış</Box>
           </Button>
-        </div>
+        </Box>
       </Box>
     </>
   );

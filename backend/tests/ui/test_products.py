@@ -1,5 +1,4 @@
 """Projeler (arayüz), liste süzgeçleri ve açılır pencere kapatma."""
-from pathlib import Path
 import json
 import os
 import re
@@ -7,21 +6,23 @@ import shutil
 import subprocess
 import time
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from mui import choose, chosen
 from playwright.sync_api import expect, sync_playwright
+from sqlalchemy import select
+from test_dashboard import server  # noqa: F401
+from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
 
-from app.adapters.persistence import repository
-from app.adapters.running import execution, recorder, worker
-from app.adapters.persistence.db import TestVersion
 from app.adapters.ops.config import ROOT, load_config
+from app.adapters.persistence import repository
+from app.adapters.persistence.db import TestVersion
+from app.adapters.running import execution, recorder, worker
 from app.adapters.running.runners.web import WebRunner
 from app.api import recording
 from app.domain.model import Step, TestCase
-from test_dashboard import server  # noqa: F401
-from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 HEADERS = {"X-Requested-With": "tap"}
 
@@ -99,17 +100,17 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         expect(first).to_contain_text("Alfa")
         page.get_by_role("button", name=re.compile("^test", re.I)).click()
         expect(first).to_contain_text("Bravo")
-        page.get_by_label("Proje süzgeci").select_option(label="Kredi")
+        choose(page.get_by_label("Proje süzgeci"), label="Kredi")
         expect(page.get_by_text("1 / 2 test")).to_be_visible()
         page.get_by_role("link", name="Projeler").click()
         page.get_by_role("button", name="Yeni proje").click()
         page.get_by_role("button", name="Projeyi kaydet").click()  # boş gönderilen zorunlu alan kızarır
         expect(page.get_by_label("Proje adı")).to_have_attribute("aria-invalid", "true")
         page.get_by_label("Proje adı").fill("Döviz")
-        expect(page.get_by_label("Ekip", exact=True)).not_to_have_value("")
+        expect(page.get_by_role("combobox", name="Ekip")).not_to_contain_text("Ekip seçin")
         for number, screen in enumerate(("Kur", "Çevirici"), 1):
-            page.get_by_role("button", name="+ Ekran ekle").click()
-            page.get_by_label(f"Ekran {number}", exact=True).fill(screen)
+            page.get_by_role("button", name="Ekran ekle").click()
+            page.get_by_label("Ekran adı", exact=True).fill(screen)  # ikincisi Enter'sız: kaydedince yine girer
         page.get_by_role("button", name="Projeyi kaydet").click()
         page.get_by_role("button", name="2 ekran").click()  # listede sayı; tıklayınca alt alta
         expect(page.get_by_role("listitem").filter(has_text="Çevirici")).to_be_visible()
@@ -119,9 +120,9 @@ def test_sort_filter_and_popup_box_in_browser(server, db):  # noqa: F811
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         choice = page.get_by_label("Proje", exact=True)
-        choice.select_option("Kart")
-        choice.select_option("Döviz")  # seçiliyken de bütün projeler listede
-        choice.select_option(label="+ Yeni proje…")
+        choose(choice, "Kart")
+        choose(choice, "Döviz")  # seçiliyken de bütün projeler listede
+        choose(choice, label="+ Yeni proje…")
         page.get_by_label("Yeni proje adı").fill("Sigorta")
         page.get_by_label("Açılır pencereyi kapat 1").check()
         page.get_by_role("button", name="Diğer işlemler").click()
@@ -246,7 +247,7 @@ def test_selected_tests_run_from_the_list_in_one_step(server, db):  # noqa: F811
         # API testinde kuru koşum paneli görünmez
         page.goto(f"{server}/#/tests/new")
         expect(page.get_by_role("button", name="Dene", exact=True)).to_be_visible()
-        page.locator("select:has(option[value=api])").select_option("api")
+        choose(page.get_by_label("Tür", exact=True), "api")
         expect(page.get_by_role("button", name="Dene", exact=True)).to_be_hidden()
         assert not errors
         browser.close()
@@ -356,9 +357,9 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         page.get_by_role("link", name="Projeler").click()
         page.get_by_role("button", name="Yeni proje", exact=True).click()
         page.get_by_label("Proje adı").fill("Kredi")
-        page.get_by_role("button", name="+ Ekran ekle").click()
-        page.get_by_label("Ekran 1", exact=True).fill("Taksit")
-        page.get_by_role("button", name="+ Adres ekle").click()
+        page.get_by_role("button", name="Ekran ekle").click()
+        page.get_by_label("Ekran adı", exact=True).fill("Taksit")
+        page.get_by_role("button", name="Adres ekle").click()
         page.get_by_label("1. adres", exact=True).fill("https://kredi.ornek/")
         page.get_by_role("button", name="Projeyi kaydet").click()
         expect(page.get_by_role("cell", name="demo", exact=True)).to_be_visible()
@@ -367,10 +368,10 @@ def test_project_address_is_saved_and_shown_on_the_test_page(server, db):  # noq
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         # ekibin tek projesi ve tek ekranı hazır gelir
-        expect(page.get_by_label("Proje", exact=True)).to_have_value("Kredi")
-        expect(page.get_by_label("Ekran / modül")).to_have_value("Taksit")
+        expect(chosen(page.get_by_label("Proje", exact=True))).to_have_value("Kredi")
+        expect(chosen(page.get_by_label("Ekran / modül"))).to_have_value("Taksit")
         expect(page.get_by_text("Koşulacak adres: https://kredi.ornek/")).to_be_visible()
-        page.get_by_label("Proje", exact=True).select_option("")
+        choose(page.get_by_label("Proje", exact=True), "")
         expect(page.get_by_text("(ortamın adresi)")).to_be_visible()
         assert not errors
         browser.close()
@@ -427,10 +428,10 @@ def test_record_fill_adds_the_recorded_steps_in_the_editor(server, db, monkeypat
         expect(page.get_by_role("dialog")).to_contain_text("Henüz ortak adım yok")
         page.get_by_role("button", name="Tamam").click()
         page.get_by_role("button", name="Kayıt ile doldur").click()
-        expect(page.get_by_label("Eylem 2")).to_have_value("click")  # hazır adımların yerine geçer
+        expect(chosen(page.get_by_label("Eylem 2"))).to_have_value("click")  # hazır adımların yerine geçer
         expect(page.get_by_label("Eylem 3")).to_have_count(0)
         page.get_by_role("button", name="Kayıt ile doldur").click()
-        expect(page.get_by_label("Eylem 4")).to_have_value("click")  # dolu testte sona eklenir
+        expect(chosen(page.get_by_label("Eylem 4"))).to_have_value("click")  # dolu testte sona eklenir
         monkeypatch.setattr(recording, "record", lambda *args: time.sleep(8) or fake(*args))
         page.get_by_role("button", name="Kayıt ile doldur").click()
         expect(page.get_by_role("button", name="Kaydet", exact=True)).to_be_disabled()
@@ -468,7 +469,7 @@ def test_database_settings_and_query_step(server, db, tmp_path):  # noqa: F811
         page.get_by_label("Bağlantı adı").fill("Kredi Test")
         page.get_by_role("textbox", name="Sunucu", exact=True).fill("dbtest.kurum.local")
         page.get_by_role("textbox", name="Veritabanı", exact=True).fill("kredi")
-        page.get_by_label("Veritabanı kullanıcısı", exact=True).select_option(label="Test okuyucu")
+        choose(page.get_by_label("Veritabanı kullanıcısı", exact=True), label="Test okuyucu")
         page.screenshot(path=shots / "2-baglanti.png")
         page.get_by_role("button", name="Bağlantı ekle", exact=True).click()
         expect(page.get_by_text("Bağlantı kaydedildi")).to_be_visible()
@@ -479,20 +480,20 @@ def test_database_settings_and_query_step(server, db, tmp_path):  # noqa: F811
 
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
-        page.get_by_label("Eylem 2").select_option("db_value")
-        page.get_by_label("Veritabanı 2").select_option("Kredi Test")
+        choose(page.get_by_label("Eylem 2"), "db_value")
+        choose(page.get_by_label("Veritabanı 2"), "Kredi Test")
         page.get_by_label("Sorgu 2").fill("SELECT bakiye FROM hesap WHERE no = 1")
         page.get_by_label("Değişken adı 2").fill("bakiye")
         page.get_by_role("button", name="+ Adım ekle").nth(1).click()
-        page.get_by_label("Eylem 3").select_option("assert_number")
-        page.get_by_label("Öğe türü 3").select_option("css")
+        choose(page.get_by_label("Eylem 3"), "assert_number")
+        choose(page.get_by_label("Öğe türü 3"), "css")
         page.get_by_label("Öğe 3").fill("#bakiye")
         page.get_by_label("Değer 3").fill("{{bakiye}}")
         page.screenshot(path=shots / "4-adimlar.png", full_page=True)
         page.get_by_role("button", name="Kaydet", exact=True).click()
         expect(page).to_have_url(re.compile(r"#/tests$"))
         page.get_by_role("link", name=re.compile("Yeni test")).first.click()
-        expect(page.get_by_label("Veritabanı 2")).to_have_value("Kredi Test")
+        expect(chosen(page.get_by_label("Veritabanı 2"))).to_have_value("Kredi Test")
         expect(page.get_by_label("Değişken adı 2")).to_have_value("bakiye")
         expect(page.get_by_label("Değer 3")).to_have_value("{{bakiye}}")
         page.set_viewport_size({"width": 390, "height": 844})  # telefon

@@ -4,14 +4,14 @@ import time
 
 from playwright.sync_api import expect
 from sqlalchemy import make_url, select
+from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
+from test_recording_ui import signed_in_browser
 
 from app.adapters.access.vault import Vault
 from app.adapters.ops.config import load_config
 from app.adapters.persistence.db import Run, Suite, Test, TestVersion
 from app.api.main import create_app
 from app.cli import admin, common
-from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
-from test_recording_ui import signed_in_browser
 
 
 def test_delete_by_tag(db, tmp_path, monkeypatch):  # noqa: F811

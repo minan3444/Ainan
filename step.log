@@ -184,3 +184,4 @@
 [01.01] 180 Ayarlar menusunde "Yonetim" basligi kaldirildi | ekran testleri
 [01.01] 181 Tum sayfalarda ekle dugmesi ve sag panel; zorunlu alanlar yildizli, bos gonderilince kizarir; Tum ekiplerim gorunumunde test, secilen projenin ekibine kaydedilir | ekran ve ekip testleri
 [01.01] 182 Projeler sekmesi icin ekran testi eklendi | ekran testi
+[01.01] 183 Yeni proje paneli yeni tasarim; tum acilir listeler ve duz HTML parcalari Material UI bilesenlerine cevrildi | ekran testleri

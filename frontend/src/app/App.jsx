@@ -1,4 +1,5 @@
 // Adres değişince sayfanın verisi yüklenir; veri gelene kadar eski sayfa ekranda kalır.
+import Box from "@mui/material/Box";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, onUnauthorized } from "../lib/api.js";
 import { isAsking, mayLeave } from "../lib/guard.js";
@@ -78,10 +79,10 @@ export default function App() {
     const Form = shown.login;
     return (
       <Themed>
-        <div className="login-page">
-          {["sky", "orbit", "planet"].map((part) => <div key={part} className={part} aria-hidden="true" />)}
-          <div className="desk"><Form key={shown.key} api={api} onSignedIn={load} onLogout={logout} /></div>
-        </div>
+        <Box className="login-page">
+          {["sky", "orbit", "planet"].map((part) => <Box key={part} className={part} aria-hidden="true" />)}
+          <Box className="desk"><Form key={shown.key} api={api} onSignedIn={load} onLogout={logout} /></Box>
+        </Box>
       </Themed>
     );
   }
@@ -90,8 +91,8 @@ export default function App() {
     <Themed>
       <Shell page={page} onTeam={selectTeam} onLogout={logout}>
         {problem
-          ? <div className="desk" key={key}><PageError error={problem} /></div>
-          : <div className="desk-page" key={page}><div className="desk"><PageBoundary key={key}><view.Page {...view.props} /></PageBoundary></div></div>}
+          ? <Box className="desk" key={key}><PageError error={problem} /></Box>
+          : <Box className="desk-page" key={page}><Box className="desk"><PageBoundary key={key}><view.Page {...view.props} /></PageBoundary></Box></Box>}
       </Shell>
     </Themed>
   );

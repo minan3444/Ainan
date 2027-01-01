@@ -5,15 +5,16 @@ import threading
 
 import pytest
 import uvicorn
+from mui import choose, chosen
 from playwright.sync_api import expect, sync_playwright
+from test_platform import PASSWORD, SOURCE, db  # noqa: F401  (db fixture)
 
-from app.adapters.persistence import repository
-from app.adapters.ops.config import load_config
-from app.adapters.assistant.llm import OpenAICompatible
 from app.adapters.access.vault import Vault
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.ops.config import load_config
+from app.adapters.persistence import repository
 from app.adapters.running.worker import work
 from app.api.main import create_app
-from test_platform import PASSWORD, SOURCE, db  # noqa: F401  (db fixture)
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def test_user_journey(server, monkeypatch):
         page.get_by_placeholder("Parola").fill(PASSWORD)
         page.get_by_role("button", name="Giriş yap").click()
         page.get_by_role("link", name="Entegrasyonlar").click()
-        page.get_by_label("Sağlayıcı").select_option("openai_compatible")
+        choose(page.get_by_label("Sağlayıcı"), "openai_compatible")
         page.get_by_label("Model", exact=True).fill("yerel-model")
         page.get_by_role("button", name="Kaydet").click()
         expect(page.get_by_text("Kaydedildi")).to_be_visible()
@@ -97,28 +98,28 @@ def test_user_journey(server, monkeypatch):
         page.get_by_role("button", name="Yeni blok", exact=True).click()
         page.get_by_label("Blok adı").fill("Sayfayı aç")
         page.get_by_role("button", name="+ Adım ekle").click()
-        page.get_by_label("Eylem 1").select_option("goto")
+        choose(page.get_by_label("Eylem 1"), "goto")
         page.get_by_role("button", name="Bloğu kaydet").click()
         expect(page.get_by_role("link", name="Sayfayı aç")).to_be_visible()
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         page.get_by_label("Senaryo adı").fill("Formla yazıldı")
-        page.get_by_label("Ekran / modül").select_option(label="+ Yeni ekran…")
+        choose(page.get_by_label("Ekran / modül"), label="+ Yeni ekran…")
         page.get_by_label("Yeni ekran adı").fill("Login")
-        page.get_by_label("Eylem 1").select_option("use")
+        choose(page.get_by_label("Eylem 1"), "use")
         # adı listede olan roller ayrıca "Başka rol" yazdırmaz
-        page.get_by_label("Öğe türü 2").select_option("checkbox")
-        expect(page.get_by_label("Öğe türü 2").locator("option:checked")).to_have_text("Onay kutusu")
-        page.get_by_label("Öğe türü 2").select_option("button")
+        choose(page.get_by_label("Öğe türü 2"), "checkbox")
+        expect(page.get_by_label("Öğe türü 2")).to_have_text("Onay kutusu")
+        choose(page.get_by_label("Öğe türü 2"), "button")
         page.get_by_label("Öğe 2").fill("Giriş")
         # numarayı değiştirmek adımı o sıraya taşır; sınır dışı numara sona koyar
         page.get_by_label("1. adımın sırası").fill("9")
         page.get_by_label("1. adımın sırası").press("Enter")
-        expect(page.get_by_label("Eylem 2")).to_have_value("use")
+        expect(chosen(page.get_by_label("Eylem 2"))).to_have_value("use")
         expect(page.get_by_label("Öğe 1")).to_have_value("Giriş")
         page.get_by_label("2. adımın sırası").fill("1")
         page.get_by_label("2. adımın sırası").press("Enter")
-        expect(page.get_by_label("Eylem 1")).to_have_value("use")
+        expect(chosen(page.get_by_label("Eylem 1"))).to_have_value("use")
         page.get_by_role("button", name="Kaydet").click()
         page.get_by_role("row", name=re.compile("Formla yazıldı")).get_by_role("button", name="Çalıştır").click()
         expect(page.locator(".head .badge")).to_have_text("Geçti", timeout=30_000)
@@ -155,7 +156,7 @@ def test_user_journey(server, monkeypatch):
         page.get_by_role("button", name="Tamam").click()
         expect(page.get_by_role("row", name=re.compile("yeni.kisi"))).to_contain_text("Tasarımcı")
         page.get_by_role("button", name="yeni.kisi düzenle").click()
-        page.get_by_label("Rol", exact=True).select_option("runner")
+        choose(page.get_by_label("Rol", exact=True), "runner")
         page.get_by_role("button", name="Kaydet", exact=True).click()
         page.get_by_role("button", name="Tamam").click()
         expect(page.get_by_role("row", name=re.compile("yeni.kisi"))).to_contain_text("Koşucu")
@@ -216,10 +217,10 @@ def test_team_picker_filters_in_browser(server, db):  # noqa: F811
         page.get_by_role("button", name="Yeni ekip").click()
         page.get_by_label("Ekip adı").fill("Kredi")
         page.get_by_role("button", name="Ekip ekle").click()
-        page.get_by_label("Ekip", exact=True).select_option(label="Kredi")
+        choose(page.get_by_label("Ekip", exact=True), label="Kredi")
         page.get_by_role("link", name="Testler").click()
         expect(page.get_by_text("0 / 0 test")).to_be_visible()
-        page.get_by_label("Ekip", exact=True).select_option(label="Tüm ekiplerim")
+        choose(page.get_by_label("Ekip", exact=True), label="Tüm ekiplerim")
         page.get_by_role("link", name="Testler").click()
         expect(page.get_by_text("1 / 1 test")).to_be_visible()
         assert not errors
@@ -245,8 +246,8 @@ def test_add_machine_and_pick_it_in_browser(server):  # noqa: F811
         page.get_by_role("link", name="Testler").click()
         expect(page.get_by_label("Tarayıcı", exact=True)).to_have_count(0)  # ayarlar kapalıyken üst çubuk sade
         page.get_by_role("button", name="Koşum ayarları").click()
-        page.get_by_label("Makine", exact=True).select_option("vm01")
-        page.get_by_label("Tarayıcı", exact=True).select_option("msedge")
+        choose(page.get_by_label("Makine", exact=True), "vm01")
+        choose(page.get_by_label("Tarayıcı", exact=True), "msedge")
         page.keyboard.press("Escape")
         expect(page.get_by_role("button", name="Koşum ayarları •")).to_be_visible()
         page.get_by_role("link", name="Test setleri").click()

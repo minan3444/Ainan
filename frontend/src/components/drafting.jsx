@@ -1,5 +1,7 @@
 // Test düzenleyicinin yardımcı kartları: yapay zekâ taslağı ve kuru koşum.
 // Test taslağı ve deneme: yapay zekâ pencereleri ile kuru koşum.
+import ListItem from "@mui/material/ListItem";
+import List from "@mui/material/List";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -27,7 +29,7 @@ function Draft({ draft, project, readable, api, onSaved }) {
   if (draft.error) return <Alert severity="error">{`${draft.sentence} — üretilemedi: ${draft.error}`}</Alert>;
   return (
     <Fold title={draft.sentence}>
-      <ol>{draft.case.steps.map((s, i) => <li key={i}>{readable(s)}</li>)}</ol>
+      <List component="ol" dense sx={{ listStyle: "decimal", pl: 3 }}>{draft.case.steps.map((s, i) => <ListItem key={i} sx={{ display: "list-item", py: 0, px: 0.5 }}>{readable(s)}</ListItem>)}</List>
       {draft.emptied && <Alert severity="warning">Değeri boş bırakılan alanlar (siz yazın): {draft.emptied.join(", ")}</Alert>}
       {draft.unchecked && <Alert severity="warning">Her cümlenin adıma dönüp dönmediği denetlenemedi; adımları cümleyle karşılaştırın.</Alert>}
       {draft.skipped?.length > 0 && <Alert severity="warning">Adıma dönüşmeyen cümleler: {draft.skipped.join(" · ")}</Alert>}
@@ -109,7 +111,7 @@ export function DraftDialog({ environment, projectId, projectNeeded, api, onDraf
       <DialogTitle>Yapay zekâ ile taslak</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box component="ul" aria-label="Yazım kuralları" sx={{ m: 0, pl: 2.5, color: "text.secondary", typography: "body2" }}>
-          {RULES.map((rule) => <li key={rule}>{rule}</li>)}
+          {RULES.map((rule) => <ListItem key={rule} sx={{ display: "list-item", py: 0, px: 0.5 }}>{rule}</ListItem>)}
         </Box>
         <TextField autoFocus multiline minRows={5} value={sentence} onChange={(e) => setSentence(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}

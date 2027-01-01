@@ -143,7 +143,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
   const tool = (label, symbol, onClick) => <IconButton size="small" aria-label={label} onClick={onClick}>{symbol}</IconButton>;
 
   return (
-    <div>
+    <Box>
       {steps.map((step, i) => (
         <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update} move={move}
           replace={(next) => { steps[i] = next; }}
@@ -176,6 +176,6 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
           <Button size="small" variant="contained" onClick={share}>Seçilenleri ortak adım yap</Button>
         </Box>
       )}
-    </div>
+    </Box>
   );
 }

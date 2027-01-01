@@ -2,14 +2,14 @@
 from dataclasses import replace
 
 from playwright.sync_api import expect
-
-from app.adapters.ops.config import load_config
-from app.adapters.assistant.llm import OpenAICompatible
-from app.adapters.access.vault import Vault
-from app.api.main import create_app
-from app.application.generate import SPLIT, split_requirements
 from test_platform import client, db  # noqa: F401  (fixtures)
 from test_recording_ui import signed_in_browser
+
+from app.adapters.access.vault import Vault
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.ops.config import load_config
+from app.api.main import create_app
+from app.application.generate import SPLIT, split_requirements
 
 GOOD = ('{"name": "Giriş", "steps": [{"action": "goto", "url": "{{base_url}}"}, '
         '{"action": "assert_visible", "target": {"label": "Şifre"}}]}')

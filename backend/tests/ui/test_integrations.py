@@ -1,22 +1,23 @@
 """Entegrasyonlar: izin listesi, anahtarın şifreli saklanması, Teams bildirimi, Jira olayı ve ekran."""
 import dataclasses
-import re
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from mui import chosen
 from playwright.sync_api import expect, sync_playwright
 from sqlalchemy import select
-
-from app.adapters.connectors import integrations, notify
-from app.adapters.persistence.db import AuditEntry, Integration
-from app.adapters.ops.config import load_config
-from app.adapters.access.vault import Vault
-from tap_sdk import Registry, RunFinished
 from test_dashboard import server  # noqa: F401
 from test_platform import PASSWORD, app, db  # noqa: F401  (fixtures)
 from test_products import _client
+
+from app.adapters.access.vault import Vault
+from app.adapters.connectors import integrations, notify
+from app.adapters.ops.config import load_config
+from app.adapters.persistence.db import AuditEntry, Integration
+from tap_sdk import Registry, RunFinished
 
 HOSTS = ("jira.kurum.local", "127.0.0.1")
 
@@ -117,7 +118,7 @@ def test_integration_cards_in_browser(server):  # noqa: F811
         page.get_by_role("button", name="Giriş yap").click()
         page.get_by_role("link", name="Entegrasyonlar").click()
         page.get_by_role("link", name=re.compile("Gemini")).click()
-        expect(page.get_by_label("Sağlayıcı")).to_have_value("gemini")
+        expect(chosen(page.get_by_label("Sağlayıcı"))).to_have_value("gemini")
         page.get_by_role("link", name="Proje yönetimi").click()
         expect(page.get_by_role("link", name=re.compile("Jira"))).to_contain_text("Tanımlı değil")
         page.get_by_label("Jira adresi").fill("https://kotu.example")

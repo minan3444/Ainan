@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
-
-from app.adapters.access import license
-from app.adapters.ops.config import load_config
-from app.adapters.access.vault import Vault
-from app.api.main import create_app
-from app.cli import main
 from test_platform import client, db  # noqa: F401  (fixtures)
 from test_recording_ui import signed_in_browser
+
+from app.adapters.access import license
+from app.adapters.access.vault import Vault
+from app.adapters.ops.config import load_config
+from app.api.main import create_app
+from app.cli import main
 
 
 def test_only_signed_unexpired_license_opens_features(tmp_path):

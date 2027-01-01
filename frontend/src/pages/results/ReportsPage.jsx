@@ -82,15 +82,15 @@ function Recent({ runs, onlyFailed, setOnlyFailed, sorting, compare }) {
   }));
   return (
     <Paper component="section" className="panel recent" sx={card}>
-      <div className="panel-head">
+      <Box className="panel-head">
         <Title>Son koşumlar</Title>
         <FormControlLabel label="Yalnız kalanlar" sx={{ m: 0 }} control={<Checkbox size="small" sx={{ py: 0 }} checked={failed}
           onChange={(e) => { setFailed(e.target.checked); setOnlyFailed(e.target.checked); }} />} />
-      </div>
-      <div className="scroll">
+      </Box>
+      <Box className="scroll">
         <DataTable id="recent" columns={["Durum", "Test", "Ortam", "Zaman", "Süre"]} rows={rows} sorting={sorting} compare={compare}
           empty={failed ? "Son koşumlarda kalan yok." : "Henüz koşum yok. Testler sayfasından bir test çalıştırın."} />
-      </div>
+      </Box>
     </Paper>
   );
 }
@@ -145,10 +145,10 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
   const mostCauses = Math.max(1, ...d.causes.map((c) => c.count));
   const items = lists(d, sorting, compare);
   const index = Math.min(shownTab, items.length - 1);
-  const bar = (kind, count) => count > 0 && <div className={`bar ${kind}`} style={{ height: `${(count / max) * 100}%` }} />;
+  const bar = (kind, count) => count > 0 && <Box className={`bar ${kind}`} style={{ height: `${(count / max) * 100}%` }} />;
 
   return (
-    <div className="dash">
+    <Box className="dash">
       <Header title="Raporlar">
         {teams.length > 0 && <Choice label="Ekip süzgeci" value={team} onChange={onTeam} empty={teams.length > 1 ? "Tüm ekiplerim" : null}
           options={teams.map((t) => [String(t.id), t.name])} />}
@@ -163,7 +163,7 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
       {d.healing_alarm && (
         <Alert severity="warning">{`Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`}</Alert>
       )}
-      <div className="cards">
+      <Box className="cards">
         <Card icon={icons.tests} label="Test sayısı" value={d.tests} />
         <Card icon={icons.play} label={`Koşum (${d.days} gün)`} value={d.runs}><Change now={d.runs} before={past.runs || null} /></Card>
         <Card icon={icons.check} label="Başarı oranı" value={d.pass_rate == null ? "—" : `%${d.pass_rate}`} tone="good">
@@ -174,24 +174,24 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
         </Card>
         <Card icon={icons.audit} label="Ortalama süre" value={d.avg_seconds == null ? "—" : `${d.avg_seconds} sn`} />
         <Card icon={icons.plans} label="Kuyrukta / koşuyor" value={`${d.queued} / ${d.running}`} />
-      </div>
-      <div className="insights">
+      </Box>
+      <Box className="insights">
         <Paper component="section" className="panel trend" sx={card}>
-          <div className="panel-head">
+          <Box className="panel-head">
             <Title>{`Koşum eğilimi · son ${d.days} gün`}</Title>
-            <div className="legend"><span>Geçti</span><span className="bad">Kaldı / hata</span></div>
-          </div>
-          <div className="plot">
-            <div className="axis"><span>{max}</span><span>{max > 1 ? Math.round(max / 2) : ""}</span><span>0</span></div>
-            <div className="chart">
+            <Box className="legend"><Box component="span">Geçti</Box><Box component="span" className="bad">Kaldı / hata</Box></Box>
+          </Box>
+          <Box className="plot">
+            <Box className="axis"><Box component="span">{max}</Box><Box component="span">{max > 1 ? Math.round(max / 2) : ""}</Box><Box component="span">0</Box></Box>
+            <Box className="chart">
               {trend.map((t) => (
-                <div key={t.name} className="day" title={`${t.name}: ${t.passed} geçti, ${t.failed} kaldı`}>
-                  <div className="stack">{bar("failed", t.failed)}{bar("passed", t.passed)}</div>
-                  <small>{t.label}</small>
-                </div>
+                <Box key={t.name} className="day" title={`${t.name}: ${t.passed} geçti, ${t.failed} kaldı`}>
+                  <Box className="stack">{bar("failed", t.failed)}{bar("passed", t.passed)}</Box>
+                  <Box component="small">{t.label}</Box>
+                </Box>
               ))}
-            </div>
-          </div>
+            </Box>
+          </Box>
           <Fold title="Tablo olarak göster">
             <DataTable id="trend" columns={["Dönem", "Geçti", "Kaldı"]} sorting={sorting} compare={compare}
               rows={trend.map((t) => ({ key: t.name, cells: [{ text: t.name }, { text: t.passed }, { text: t.failed }] }))} />
@@ -199,15 +199,15 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
         </Paper>
         <Paper component="section" className="panel" sx={card}>
           <Title>Sonuç dağılımı</Title>
-          <div className="ring">
+          <Box className="ring">
             <Donut parts={[{ kind: "passed", value: d.passed }, { kind: "failed", value: d.failed }, { kind: "queued", value: other }]}
               centre={d.pass_rate == null ? "—" : `%${d.pass_rate}`} />
             <List dense className="keys" disablePadding>
               {[["passed", "Geçti", d.passed], ["failed", "Kaldı / hata", d.failed], ["queued", "Bekleyen", other], ["queued", "Kararsız test", d.flaky.length]].map(([kind, label, value]) => (
-                <ListItem key={label} className={kind} disableGutters sx={{ py: 0, justifyContent: "space-between", gap: 2 }}><span>{label}</span><b>{value}</b></ListItem>
+                <ListItem key={label} className={kind} disableGutters sx={{ py: 0, justifyContent: "space-between", gap: 2 }}><Box component="span">{label}</Box><Box component="b">{value}</Box></ListItem>
               ))}
             </List>
-          </div>
+          </Box>
         </Paper>
         <Paper component="section" className="panel" sx={card}>
           <Title>Kalma nedenleri (öneri)</Title>
@@ -215,24 +215,24 @@ export default function ReportsPage({ data: d, icons, trend, period, teams, team
             <List dense disablePadding>
               {d.causes.map((c) => (
                 <ListItem key={c.cause} disableGutters sx={{ display: "block", py: 0.5 }}>
-                  <Stack direction="row" sx={{ justifyContent: "space-between" }}><span>{c.cause}</span><b>{c.count}</b></Stack>
+                  <Stack direction="row" sx={{ justifyContent: "space-between" }}><Box component="span">{c.cause}</Box><Box component="b">{c.count}</Box></Stack>
                   <Meter value={(100 * c.count) / mostCauses} color="error" title={c.cause} />
                 </ListItem>
               ))}
             </List>
           ) : <Typography variant="body2" color="text.secondary">Bu dönemde kalan koşum yok.</Typography>}
         </Paper>
-      </div>
-      <div className="details">
+      </Box>
+      <Box className="details">
         <Recent runs={d.recent} onlyFailed={onlyFailed} setOnlyFailed={onOnlyFailed} sorting={sorting} compare={compare} />
         <Paper component="section" className="panel tabbed" sx={card}>
           <Tabs value={index} onChange={(_, value) => { setShownTab(value); onTab(value); }} variant="scrollable" scrollButtons="auto"
             sx={{ borderBottom: 1, borderColor: "divider", flex: "none", minHeight: 40 }}>
             {items.map(([label], i) => <Tab key={i} label={label} sx={{ minHeight: 40, minWidth: 0 }} />)}
           </Tabs>
-          <div className="scroll" role="tabpanel">{items[index][1]}</div>
+          <Box className="scroll" role="tabpanel">{items[index][1]}</Box>
         </Paper>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }

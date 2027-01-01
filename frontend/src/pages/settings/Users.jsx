@@ -40,7 +40,7 @@ export default function Users({ users, teams, api, act, sorting, compare }) {
       cells: [
         { text: ldap_label(u) },
         { text: ROLES.find(([v]) => v === u.role)?.[1] || u.role },
-        { text: names.join(", "), node: <span title={names.join(", ")}>{names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ")}</span> },
+        { text: names.join(", "), node: <Box component="span" title={names.join(", ")}>{names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ")}</Box> },
         { text: u.active ? "Etkin" : "Devre dışı" },
       ],
       actions: <Edit label={u.username} onClick={() => pick(u)} />,

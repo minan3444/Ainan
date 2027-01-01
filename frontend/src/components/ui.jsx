@@ -1,4 +1,5 @@
 // Sayfaların ortak parçaları: başlık, yerel seçim kutusu, sıralanabilir tablo, işaret listesi, iki sütun.
+import MenuItem from "@mui/material/MenuItem";
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import Alert from "@mui/material/Alert";
@@ -43,7 +44,7 @@ export const CardTitle = ({ children, sx }) => <Typography component="h2" sx={{ 
 // Zorunlu alanlar yıldızlıdır; boş gönderilirse kızarır.
 const Tried = createContext(false);
 
-function useMissing(required, value) {
+export function useMissing(required, value) {
   const tried = useContext(Tried);
   return Boolean(required && tried && !String(value ?? "").trim());
 }
@@ -59,7 +60,7 @@ export function Input({ label, value, onChange, required, slotProps, ...rest }) 
 
 // add: düğmenin ve yeni kayıt panelinin adı. editing doluysa panel kendiliğinden açılır; changed değilse kaydedilemez.
 // invalid: kutu olmayan zorunlu seçimler (liste, tablo) için hata metni. onSave false dönerse panel açık kalır.
-export function FormPanel({ add, title, editing, onClose, label, changed = true, invalid, onSave, width = 480, noEnter, extra, children }) {
+export function FormPanel({ add, title, editing, onClose, label, changed = true, invalid, onSave, width = 480, noEnter, extra, icon, subtitle, children }) {
   const [adding, setAdding] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,11 @@ export function FormPanel({ add, title, editing, onClose, label, changed = true,
       <Drawer anchor="right" open={adding || Boolean(editing)} slotProps={{ paper: { sx: { width, maxWidth: "100%" } } }}>
         <Box component="form" noValidate onSubmit={submit} onKeyDown={keys} sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 2, borderBottom: "1px solid var(--line)" }}>
-            <Typography component="h2" sx={{ flex: 1, fontSize: 18, fontWeight: 650, m: 0 }}>{editing ? title : add}</Typography>
+            {icon && <Box aria-hidden="true" sx={{ width: 40, height: 40, borderRadius: 1, bgcolor: "action.selected", color: "primary.main", display: "flex", alignItems: "center", justifyContent: "center" }}>{icon}</Box>}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography component="h2" sx={{ fontSize: 18, fontWeight: 650, m: 0 }}>{editing ? title : add}</Typography>
+              {subtitle && <Typography variant="body2" color="text.secondary">{subtitle}</Typography>}
+            </Box>
             <IconButton aria-label="Kapat" disabled={busy} onClick={close}><CloseIcon fontSize="small" /></IconButton>
           </Box>
           <Box sx={{ flex: 1, overflow: "auto", p: 3, display: "flex", flexDirection: "column", gap: 2.5, "& > *": { flex: "0 0 auto !important" } }}>
@@ -103,18 +108,19 @@ export function FormPanel({ add, title, editing, onClose, label, changed = true,
 
 // Formun altındaki liste: kalan yüksekliği kaplar, kendi içinde kayar.
 export const ListPanel = ({ children }) => (
-  <div className="split single"><Paper component="section" className="panel">{children}</Paper></div>
+  <Box className="split single"><Paper component="section" className="panel">{children}</Paper></Box>
 );
 
-// Yerel <select>: klavye, telefon ve ekran okuyucu davranışı tarayıcınınki olur.
+// Açılır liste (Material UI Select). Değerler metindir; görünür etiket yoksa ad ekran okuyucuya verilir.
 export function Choice({ label, value, onChange, options, empty, visible, sx, disabled, required }) {
   const missing = useMissing(required, value);
   return (
-    <TextField select size="small" value={value} disabled={disabled} label={visible ? label : undefined} required={required} error={missing}
-      helperText={missing ? "Bu alan zorunludur." : undefined} onChange={(e) => onChange(e.target.value)}
-      slotProps={{ select: { native: true }, htmlInput: { "aria-label": label }, inputLabel: { shrink: true } }} sx={{ minWidth: 140, ...sx }}>
-      {empty != null && <option value="">{empty}</option>}
-      {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+    <TextField select size="small" value={String(value ?? "")} disabled={disabled} label={visible ? label : undefined} required={required} error={missing}
+      helperText={missing ? "Bu alan zorunludur." : undefined} onChange={(e) => onChange(e.target.value)} sx={{ minWidth: 140, ...sx }}
+      slotProps={{ select: { displayEmpty: empty != null, SelectDisplayProps: { "aria-label": label, "aria-labelledby": undefined } },
+        input: visible ? { notched: true } : undefined, inputLabel: { shrink: true } }}>
+      {empty != null && <MenuItem value="">{empty}</MenuItem>}
+      {options.map(([v, text]) => <MenuItem key={v} value={String(v)}>{text}</MenuItem>)}
     </TextField>
   );
 }

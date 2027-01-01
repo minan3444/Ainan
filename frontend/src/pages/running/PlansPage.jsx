@@ -21,9 +21,9 @@ function Preview({ suites, tests, picks, wanted, sorting, compare }) {
   const counts = PRIORITIES.map(([p]) => [p, shown.filter((t) => t.priority === p).length]).filter(([, n]) => n).map(([p, n]) => `${p}: ${n}`).join(", ");
   const left = members.length - shown.length;
   return (
-    <div className="preview">
+    <Box className="preview">
       <Typography variant="body2" role="status">
-        <b>{`Koşulacak testler: ${shown.length}`}</b>{counts && ` (${counts})`}{left > 0 && ` · öncelik seçimi dışında: ${left}`}
+        <Box component="b">{`Koşulacak testler: ${shown.length}`}</Box>{counts && ` (${counts})`}{left > 0 && ` · öncelik seçimi dışında: ${left}`}
       </Typography>
       {!ids.size ? <Typography variant="body2" color="text.secondary">Listeyi görmek için set seçin.</Typography> : (
         <Box className="preview-list">
@@ -33,7 +33,7 @@ function Preview({ suites, tests, picks, wanted, sorting, compare }) {
               { text: t.priority }] }))} />
         </Box>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -89,10 +89,10 @@ export default function PlansPage({ plans, suites, environments, batches, projec
               <Input required label="Plan adı" value={name} onChange={setName} />
               <Choice visible required label="Plan ortamı" value={environment} onChange={setEnvironment} options={environments.map((e) => [String(e.id), e.name])} />
               <Checklist items={suites.map((s) => [s.id, `${s.name} (${s.count} test)`])} chosen={picks} onChange={setPicks} />
-              <div>
+              <Box>
                 <Typography variant="body2" color="text.secondary">Öncelik (hiçbiri işaretli değilse hepsi koşar)</Typography>
                 <Checklist row items={PRIORITIES} chosen={wanted} onChange={setWanted} />
-              </div>
+              </Box>
             </Box>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <Choice visible label="Makine" value={target} onChange={setTarget} empty="Herhangi biri" options={targets.map((t) => [t, t])} />

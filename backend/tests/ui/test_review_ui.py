@@ -1,15 +1,16 @@
 """Gerçek tarayıcıda: öneri isteme, onaylama ve kalma nedenini düzeltme (model taklit edilir)."""
 from dataclasses import replace
 
+from mui import choose, chosen
 from playwright.sync_api import expect
-
-from app.adapters.ops.config import load_config
-from app.adapters.assistant.llm import OpenAICompatible
-from app.adapters.access.vault import Vault
-from app.adapters.running.worker import run_one
-from app.api.main import create_app
 from test_platform import SOURCE, client, db  # noqa: F401  (fixtures)
 from test_recording_ui import signed_in_browser
+
+from app.adapters.access.vault import Vault
+from app.adapters.assistant.llm import OpenAICompatible
+from app.adapters.ops.config import load_config
+from app.adapters.running.worker import run_one
+from app.api.main import create_app
 
 
 def test_suggest_approve_and_correct_cause(db, tmp_path, monkeypatch):  # noqa: F811
@@ -27,9 +28,9 @@ def test_suggest_approve_and_correct_cause(db, tmp_path, monkeypatch):  # noqa: 
         pass
     with signed_in_browser(app) as page:
         page.goto(page.url.split("#")[0] + f"#/runs/{job}")
-        page.get_by_label("Kalma nedeni").select_option("Uygulama hatası")
+        choose(page.get_by_label("Kalma nedeni"), "Uygulama hatası")
         expect(page.get_by_text("Neden:", exact=True)).to_be_visible()
-        expect(page.get_by_label("Kalma nedeni")).to_have_value("Uygulama hatası")
+        expect(chosen(page.get_by_label("Kalma nedeni"))).to_have_value("Uygulama hatası")
         page.get_by_role("button", name="Yeni hedef öner (yapay zekâ)").click()
         expect(page.get_by_role("row", name="Devam")).to_contain_text("%90")
         page.get_by_role("button", name="Onayla").click()

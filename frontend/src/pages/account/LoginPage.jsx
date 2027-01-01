@@ -1,4 +1,5 @@
 // Giriş formu; arkadaki uzay sahnesini app.js çizer.
+import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -13,7 +14,7 @@ function Panel({ note, onSubmit, children }) {
   return (
     <Paper component="form" className="login" onSubmit={onSubmit}
       sx={{ bgcolor: "var(--panel)", backgroundImage: "none", border: "1px solid var(--line)", borderRadius: "20px" }}>
-      <h1><img src="logo.jpg" alt="Ainan: Automation in Adaptive Navigation" /></h1>
+      <Box component="h1"><Box component="img" src="logo.jpg" alt="Ainan: Automation in Adaptive Navigation" /></Box>
       <Typography variant="body2" color="text.secondary">{note}</Typography>
       {children}
     </Paper>
