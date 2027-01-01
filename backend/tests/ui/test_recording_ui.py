@@ -311,6 +311,18 @@ def test_dashboard_fills_the_screen_without_scrolling(app, width, height):  # no
         expect(page.get_by_role("link", name="Testler")).to_be_visible()  # menü simgeye küçülür
 
 
+def test_plan_form_opens_fully_on_a_phone(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(page.url.split("#")[0] + "#/plans")
+        form = page.locator(".form-body")
+        form.wait_for()
+        assert form.evaluate("f => f.scrollHeight - f.clientHeight") == 0  # iç kaydırma yok, sayfa kayar
+        page.evaluate("() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight }")
+        box = page.get_by_role("tab", name="Son toplu koşumlar").bounding_box()
+        assert box["y"] + box["height"] <= 844
+
+
 def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
     admin = client(app, "admin")
     for name in ("Kredi başvurusu", "Kredi hesaplama", "Kart limiti"):

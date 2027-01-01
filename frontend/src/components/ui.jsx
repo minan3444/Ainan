@@ -44,7 +44,8 @@ export function FormPanel({ title, children, submit, collapsed }) {
     <Accordion key={title} defaultExpanded={!collapsed} disableGutters variant="outlined" sx={{ flexShrink: 0 }}>
       <AccordionSummary expandIcon={<span aria-hidden="true">▾</span>}><CardTitle>{title}</CardTitle></AccordionSummary>
       <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-        <Box sx={{ maxHeight: "32vh", overflow: "auto", pt: 1 }}>{children}</Box>
+        {/* Listeye yer kalsın diye form kendi içinde kayar; telefonda sayfa zaten kaydığı için tam açılır. */}
+        <Box className="form-body" sx={{ overflow: "auto", pt: 1, "@media (min-width: 721px)": { maxHeight: "32vh" } }}>{children}</Box>
         <Box>{submit}</Box>
       </AccordionDetails>
     </Accordion>
