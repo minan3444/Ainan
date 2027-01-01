@@ -1,4 +1,5 @@
 """Test kaydetme ve koşum kuyruğu."""
+import hashlib
 import re
 import uuid
 from datetime import date, timedelta
@@ -68,7 +69,23 @@ def source_of(db: Session, version: TestVersion) -> str:
     return version.approved_source if db.info.get("four_eyes") else version.source
 
 
-def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
+def _frozen(db: Session, test: Test, source: str) -> str:
+    """Onaylanacak metin: ortak veri tablosu ve adım blokları yerine konmuş hâli."""
+    filled = library.with_table(db, source, test.project_id)
+    expanded = expand(load_yaml(filled), library.block_steps(db, test.project_id))
+    return yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
+
+
+def _digest(frozen: str) -> str:
+    return hashlib.sha256(frozen.encode()).hexdigest()
+
+
+def content_stamp(db: Session, test: Test) -> str:
+    """İnceleyenin gördüğü içeriğin parmak izi; onayda aynı olmalı."""
+    return _digest(_frozen(db, test, test.versions[-1].source))
+
+
+def approve(db: Session, actor: str, test_id: int, number: int, stamp: str) -> Test:
     """Son sürümü onaylar. Yazan kendisi onaylayamaz; bloklar o anki haliyle sabitlenir."""
     test = db.get(Test, test_id)
     if not test:
@@ -82,10 +99,11 @@ def approve(db: Session, actor: str, test_id: int, number: int) -> Test:
     table = name and library.table_named(db, test.project_id, str(name))
     if table and table.updated_by == actor:
         raise ValueError("testin veri tablosunu en son siz değiştirdiniz; başka biri onaylamalı")
-    filled = library.with_table(db, version.source, test.project_id)  # onayda tablo da sabitlenir
-    expanded = expand(load_yaml(filled), library.block_steps(db, test.project_id))
+    frozen = _frozen(db, test, version.source)  # tek okuma: karşılaştırılan ve saklanan metin aynı
+    if _digest(frozen) != stamp:
+        raise ValueError("testin veri tablosu veya adım bloğu bu arada değişti; sayfayı yenileyip tekrar inceleyin")
     version.approved_by = actor
-    version.approved_source = yaml.safe_dump(expanded, allow_unicode=True, sort_keys=False)
+    version.approved_source = frozen  # onayda tablo ve bloklar sabitlenir
     audit.record(db, actor, "test.approved", test_id=test_id, version=number)
     return test
 

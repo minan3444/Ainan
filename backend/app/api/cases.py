@@ -27,6 +27,7 @@ class Selection(BaseModel):
 
 class Approval(BaseModel):
     version: int
+    content: str = Field(max_length=64)  # inceleme sırasında alınan parmak izi
 
 
 class Quarantine(BaseModel):
@@ -65,6 +66,12 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
         retention.remove_artifacts(artifacts, runs)
         return {"deleted": len(found)}
 
+    def reviewed(session, test: Test) -> str:
+        try:
+            return repository.content_stamp(session, test)
+        except ValueError:  # eksik tablo veya blok: sayfa açılır, onay reddedilir
+            return ""
+
     @api.get("/api/tests/{test_id}")
     def test_detail(test_id: int, user: User = require("viewer")):
         with db.begin() as session:
@@ -75,7 +82,7 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
                     "project": test.product.name if test.product else "", "team_id": test.project_id,
                     "quarantine": {"allowed_days": config.quarantine_days, "reason": test.quarantine_reason,
                                    "until": test.quarantine_until if repository.quarantined(test) else None},
-                    "approval": approval(session, test),
+                    "approval": approval(session, test), "content": reviewed(session, test),
                     "source": test.versions[-1].source,
                     # ekran adının güncel hâli testtedir (sürüm metni değiştirilmez)
                     "case": {**load_yaml(test.versions[-1].source), **({"screen": test.screen} if test.screen else {})}}
@@ -123,7 +130,7 @@ def router(db: sessionmaker, require, config: Config, artifacts: Path) -> APIRou
     def approve(test_id: int, body: Approval, user: User = require("designer")):
         try:
             with db.begin() as session:
-                repository.approve(session, user.username, test_id, body.version)
+                repository.approve(session, user.username, test_id, body.version, body.content)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         return {"ok": True}

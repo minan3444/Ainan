@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.adapters.ops.config import load_config
 from app.adapters.ops.files import parse_test
 from app.adapters.persistence import library, repository
-from app.adapters.persistence.db import Run
+from app.adapters.persistence.db import Run, Test
 from app.adapters.running.worker import run_one
 from app.domain.values import row_name
 from test_platform import PASSWORD, app, client, db  # noqa: F401  (fixtures)
@@ -74,6 +74,7 @@ def test_table_editor_cannot_approve_own_data(db):  # noqa: F811
         library.save_table(session, "ayse", None, "Düğmeler", ROWS[:1])
         test_id = repository.save_test(session, SOURCE, "mehmet").id
     with db.begin() as session, pytest.raises(ValueError, match="en son siz"):
-        repository.approve(session, "ayse", test_id, 1)
+        repository.approve(session, "ayse", test_id, 1, "")
     with db.begin() as session:
-        assert "Giriş" in repository.approve(session, "can", test_id, 1).versions[-1].approved_source
+        stamp = repository.content_stamp(session, session.get(Test, test_id))
+        assert "Giriş" in repository.approve(session, "can", test_id, 1, stamp).versions[-1].approved_source

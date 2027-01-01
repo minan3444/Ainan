@@ -75,8 +75,9 @@ function startProject(all, testCase) {
 
 async function editor({ id, refresh }) {
   const sources = can("designer") ? await api("/data-sources/names") : [];
-  const [test, blocks, found, environments, tables] = await Promise.all([
-    id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : api(`/tests/${id}`),
+  // Test önce okunur: onay parmak izi, ekranda gösterilen blok ve tablolardan yeni olamaz.
+  const test = id === "new" ? { name: "Yeni test", case: recorded?.case || NEW_CASE() } : await api(`/tests/${id}`);
+  const [blocks, found, environments, tables] = await Promise.all([
     api("/blocks"), api("/projects"), api("/environments"), api("/data-tables")]);
   // Kayıttan gelen senaryoda tahmin yok: adımlar hangi projenin adresiyle kaydedildiyse o.
   const project = test.project || (id === "new" && (recorded ? recorded.project : startProject(found, test.case))) || "";

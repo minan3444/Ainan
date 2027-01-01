@@ -177,3 +177,4 @@
 [01.01] 173 Hucreli test verisi tablosu, satir adi, ortak veri tablolari (Veri tablolari ekrani, migration 0037), bos hucreli dogrulama reddi; F-185..F-187 | yeni testler gecti, tam paket calistirildi
 [01.01] 174 Arayuzun tamami React: sayfa gecisi, menu ve veri cekme duz JavaScript'ten tasindi, Ayarlar bolumlere ayrildi, sayfalar konu klasorlerinde; F-188 | ekran testleri ve tam paket calistirildi
 [01.01] 175 Telefonda formlar tam acilir (Yeni plan alanlari kesik gorunmuyordu); F-189 | telefon testi ve ekran testleri (76) gecti
+[01.01] 176 Onayda icerik parmak izi: inceledikten sonra veri tablosu veya ortak blok degisirse onay reddedilir; ayni blogu iki kez kullanan test onaydan sonra kosmuyordu, duzeltildi; F-190 | onay testleri gecti, tam paket calistirildi

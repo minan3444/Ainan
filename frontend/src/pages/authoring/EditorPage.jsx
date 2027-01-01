@@ -144,7 +144,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
     settled();
     location.hash = `#/tests/${saved.id}`;
   });
-  const approve = attempt(async () => { if (!await mayDiscard()) return; await api(`/tests/${id}/approve`, "POST", { version: test.version }); refresh(); });
+  const approve = attempt(async () => { if (!await mayDiscard()) return; await api(`/tests/${id}/approve`, "POST", { version: test.version, content: test.content }); refresh(); });
 
   const field = (label, value, onInput, hint) => (
     <TextField size="small" label={label} defaultValue={value ?? ""} placeholder={hint} disabled={readOnly} onChange={(e) => onInput(e.target.value)}

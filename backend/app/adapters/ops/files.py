@@ -1,4 +1,5 @@
 """Test dosyalarını (YAML) okur ve yazar. Uygulama ayarı: config.py."""
+from copy import deepcopy
 from pathlib import Path
 
 import yaml
@@ -34,7 +35,7 @@ def expand(data: dict, blocks: dict[str, list]) -> dict:
             if isinstance(step, dict) and step.get("action") == "use":
                 if step.get("value") not in blocks:
                     raise ValueError(f"adım bloğu bulunamadı: {step.get('value')}")
-                steps.extend(blocks[step["value"]])
+                steps.extend(deepcopy(blocks[step["value"]]))  # aynı blok iki kez: YAML takma adı oluşmasın
             else:
                 steps.append(step)
         data[section] = steps

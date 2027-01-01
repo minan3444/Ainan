@@ -17,15 +17,20 @@ def second_designer(app, db):  # noqa: F811
     return other
 
 
+def approve(user, test_id, version=1, content=None):
+    seen = content if content is not None else user.get(f"/api/tests/{test_id}").json()["content"]
+    return user.post(f"/api/tests/{test_id}/approve", json={"version": version, "content": seen})
+
+
 def test_four_eyes(app, db, tmp_path):  # noqa: F811
     db.configure(info={"four_eyes": True})
     author, other = client(app, "designer"), second_designer(app, db)
     test_id = author.post("/api/tests", json={"source": SOURCE}).json()["id"]
     run = {"test_id": test_id, "environment_id": 1}
     assert author.post("/api/runs", json=run).status_code == 422             # onaysız koşmaz
-    assert author.post(f"/api/tests/{test_id}/approve", json={"version": 1}).status_code == 422
-    assert other.post(f"/api/tests/{test_id}/approve", json={"version": 2}).status_code == 422
-    assert other.post(f"/api/tests/{test_id}/approve", json={"version": 1}).status_code == 200
+    assert approve(author, test_id).status_code == 422
+    assert approve(other, test_id, 2).status_code == 422
+    assert approve(other, test_id).status_code == 200
     assert author.get("/api/tests").json()[0]["approval"] == "approved"
     author.put(f"/api/tests/{test_id}", json={"source": SOURCE.replace("name:", "name: Yeni", 1)
                                               if "name: Yeni" not in SOURCE else SOURCE})
@@ -43,13 +48,29 @@ def test_block_change_needs_new_approval(app, db, tmp_path):  # noqa: F811
     source = ('{"name": "b", "steps": [{"action": "use", "value": "Aç"},'
               ' {"action": "assert_visible", "target": {"label": "Şifre"}}]}')
     test_id = author.post("/api/tests", json={"source": source}).json()["id"]
-    other.post(f"/api/tests/{test_id}/approve", json={"version": 1})
     extra = {"action": "click", "target": {"text": "Yok"}}
+    seen = other.get(f"/api/tests/{test_id}").json()["content"]
+    author.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": [goto, extra]})
+    assert approve(other, test_id, content=seen).status_code == 422  # inceledikten sonra blok değişti
+    author.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": [goto]})
+    assert approve(other, test_id, content=seen).status_code == 200
     author.put(f"/api/blocks/{block}", json={"name": "Aç", "steps": [goto, extra]})
     job = author.post("/api/runs", json={"test_id": test_id, "environment_id": 1}).json()["id"]
     run_one(db, load_config(), tmp_path / "art")
     detail = author.get(f"/api/runs/{job}").json()
     assert detail["status"] == "passed" and len(detail["steps"]) == 2, detail  # onaylanan adımlar
+
+
+def test_block_used_twice_still_runs_after_approval(app, db, tmp_path):  # noqa: F811
+    db.configure(info={"four_eyes": True})
+    author, other = client(app, "designer"), second_designer(app, db)
+    author.post("/api/blocks", json={"name": "Aç", "steps": [{"action": "goto", "url": "{{base_url}}"}]})
+    use = '{"action": "use", "value": "Aç"}'
+    check = '{"action": "assert_visible", "target": {"label": "Şifre"}}'
+    test_id = author.post("/api/tests", json={"source": f'{{"name": "b", "steps": [{use}, {use}, {check}]}}'}).json()["id"]
+    assert approve(other, test_id).status_code == 200
+    job = author.post("/api/runs", json={"test_id": test_id, "environment_id": 1})
+    assert job.status_code == 202, job.text
 
 
 def test_without_four_eyes_nothing_changes(app):  # noqa: F811
