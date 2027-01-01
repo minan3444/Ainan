@@ -10,10 +10,12 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import SvgIcon from "@mui/material/SvgIcon";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import { BarChart } from "@mui/x-charts/BarChart";
+import { PieChart } from "@mui/x-charts/PieChart";
 import { useState } from "react";
 import { Fold } from "../../components/parts.jsx";
 import { StatusChip, statusText } from "../../components/status.jsx";
@@ -38,33 +40,43 @@ function Change({ now, before, unit = "", lessIsBetter }) {
   return <Note color={good ? "success.main" : "error.main"}>{`${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)}${unit} önceki döneme göre`}</Note>;
 }
 
-const Card = ({ icon, label, value, tone, children }) => (
-  <Paper className={`card ${tone || ""}`} sx={card}>
-    <SvgIcon className="icon"><path d={icon} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></SvgIcon>
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography variant="caption" noWrap sx={{ display: "block" }}>{label}</Typography>
-      <Typography component="b" sx={{ display: "block", fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}>{value}</Typography>
-      {children}
-    </Box>
+const Card = ({ label, value, children }) => (
+  <Paper className="card" sx={{ ...card, px: 2, py: 1.5, minWidth: 0 }}>
+    <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>{label}</Typography>
+    <Typography component="b" sx={{ display: "block", fontSize: 28, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap" }}>{value}</Typography>
+    {children}
   </Paper>
 );
 
+// Günlük geçen / kalan koşumlar; aynı sayılar "Tablo olarak göster" altında da vardır.
+function Trend({ trend }) {
+  const { palette } = useTheme();
+  if (!trend.some((t) => t.passed + t.failed)) {
+    return <Typography variant="body2" color="text.secondary" sx={{ py: 5, textAlign: "center" }}>Bu dönemde koşum yok.</Typography>;
+  }
+  return (
+    <Box className="plot">
+      <BarChart skipAnimation height={220} margin={{ left: 0, right: 8 }} grid={{ horizontal: true }} borderRadius={3}
+        xAxis={[{ scaleType: "band", data: trend.map((t) => t.label), valueFormatter: (v, where) => (where.location === "tooltip" ? trend.find((t) => t.label === v)?.name ?? v : v) }]}
+        yAxis={[{ tickMinStep: 1, width: 32 }]}
+        series={[{ data: trend.map((t) => t.passed), label: "Geçti", stack: "runs", color: palette.success.main },
+          { data: trend.map((t) => t.failed), label: "Kaldı / hata", stack: "runs", color: palette.error.main }]} />
+    </Box>
+  );
+}
+
 // Sonuç dağılımı halkası; sayılar yanındaki listede de yazılır (renk tek bilgi değil).
 function Donut({ parts, centre }) {
-  const total = parts.reduce((sum, p) => sum + p.value, 0);
-  let offset = 25; // tepeden başla
+  const { palette } = useTheme();
+  const shown = parts.filter((p) => p.value);
   return (
-    <svg viewBox="0 0 42 42" className="donut" role="img" aria-label={`Başarı oranı: ${centre}`}>
-      <circle cx="21" cy="21" r="15.9" className="track" />
-      {parts.filter((p) => p.value).map((p) => {
-        const part = (100 * p.value) / total;
-        const at = offset;
-        offset -= part;
-        return <circle key={p.kind} cx="21" cy="21" r="15.9" className={p.kind}
-          strokeDasharray={`${Math.max(part - (part < 100 ? 0.8 : 0), 0.5)} ${100 - part + 0.8}`} strokeDashoffset={at} />;
-      })}
-      <text x="21" y="22.5">{centre}</text>
-    </svg>
+    <Box role="img" aria-label={`Başarı oranı: ${centre}`} sx={{ position: "relative", width: 120, height: 120, flex: "none" }}>
+      <PieChart width={120} height={120} margin={0} hideLegend skipAnimation
+        slotProps={shown.length ? undefined : { tooltip: { trigger: "none" } }}
+        series={[{ innerRadius: 42, outerRadius: 58, paddingAngle: shown.length > 1 ? 1 : 0,
+          data: shown.length ? shown.map((p) => ({ id: p.kind, label: p.label, value: p.value, color: p.color })) : [{ id: "none", value: 1, color: palette.divider }] }]} />
+      <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none", fontSize: 20, fontWeight: 700 }}>{centre}</Box>
+    </Box>
   );
 }
 
@@ -136,16 +148,15 @@ function lists(d, sorting, compare) {
   return items;
 }
 
-export default function ReportsPage({ data: d, icons, trend, period, tab, onlyFailed, sorting, compare,
-  canDesign, canRecord, onFilter, onRefresh, onTab, onOnlyFailed }) {
+export default function ReportsPage({ data: d, trend, period, tab, onlyFailed, sorting, compare,
+  onFilter, onRefresh, onTab, onOnlyFailed }) {
   const [shownTab, setShownTab] = useState(tab);
-  const max = Math.max(1, ...trend.map((t) => t.passed + t.failed));
+  const { palette } = useTheme();
   const past = d.previous;
   const other = d.runs - d.passed - d.failed;
   const mostCauses = Math.max(1, ...d.causes.map((c) => c.count));
   const items = lists(d, sorting, compare);
   const index = Math.min(shownTab, items.length - 1);
-  const bar = (kind, count) => count > 0 && <Box className={`bar ${kind}`} style={{ height: `${(count / max) * 100}%` }} />;
 
   return (
     <Box className="dash">
@@ -155,41 +166,26 @@ export default function ReportsPage({ data: d, icons, trend, period, tab, onlyFa
           options={d.environments.map((e) => [String(e.id), e.name])} />
         <Choice label="Ekran süzgeci" value={period.screen} onChange={(v) => onFilter("screen", v)} empty="Tüm ekranlar" options={d.screen_names.map((s) => [s, s])} />
         <Button variant="outlined" onClick={onRefresh} title="Verileri yenile">Yenile</Button>
-        {canRecord && <Button variant="outlined" onClick={() => { location.hash = "#/record"; }}>Kayıt ile oluştur</Button>}
-        {canDesign && <Button variant="contained" onClick={() => { location.hash = "#/tests/new"; }}>Yeni test</Button>}
       </Header>
       {d.healing_alarm && (
         <Alert severity="warning">{`Koşumların %${d.healing_alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${d.healing_alarm.limit}). Senaryoları güncelleyin.`}</Alert>
       )}
       <Box className="cards">
-        <Card icon={icons.tests} label="Test sayısı" value={d.tests} />
-        <Card icon={icons.play} label={`Koşum (${d.days} gün)`} value={d.runs}><Change now={d.runs} before={past.runs || null} /></Card>
-        <Card icon={icons.check} label="Başarı oranı" value={d.pass_rate == null ? "—" : `%${d.pass_rate}`} tone="good">
+        <Card label="Başarı oranı" value={d.pass_rate == null ? "—" : `%${d.pass_rate}`}>
           <Change now={d.pass_rate} before={past.pass_rate} unit=" puan" />
         </Card>
-        <Card icon={icons.alert} label="Kalan / hatalı" value={d.failed} tone={d.failed ? "bad" : ""}>
+        <Card label={`Koşum (${d.days} gün)`} value={d.runs}><Change now={d.runs} before={past.runs || null} /></Card>
+        <Card label="Kalan / hatalı" value={d.failed}>
           <Change now={d.failed} before={past.runs ? past.failed : null} lessIsBetter />
         </Card>
-        <Card icon={icons.audit} label="Ortalama süre" value={d.avg_seconds == null ? "—" : `${d.avg_seconds} sn`} />
-        <Card icon={icons.plans} label="Kuyrukta / koşuyor" value={`${d.queued} / ${d.running}`} />
+        <Card label="Ortalama süre" value={d.avg_seconds == null ? "—" : `${d.avg_seconds} sn`} />
+        <Card label="Test sayısı" value={d.tests} />
+        {(d.queued > 0 || d.running > 0) && <Card label="Kuyrukta / koşuyor" value={`${d.queued} / ${d.running}`} />}
       </Box>
       <Box className="insights">
         <Paper component="section" className="panel trend" sx={card}>
-          <Box className="panel-head">
-            <Title>{`Koşum eğilimi · son ${d.days} gün`}</Title>
-            <Box className="legend"><Box component="span">Geçti</Box><Box component="span" className="bad">Kaldı / hata</Box></Box>
-          </Box>
-          <Box className="plot">
-            <Box className="axis"><Box component="span">{max}</Box><Box component="span">{max > 1 ? Math.round(max / 2) : ""}</Box><Box component="span">0</Box></Box>
-            <Box className="chart">
-              {trend.map((t) => (
-                <Box key={t.name} className="day" title={`${t.name}: ${t.passed} geçti, ${t.failed} kaldı`}>
-                  <Box className="stack">{bar("failed", t.failed)}{bar("passed", t.passed)}</Box>
-                  <Box component="small">{t.label}</Box>
-                </Box>
-              ))}
-            </Box>
-          </Box>
+          <Title>{`Koşum eğilimi · son ${d.days} gün`}</Title>
+          <Trend trend={trend} />
           <Fold title="Tablo olarak göster">
             <DataTable id="trend" columns={["Dönem", "Geçti", "Kaldı"]} sorting={sorting} compare={compare}
               rows={trend.map((t) => ({ key: t.name, cells: [{ text: t.name }, { text: t.passed }, { text: t.failed }] }))} />
@@ -198,11 +194,16 @@ export default function ReportsPage({ data: d, icons, trend, period, tab, onlyFa
         <Paper component="section" className="panel" sx={card}>
           <Title>Sonuç dağılımı</Title>
           <Box className="ring">
-            <Donut parts={[{ kind: "passed", value: d.passed }, { kind: "failed", value: d.failed }, { kind: "queued", value: other }]}
+            <Donut parts={[{ kind: "passed", label: "Geçti", value: d.passed, color: palette.success.main },
+              { kind: "failed", label: "Kaldı / hata", value: d.failed, color: palette.error.main },
+              { kind: "queued", label: "Bekleyen", value: other, color: palette.warning.main }]}
               centre={d.pass_rate == null ? "—" : `%${d.pass_rate}`} />
             <List dense className="keys" disablePadding>
-              {[["passed", "Geçti", d.passed], ["failed", "Kaldı / hata", d.failed], ["queued", "Bekleyen", other], ["queued", "Kararsız test", d.flaky.length]].map(([kind, label, value]) => (
-                <ListItem key={label} className={kind} disableGutters sx={{ py: 0, justifyContent: "space-between", gap: 2 }}><Box component="span">{label}</Box><Box component="b">{value}</Box></ListItem>
+              {[["Geçti", d.passed, "success.main"], ["Kaldı / hata", d.failed, "error.main"], ["Bekleyen", other, "warning.main"], ["Kararsız test", d.flaky.length, "warning.main"]].map(([label, value, color]) => (
+                <ListItem key={label} disableGutters sx={{ py: 0.25, gap: 1 }}>
+                  <Box component="span" sx={{ width: 9, height: 9, borderRadius: "3px", bgcolor: color, flex: "none" }} />
+                  <Box component="span" sx={{ flex: 1, color: "text.secondary" }}>{label}</Box><Box component="b">{value}</Box>
+                </ListItem>
               ))}
             </List>
           </Box>

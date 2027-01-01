@@ -141,20 +141,14 @@ export default function Desk({ failing, flaky, quick, recent, canRun, canDesign,
         <Choice label="Dönem" value={period.days} onChange={(v) => onFilter("days", v)} options={PERIODS} />
         <Choice label="Ortam süzgeci" value={period.environment} onChange={(v) => onFilter("environment", v)} empty="Tüm ortamlar"
           options={environments.map((e) => [String(e.id), e.name])} />
+        {canDesign && canRecord && <Button variant="outlined" startIcon={<FiberManualRecordIcon />} href="#/record">Kayıt ile oluştur</Button>}
+        {canDesign && <Button variant="contained" startIcon={<AutoAwesomeIcon />} href="#/tests/new">Yeni test</Button>}
       </Header>
       {alarm && <Alert severity="warning">{`Koşumların %${alarm.percent} kadarı yedek seçiciyle tamamlandı (eşik %${alarm.limit}). Senaryoları güncelleyin.`}</Alert>}
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.4fr) minmax(0, 1fr)" }, flex: { md: 1 }, minHeight: 0, gridTemplateRows: { md: "minmax(0, 1fr)" } }}>
         <Attention failing={failing} flaky={flaky} />
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, minHeight: 0 }}>
           <QuickStart items={quick} canRun={canRun} onRun={onRun} />
-          {canDesign && (
-            <Panel title="Yeni test">
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                {canRecord && <Button variant="outlined" startIcon={<FiberManualRecordIcon />} href="#/record">Kayıt ile oluştur</Button>}
-                <Button variant="contained" startIcon={<AutoAwesomeIcon />} href="#/tests/new">Yeni test</Button>
-              </Stack>
-            </Panel>
-          )}
         </Box>
       </Box>
       <Recent runs={recent} />

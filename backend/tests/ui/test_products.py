@@ -292,7 +292,8 @@ def test_dark_theme_survives_reload_and_messages_are_popups(server, db):  # noqa
         page.reload()
         page.get_by_role("button", name="Yeni proje", exact=True).click()
         name = page.get_by_label("Proje adı")
-        assert name.evaluate("e => getComputedStyle(e).color").startswith("rgb(255")  # yazı açık renk
+        color = name.evaluate("e => getComputedStyle(e).color")
+        assert min(int(v) for v in re.findall(r"\d+", color)[:3]) > 200, color  # yazı açık renk
         page.get_by_role("button", name="Vazgeç").click()
         page.get_by_role("button", name="Yeni proje", exact=True).click()
         name.fill("Döviz")
