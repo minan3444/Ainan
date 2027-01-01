@@ -179,3 +179,4 @@
 [01.01] 175 Telefonda formlar tam acilir (Yeni plan alanlari kesik gorunmuyordu); F-189 | telefon testi ve ekran testleri (76) gecti
 [01.01] 176 Onayda icerik parmak izi: inceledikten sonra veri tablosu veya ortak blok degisirse onay reddedilir; ayni blogu iki kez kullanan test onaydan sonra kosmuyordu, duzeltildi; F-190 | onay testleri gecti, tam paket calistirildi
 [01.01] 177 Çift onay: testin adım bloğunu en son kaydeden kişi o testi onaylayamaz (migration 0038) | test_governance
+[01.01] 178 Giris ekraninda "Beni hatirla" (kullanici adi dolu gelir, oturum en cok 8 saat; parola saklanmaz); yonetici Ayarlar > Giris ekrani bolumunden kapatabilir (migration 0039) | test_accounts, test_recording_ui

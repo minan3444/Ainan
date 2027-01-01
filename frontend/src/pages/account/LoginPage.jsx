@@ -1,10 +1,12 @@
 // Giriş formu; arkadaki uzay sahnesini app.js çizer.
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAttempt } from "../../components/ui.jsx";
 
 function Panel({ note, onSubmit, children }) {
@@ -49,17 +51,37 @@ export function NewPasswordPage({ api, onSignedIn, onLogout }) {
 }
 
 export default function LoginPage({ api, onSignedIn }) {
-  const [username, setUsername] = useState("");
+  // Yalnız kullanıcı adı saklanır; parola hiçbir yere yazılmaz.
+  const [username, setUsername] = useState(() => localStorage.getItem("rememberUser") || "");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(() => Boolean(localStorage.getItem("rememberUser")));
+  const [offered, setOffered] = useState(null); // yönetici kapatabilir; null: henüz bilinmiyor
   const [error, attempt] = useAttempt();
+  useEffect(() => {
+    api("/login-options").then((options) => {
+      setOffered(options.remember);
+      if (options.remember) return;
+      const stored = localStorage.getItem("rememberUser");
+      setUsername((typed) => (typed === stored ? "" : typed));
+      localStorage.removeItem("rememberUser");
+    }).catch(() => {}); // seçenek okunamazsa kutu gösterilmez
+  }, [api]);
   const submit = (event) => {
     event.preventDefault();
-    attempt(async () => { await api("/login", "POST", { username, password }); onSignedIn(); })();
+    attempt(async () => {
+      const keep = offered !== false && remember; // kapalıysa sunucu da reddeder
+      await api("/login", "POST", { username, password, remember: keep });
+      if (keep) localStorage.setItem("rememberUser", username);
+      else localStorage.removeItem("rememberUser");
+      onSignedIn();
+    })();
   };
   return (
     <Panel note="Test otomasyon platformu" onSubmit={submit}>
       {input("Kullanıcı adı", "username", username, setUsername, "text", "username")}
       {input("Parola", "password", password, setPassword, "password", "current-password")}
+      {offered && <FormControlLabel label="Beni hatırla" sx={{ alignSelf: "flex-start" }}
+        control={<Checkbox size="small" checked={remember} onChange={(e) => setRemember(e.target.checked)} />} />}
       <Button type="submit" variant="contained" size="large">Giriş yap</Button>
       {error}
     </Panel>

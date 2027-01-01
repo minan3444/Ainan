@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.adapters.access import audit, directory, scope, security
 from app.adapters.ops.config import Config
-from app.adapters.persistence.db import Project, User
+from app.adapters.persistence.db import AppSetting, Project, User
 from app.api.throttle import LoginThrottle
 
 COOKIE = "tap_session"
@@ -18,6 +18,16 @@ BEFORE_NEW_PASSWORD = ("/api/me", "/api/password", "/api/logout")
 class Credentials(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=200)
+    remember: bool = False
+
+
+class LoginOptions(BaseModel):
+    remember: bool
+
+
+def remember_allowed(session) -> bool:
+    row = session.get(AppSetting, "remember_me")
+    return not row or row.value == "1"
 
 
 def requirer(db: sessionmaker):
@@ -51,6 +61,18 @@ def router(db: sessionmaker, require, config: Config) -> APIRouter:
     api = APIRouter()
     throttle = LoginThrottle()
 
+    @api.get("/api/login-options")
+    def login_options():  # giriş ekranı için: oturum istemez, gizli bilgi taşımaz
+        with db.begin() as session:
+            return {"remember": remember_allowed(session)}
+
+    @api.put("/api/login-options")
+    def save_login_options(body: LoginOptions, user: User = require("admin")):
+        with db.begin() as session:
+            session.merge(AppSetting(name="remember_me", value="1" if body.remember else "0"))
+            audit.record(session, user.username, "login_options.saved", remember=body.remember)
+        return {"ok": True}
+
     @api.post("/api/login")
     def login(body: Credentials, request: Request, response: Response):
         address = request.client.host if request.client else "?"
@@ -68,10 +90,13 @@ def router(db: sessionmaker, require, config: Config) -> APIRouter:
             token = (security.directory_login(session, body.username, found) if use_ldap
                      else security.login(session, body.username, body.password))
             audit.record(session, body.username, "login.ok" if token else "login.failed")
+            persist = bool(token) and body.remember and remember_allowed(session)
         if not token:  # hata, kayıt yazıldıktan sonra fırlatılır
             throttle.failed(body.username, address)
             raise HTTPException(401, "kullanıcı adı veya parola hatalı")
+        # "Beni hatırla": çerez tarayıcı kapansa da kalır, ama sunucudaki oturum süresini aşmaz.
         response.set_cookie(COOKIE, token, httponly=True, samesite="strict",
+                            max_age=int(security.SESSION_TIME.total_seconds()) if persist else None,
                             secure=request.url.scheme == "https")
         return {"ok": True}
 

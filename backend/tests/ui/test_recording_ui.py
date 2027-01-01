@@ -355,3 +355,32 @@ def test_team_builds_a_set_and_plan_from_its_own_tests(app):  # noqa: F811
         page.get_by_label("Ekip süzgeci").select_option(label="Varsayılan")
         expect(tests_card).to_have_text("3")
         expect(page.get_by_label("Ekip", exact=True)).to_have_value("1")
+
+
+def test_remember_me_and_admin_switch(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        def sign_out():
+            page.get_by_role("button", name="Çıkış").click()
+            page.get_by_role("button", name="Giriş yap").wait_for()
+
+        page.evaluate("localStorage.setItem('menuPinned', '1')")  # Çıkış düğmesi açık menüde
+        page.reload()
+        sign_out()
+        page.get_by_label("Beni hatırla").check()
+        page.get_by_placeholder("Kullanıcı adı").fill("admin")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").wait_for()
+        sign_out()
+        expect(page.get_by_placeholder("Kullanıcı adı")).to_have_value("admin")
+        expect(page.get_by_placeholder("Parola")).to_have_value("")
+        page.get_by_placeholder("Parola").fill(PASSWORD)
+        page.get_by_role("button", name="Giriş yap").click()
+        page.get_by_role("link", name="Testler").wait_for()
+        page.goto(page.url.split("#")[0] + "#/settings/login")
+        page.get_by_role("switch").or_(page.get_by_role("checkbox")).click()
+        page.get_by_text("kapatıldı").wait_for()
+        page.keyboard.press("Escape")
+        sign_out()
+        expect(page.get_by_label("Beni hatırla")).to_have_count(0)
+        expect(page.get_by_placeholder("Kullanıcı adı")).to_have_value("")

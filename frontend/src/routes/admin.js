@@ -10,8 +10,8 @@ import SettingsPage from "../pages/settings/SettingsPage.jsx";
 import { screen } from "./common.js";
 
 const SECTIONS = [["environments", "Ortamlar", "Yönetim"], ["allowlist", "İzin verilen siteler", "Yönetim"], ["teams", "Ekipler", "Yönetim"],
-  ["databases", "Veritabanları", "Yönetim"], ["users", "Kullanıcılar", "Yönetim"], ["machines", "Koşum makineleri", "Yönetim"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
-const NEEDS = { environments: ["environments"], allowlist: ["allowlist"], teams: ["teams"], users: ["users", "teams"], machines: ["agents", "teams"], databases: ["data-sources", "teams"] };
+  ["databases", "Veritabanları", "Yönetim"], ["users", "Kullanıcılar", "Yönetim"], ["machines", "Koşum makineleri", "Yönetim"], ["login", "Giriş ekranı", "Yönetim"], ["appearance", "Görünüm", "Hesabım"], ["password", "Parolam", "Hesabım"]];
+const NEEDS = { environments: ["environments"], allowlist: ["allowlist"], teams: ["teams"], users: ["users", "teams"], machines: ["agents", "teams"], databases: ["data-sources", "teams"], login: ["login-options"] };
 
 export async function settings({ id, refresh }) {
   const sections = can("admin") ? SECTIONS : SECTIONS.filter(([key]) => key === "appearance" || key === "password");

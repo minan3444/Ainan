@@ -7,7 +7,7 @@ from app.adapters.persistence import repository
 from app.adapters.running.execution import execute
 from app.adapters.ops.config import load_config
 from app.domain.values import Secrets
-from test_platform import SOURCE, db  # noqa: F401  (fixtures)
+from test_platform import PASSWORD, SOURCE, app, client, db  # noqa: F401  (fixtures)
 
 POOL = {"musteri": (("test01", "p1"), ("test02", "p2"))}
 
@@ -44,3 +44,15 @@ def test_unknown_pool_is_an_error(tmp_path):
            "row": 0, "known": {}, "account": None}
     status, error, *_ = execute(job, replace(load_config(), accounts={}), tmp_path, lambda r: None)
     assert status == "error" and "havuzu" in error
+
+
+def test_remember_me_follows_admin_setting(app):  # noqa: F811
+    admin, visitor = client(app, "admin"), client(app)
+    sign_in = lambda remember: visitor.post(
+        "/api/login", json={"username": "admin", "password": PASSWORD, "remember": remember}).headers["set-cookie"]
+    assert visitor.get("/api/login-options").json() == {"remember": True}
+    assert "Max-Age=28800" in sign_in(True) and "Max-Age" not in sign_in(False)
+    assert client(app, "designer").put("/api/login-options", json={"remember": False}).status_code == 403
+    assert admin.put("/api/login-options", json={"remember": False}).status_code == 200
+    assert visitor.get("/api/login-options").json() == {"remember": False}
+    assert "Max-Age" not in sign_in(True)  # kapalıyken istek gelse de kalıcı çerez verilmez

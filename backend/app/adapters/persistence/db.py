@@ -313,6 +313,13 @@ class Locator(Base):
     saved: Mapped[dict] = mapped_column(JsonText, default=dict)
 
 
+class AppSetting(Base):
+    """Yöneticinin arayüzden açıp kapattığı gizli olmayan seçenekler (satır yoksa varsayılan)."""
+    __tablename__ = "app_settings"
+    name: Mapped[str] = mapped_column(Unicode(32), primary_key=True)
+    value: Mapped[str] = mapped_column(Unicode(200))
+
+
 class LlmSettings(Base):
     __tablename__ = "llm_settings"
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
