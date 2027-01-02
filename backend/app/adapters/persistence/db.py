@@ -329,6 +329,7 @@ class LlmSettings(Base):
     base_url: Mapped[str] = mapped_column(Unicode(200))
     api_key: Mapped[str | None] = mapped_column(UnicodeText)  # şifreli
     vision: Mapped[bool | None]  # boş = kapalı: görüntü parçası sağlayıcıya gönderilmez
+    full_page: Mapped[bool | None]  # boş = kapalı: adımlardan sonraki sayfanın yalnız öğe adları gönderilir
 
 
 class Integration(Base):

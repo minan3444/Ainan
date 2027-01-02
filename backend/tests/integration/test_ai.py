@@ -171,6 +171,13 @@ def test_continuation_runs_the_steps_and_returns_only_new_ones(app, monkeypatch)
     failed = admin.post("/api/drafts", json={**body, "after": json.dumps(before)})
     assert failed.status_code == 422 and "3. adım çalışmadı" in failed.json()["detail"]
     assert len(prompts) == 1  # adım çalışmadıysa yapay zekâya hiçbir şey gönderilmez
+    assert "- text:" not in prompts[0] and "- paragraph" not in prompts[0]
+    before["steps"].pop()
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m", "full_page": True,
+                                        "base_url": "http://localhost:11434/v1"})
+    assert admin.get("/api/settings/ai").json()["current"]["full_page"] is True
+    assert admin.post("/api/drafts", json={**body, "after": json.dumps(before)}).status_code == 200
+    assert "- text:" in prompts[1] and "gizli-kullanici" not in prompts[1]  # tüm yazılar; girilen değer yine yok
 
 
 def test_page_after_steps_is_sent_without_its_data():

@@ -13,7 +13,7 @@ from app.adapters.persistence import library, proposals
 from app.adapters.persistence.db import Environment, User
 from app.adapters.ops.config import Config
 from app.adapters.ops.files import parse_test, to_yaml
-from app.adapters.ops.logs import log
+from app.adapters.ops.logs import log, redact
 from app.adapters.assistant.llm import LLMError
 from app.adapters.running.runners.web import WebRunner
 from app.application.generate import (MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, first_elements,
@@ -221,7 +221,13 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                     runner.page.wait_for_load_state("networkidle")
                 except BrowserError:
                     pass  # sürekli istek atan sayfa: o anki hâliyle okunur
-                page = after_summary(runner.page.locator("body").aria_snapshot(), runner.entered)
+                page = runner.page.locator("body").aria_snapshot()
+                if model.full_page:  # yönetici ayarı; yazılan değerler yine gönderilmez
+                    for value in sorted(runner.entered, key=len, reverse=True):
+                        page = page.replace(value, "***")
+                    page = redact(page)[:8000]
+                else:
+                    page = after_summary(page, runner.entered)
 
                 def verify(new):
                     for step in first_elements(new):

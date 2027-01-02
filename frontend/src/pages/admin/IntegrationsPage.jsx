@@ -41,6 +41,7 @@ function AiForm({ selected, current, urls, providers, api }) {
     const url = saved ? current.base_url : providers[provider].url;
     return { provider, model: saved ? current.model : providers[provider].model, url: urls.includes(url) ? url : urls[0] || "",
       vision: saved ? current.vision : false,
+      fullPage: saved ? current.full_page : false,
       hint: saved && current.has_key ? "Kayıtlı (değiştirmek için yenisini yazın)" : "API anahtarı" };
   };
   const [form, setForm] = useState(() => preset(selected));
@@ -48,7 +49,7 @@ function AiForm({ selected, current, urls, providers, api }) {
   const [status, run] = useStatus();
   const set = (key) => (value) => setForm((old) => ({ ...old, [key]: value }));
   const save = run(async () => {
-    await api("/settings/ai", "PUT", { provider: form.provider, model: form.model, base_url: form.url, api_key: secret, vision: form.vision });
+    await api("/settings/ai", "PUT", { provider: form.provider, model: form.model, base_url: form.url, api_key: secret, vision: form.vision, full_page: form.fullPage });
     setSecret("");
     set("hint")("Kaydedildi (değiştirmek için yenisini yazın)");
   }, "Kaydedildi");
@@ -61,6 +62,9 @@ function AiForm({ selected, current, urls, providers, api }) {
       <FormControlLabel label="Yazısı resim olan butonları görüntüden oku"
         control={<Checkbox checked={form.vision} onChange={(e) => set("vision")(e.target.checked)} />} />
       <Muted>Açıkken, metinle bulunamayan öğenin küçük resmi yapay zekâ sağlayıcısına gönderilir. Varsayılan kapalı.</Muted>
+      <FormControlLabel label="Devamını üretirken sayfanın tüm metnini gönder"
+        control={<Checkbox checked={form.fullPage} onChange={(e) => set("fullPage")(e.target.checked)} />} />
+      <Muted>Açıkken tablolar, bakiyeler ve diğer yazılar da sağlayıcıya gider; kapalıyken yalnız buton ve alan adları. Yazdığınız değerler gönderilmez. Varsayılan kapalı.</Muted>
       <Buttons>
         <Button variant="contained" onClick={save}>Kaydet</Button>
         <Button variant="outlined" onClick={run(() => api("/settings/ai/test", "POST"), "Bağlantı başarılı")}>Bağlantıyı dene</Button>

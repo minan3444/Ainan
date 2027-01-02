@@ -96,6 +96,7 @@ class Claude:
     ca_file: str | None = None
     http: httpx.Client | None = None
     vision: bool = False  # görüntü parçası gönderilebilir mi (yönetici ayarı)
+    full_page: bool = False  # adımlardan sonraki sayfanın tüm metni gönderilsin mi (yönetici ayarı)
 
     @hide_numbers
     def complete(self, system: str, user: str, image: bytes | None = None) -> str:
@@ -137,6 +138,7 @@ class _Rest:
     ca_file: str | None = None
     http: httpx.Client | None = None
     vision: bool = False  # görüntü parçası gönderilebilir mi (yönetici ayarı)
+    full_page: bool = False  # adımlardan sonraki sayfanın tüm metni gönderilsin mi (yönetici ayarı)
 
     def _post(self, path: str, headers: dict, body: dict) -> dict:
         client = self.http or httpx.Client(timeout=TIMEOUT_SECONDS,
