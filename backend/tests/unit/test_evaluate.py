@@ -35,6 +35,14 @@ def test_elements_on_page_and_later_pages_are_accepted():
     assert draft_test(lambda s, u: reply(click(css="#x")), "#x öğesine tıkla", PAGE)
 
 
+def test_unlinked_caption_is_accepted_as_a_field_label():
+    page = '- paragraph: Username\n- textbox\n- button "Log In"'
+    fill = {"action": "fill", "target": {"label": "Username"}, "value": "john"}
+    assert draft_test(lambda s, u: reply(fill), "Username alanına john yaz", page)
+    with pytest.raises(ValueError, match="sayfada olmayan öğe"):
+        draft_test(lambda s, u: reply({**fill, "target": {"label": "User"}}), "User alanına john yaz", page)
+
+
 def test_prompt_is_versioned():
     assert PROMPT_VERSION == "draft_v8" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 

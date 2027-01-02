@@ -2,7 +2,7 @@
 import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, ValidationInfo
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.data_checks import check_read_only
 from app.domain.values import SECRET, VARIABLE
@@ -216,10 +216,10 @@ class TestCase(Strict):
         return self
 
     @model_validator(mode="after")
-    def has_assertion(self, info: ValidationInfo):
-        # yapay zekâ taslağı doğrulamasız gelebilir; kaydetmek ve koşmak için yine gerekir
-        if not (info.context or {}).get("draft") and not any(s.action.startswith("assert_") for s in self.steps):
-            raise ValueError("testte en az bir assert adımı olmalı")
+    def has_steps(self):
+        # doğrulama adımı şart değil (Playwright / Selenium gibi): adımlar hatasız biterse test geçer
+        if not self.steps:
+            raise ValueError("testte en az bir adım olmalı")
         return self
 
 

@@ -52,7 +52,6 @@ def test_failed_fill_does_not_leak_value(tmp_path):
 @pytest.mark.parametrize("old, new", [
     ("action: click", "action: evaluate"),
     ("value: demo\n", "value: demo\n    extra: 1\n"),
-    ("  - action: assert_visible\n    target: {text: \"Hoş geldiniz\"}\n", ""),
 ])
 def test_invalid_file_is_rejected(tmp_path, old, new, capsys):
     assert main(["run", str(variant(tmp_path, old, new))]) == 2

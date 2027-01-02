@@ -136,7 +136,7 @@ def test_weak_password_is_rejected(db):
 
 def test_invalid_test_is_rejected_with_reason(app):
     response = client(app, "designer").post("/api/tests", json={"source": "name: x\nsteps: []"})
-    assert response.status_code == 422 and "assert" in response.json()["detail"]
+    assert response.status_code == 422 and "en az bir adım" in response.json()["detail"]
     with pytest.raises(ValueError, match="takma"):
         load_yaml("a: &x [1]\nb: *x")
 

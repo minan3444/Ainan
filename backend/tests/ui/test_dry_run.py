@@ -1,5 +1,6 @@
 """Kuru koşum: öğeleri arar, hiçbir şeyi değiştirmez; CSV yükleme tarayıcıda denenir."""
 import os
+import re
 
 from mui import choose
 from playwright.sync_api import expect
@@ -79,3 +80,15 @@ def test_shared_data_table_screen(app):  # noqa: F811
         page.get_by_role("button", name="Tabloyu sil").click()
         page.get_by_role("button", name="Evet").click()
         expect(page.get_by_text("Henüz tablo yok.")).to_be_visible()
+
+
+def test_back_after_running_a_new_test_returns_to_the_saved_test(app):  # noqa: F811
+    with signed_in_browser(app) as page:
+        page.get_by_role("link", name="Testler").click()
+        page.get_by_role("button", name="Yeni test").click()
+        page.get_by_label("Senaryo adı").fill("Geri dönüş")
+        page.get_by_role("button", name="Çalıştır").click()
+        expect(page).to_have_url(re.compile(r"#/(runs|batches)/\d+"))
+        page.go_back()
+        expect(page).to_have_url(re.compile(r"#/tests/\d+"))
+        expect(page.get_by_label("Senaryo adı")).to_have_value("Geri dönüş")

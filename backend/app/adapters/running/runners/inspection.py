@@ -27,7 +27,8 @@ class Inspection:
         self._check_location()
         popups.close(self.page)
         for step in steps:
-            if not self._match(step.target).locator("visible=true").count():
+            # koşumdaki gibi: yazısı kutuya bağlı olmayan formda yazıdan sonraki kutu da sayılır
+            if not self._field(step, self._match(step.target)).locator("visible=true").count():
                 return step.target.describe()
         return None
 
@@ -65,7 +66,7 @@ class Inspection:
                     elif step.action == "assert_exact_text" and "{{" not in step.value:
                         expect(self._find(step.target)).to_have_text(step.value, timeout=self.timeout)
                     elif step.target:
-                        expect(self._find(step.target)).to_be_visible(timeout=self.timeout)
+                        expect(self._field(step, self._find(step.target))).to_be_visible(timeout=self.timeout)
                     if step.action not in ("back", "swipe", "assert_response"):
                         self._check_location()
                         state = "found"

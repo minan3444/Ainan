@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from app.adapters.running.runners.web import WebRunner
 from app.domain.failure import likely_cause
 from app.adapters.ops.config import load_config
 from app.adapters.running.execution import execute
@@ -114,6 +115,11 @@ def test_field_whose_caption_is_not_linked_is_filled(tmp_path, site):
   - {action: select, target: {label: Şehir}, value: İzmir}
 """ % site)
     assert status == "passed", seen
+    # taslak denetimi de aynı kutuyu bulur (koşumda dolan alan "görünmüyor" diye reddedilmez)
+    config = dataclasses.replace(load_config(), policy=UrlPolicy([site], []), timeout_ms=1500)
+    steps = [Step(action="fill", target={"label": "Şehir"}, value="x")]
+    with WebRunner(config, tmp_path) as runner:
+        assert runner.hidden_target(f"http://{site}/form", [steps[0].model_copy(update={"action": "select"})]) is None
 
 
 def test_an_empty_robot_check_page_fails_the_first_step(tmp_path, site):

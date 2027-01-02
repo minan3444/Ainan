@@ -77,9 +77,10 @@ def test_draft_without_expectation_and_with_address_in_value():
                                                {"action": "click", "target": {"text": "Giriş"}}]})
     report = {}
     case = draft_test(lambda s, u: reply, "sayfayı aç ve Giriş'e tıkla", "", report=report)
-    assert case.steps[0].url == "{{base_url}}" and case.steps[0].value is None and report["unverified"]
-    with pytest.raises(ValueError, match="assert"):  # kaydederken kural aynen durur
-        TestCase.model_validate(case.model_dump(exclude_none=True))
+    assert case.steps[0].url == "{{base_url}}" and case.steps[0].value is None and len(case.steps) == 2
+    assert TestCase.model_validate(case.model_dump(exclude_none=True))  # doğrulamasız test kaydedilebilir
+    with pytest.raises(ValueError, match="en az bir adım"):
+        TestCase.model_validate({"name": "boş", "steps": []})
 
 
 @pytest.mark.parametrize("bad", [

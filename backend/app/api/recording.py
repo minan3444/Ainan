@@ -206,7 +206,7 @@ def router(db: sessionmaker, require: Callable, config: Config, artifacts: Path,
         try:
             TestCase.model_validate(case)
         except ValueError:
-            raise HTTPException(422, "en az bir doğrulama adımı ekleyin (Doğrula)") from None
+            raise HTTPException(422, "en az bir adım ekleyin") from None
         store.drop_mobile(key)
         return {"case": case, "source": to_yaml(case)}
 

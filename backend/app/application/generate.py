@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from app.domain.model import TestCase
-from app.domain.page import on_page
+from app.domain.page import captioned, on_page
 from app.domain.values import SECRET
 
 ATTEMPTS = 3
@@ -46,7 +46,8 @@ def _check_elements(case: TestCase, sentence: str, page: str, known: tuple = ())
     if not page or len(page) >= SNAPSHOT_LIMIT:
         return
     for step in case.steps:
-        if step.action in NEEDS_ELEMENT and not on_page(step.target, page):
+        if (step.action in NEEDS_ELEMENT and not on_page(step.target, page)
+                and not (step.action in ("fill", "select") and captioned(step.target, page))):
             selector = step.target.test_id or step.target.css
             if not (selector and (selector in sentence or selector in known)):
                 raise ValueError(f"sayfada olmayan öğe: {step.target.describe()}")
@@ -129,7 +130,7 @@ def _parse(reply: str, sentence: str, page: str = "", selectors: dict[str, str] 
         covered.update(lines)
     _resolve(data, selectors or {})
     _address_in_url(data)
-    case = TestCase.model_validate(data, context={"draft": True})
+    case = TestCase.model_validate(data)
     for step in case.setup + case.steps + case.teardown:
         if step.action == "use":
             raise ValueError("use eylemi kullanılamaz")
@@ -181,8 +182,6 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             if verify:
                 verify(case)
             emptied = _blank_invented(case, sentence)
-            if report is not None and not any(s.action.startswith("assert_") for s in case.steps):
-                report["unverified"] = True
             if report is not None and emptied:
                 report["emptied"] = emptied
             if report is not None and len(wanted) > 1:

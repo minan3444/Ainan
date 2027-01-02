@@ -23,6 +23,13 @@ def interactive_summary(snapshot: str, entered=()) -> str:
     return "\n".join(dict.fromkeys(lines))[:6000]
 
 
+def captioned(target: Target, page: str) -> bool:
+    """Kutuya bağlı olmayan yazı (etiketsiz form): koşumda yazıdan sonraki kutu doldurulur, taslak da kabul eder."""
+    name = (target.label or "").strip().casefold()
+    return bool(name) and any(line.partition(": ")[2].strip().strip('"').rstrip(" :*").casefold() == name
+                              for line in page.splitlines())
+
+
 def on_page(target: Target, page: str) -> bool:
     """Hedef, özette var mı (büyük/küçük harf duyarsız, parça eşleşmesi)."""
     lines = [line.strip().lstrip("- ").casefold() for line in page.splitlines()]

@@ -90,7 +90,6 @@ def test_clicking_on_the_device_screen_builds_a_runnable_scenario(device_app):
     refused = act(kind="type", x=0.5, y=0.19, value="parola123")
     assert refused.status_code == 422 and "sır" in refused.json()["detail"]
     assert act(kind="tap", x=0.5, y=0.27).status_code == 200
-    assert designer.post(f"{base}/finish", json={"name": "Mobil"}).status_code == 422  # doğrulama yok
     steps = act(kind="assert", x=0.5, y=0.27).json()["steps"]
     assert [s["action"] for s in steps] == ["fill", "click", "assert_visible"]
     done = designer.post(f"{base}/finish", json={"name": "Mobil"}).json()

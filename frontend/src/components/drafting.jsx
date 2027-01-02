@@ -34,7 +34,6 @@ function Draft({ draft, project, readable, api, onSaved }) {
     <Fold title={draft.sentence}>
       <List component="ol" dense sx={{ listStyle: "decimal", pl: 3 }}>{draft.case.steps.map((s, i) => <ListItem key={i} sx={{ display: "list-item", py: 0, px: 0.5 }}>{readable(s)}</ListItem>)}</List>
       {draft.emptied && <Alert severity="warning">Değeri boş bırakılan alanlar (siz yazın): {draft.emptied.join(", ")}</Alert>}
-      {draft.unverified && <Alert severity="warning">Doğrulama adımı yok; bu hâliyle kaydedilemez.</Alert>}
       {draft.unchecked && <Alert severity="warning">Her cümlenin adıma dönüp dönmediği denetlenemedi; adımları cümleyle karşılaştırın.</Alert>}
       {draft.skipped?.length > 0 && <Alert severity="warning">Adıma dönüşmeyen cümleler: {draft.skipped.join(" · ")}</Alert>}
       <Box sx={bar}>

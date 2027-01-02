@@ -30,7 +30,7 @@ const list = (text) => text.split(",").map((t) => t.trim()).filter(Boolean);
 
 const ZONES = [
   ["setup", "Ön koşul", "Testten önce hazır olması gerekenler (ör. giriş). Burada kalınırsa sonuç \"ön koşul sağlanamadı\" olur."],
-  ["steps", "Test adımları", "Asıl doğrulanan akış. En az bir doğrulama adımı gerekir."],
+  ["steps", "Test adımları", "Asıl akış. Adımlar hatasız biterse test geçer; sonucu da denetlemek için doğrulama adımı ekleyin."],
   ["teardown", "Bitince", "Temizlik adımları (ör. çıkış). Test kalsa da çalışır, sonucu değiştirmez."],
 ];
 
@@ -134,6 +134,8 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
     const text = readOnly ? loaded : await source();
     if (!readOnly && (text !== loaded || project !== initialProject)) testId = (await store(text)).id || id;
     settled();
+    // Yeni test kaydedildiyse sayfanın adresi de kaydın olur: "geri" boş şablona değil bu teste döner.
+    if (id === "new" && testId !== "new") history.replaceState(null, "", `#/tests/${testId}`);
     const started = await api("/runs", "POST", { test_id: Number(testId), environment_id: Number(environment), browser,
       show_browser: localStorage.getItem("showBrowser") === "1" });
     location.hash = started.batch_id ? `#/batches/${started.batch_id}` : `#/runs/${started.id}`;
@@ -232,10 +234,9 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       )}
       {error}
       {recording.notice}
-      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied || drafted.unverified ? "warning" : "success"} onClose={() => setDrafted(false)}
+      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied ? "warning" : "success"} onClose={() => setDrafted(false)}
         text={<>
           Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
-          {drafted.unverified && <Box component="p"><Box component="b">Doğrulama adımı yok.</Box> Kaydetmeden önce ne görmeyi beklediğinizi ekleyin (ör. “Görünür olmalı”).</Box>}
           {drafted.unchecked && <Box component="p">Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</Box>}
           {drafted.emptied && <Box component="p"><Box component="b">Değeri boş bırakılan alanlar (cümlede yazmıyordu, siz yazın):</Box> {drafted.emptied.join(", ")}</Box>}
           {drafted.skipped?.length > 0 && <>
