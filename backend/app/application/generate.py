@@ -179,14 +179,19 @@ def plain(exc: ValueError) -> str:
 
 def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, unnamed: tuple = (),
                verify: Callable[[TestCase], None] | None = None, report: dict | None = None,
-               tell: Callable[[str], None] = lambda stage: None) -> TestCase:
+               tell: Callable[[str], None] = lambda stage: None, continuing: bool = False) -> TestCase:
     """Geçersiz yanıtta hatayı modele bildirip yeniden dener. verify, taslağı canlı sayfada sınar.
-    report: "skipped" adıma dönmeyen cümleler; model numara yazmadıysa "unchecked"."""
+    report: "skipped" adıma dönmeyen cümleler; model numara yazmadıysa "unchecked".
+    continuing: page, var olan adımlar çalıştırıldıktan sonraki sayfadır; yalnız yeni adımlar istenir ve
+    öğeler özetten değil, verify ile açık sayfada sınanır."""
     listed = "".join(f"\n- {u.ref}: {u.about}{_menu_hint(u, sentence)}" for u in unnamed)
     extra = f"\n\nAdsız öğeler:{listed}" if listed else ""
     wanted = requirements(sentence)
     asked = "\n" + "\n".join(f"{n}) {text}" for n, text in enumerate(wanted, 1)) if len(wanted) > 1 else f" {sentence}"
     request = f"İstek:{asked}\n\n<sayfa>\n{page}{extra}\n</sayfa>"
+    if continuing:
+        request += ("\n\nBu, var olan bir testin DEVAMI: <sayfa> önceki adımlar çalıştırıldıktan sonra gelinen "
+                    "sayfadır. Yalnız yeni adımları yaz; goto yazma.")
     covered: set[int] = set()
     selectors = {u.ref: u.css for u in unnamed}
     prompt, asked_again = request, False
@@ -195,7 +200,11 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             tell(f"Yapay zekâ yeniden yazıyor ({attempt + 1}. deneme)" if attempt else "Yapay zekâ adımları yazıyor")
             reply = complete(SYSTEM, prompt)
             tell("Adımlar sayfada kontrol ediliyor")
-            case = _parse(reply, sentence, page, selectors, covered)
+            case = _parse(reply, sentence, "" if continuing else page, selectors, covered)
+            if continuing:
+                case = case.model_copy(update={"setup": [], "steps": [s for s in case.steps if s.action != "goto"]})
+                if not case.steps:
+                    raise ValueError("yeni adım yazılmadı")
             if verify:
                 verify(case)
             emptied = _blank_invented(case, sentence)

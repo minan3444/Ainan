@@ -103,7 +103,8 @@ const RULES = [
 const EXAMPLE = "Kullanıcı adı alanına ornek.kullanici yaz\nŞehir listesinden Ankara seç\nGiriş butonuna tıkla\n'Hoş geldiniz' yazısını gör";
 
 // Ortam sayfanın üstündeki tek kutudan gelir: taslak, deneme ve Çalıştır aynı adresi kullanır.
-export function DraftDialog({ environment, api, onDraft, onClose }) {
+// after verilirse "Devamını üret": testin şimdiki hâli sunucuda çalıştırılır, yalnız yeni adımlar döner.
+export function DraftDialog({ environment, api, onDraft, onClose, after }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
@@ -127,19 +128,21 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
     setStages([]);
     progress.current = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; // http'de de çalışır
     setStarted(Date.now());
-    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment), progress: progress.current })))();
+    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment), progress: progress.current,
+      ...(after ? { after: await after(), show_browser: localStorage.getItem("showBrowser") === "1" } : {}) })))();
     setStarted(null);
   };
   return (
     <Dialog open onClose={close} maxWidth="sm" fullWidth>
-      <DialogTitle>Yapay zekâ ile taslak</DialogTitle>
+      <DialogTitle>{after ? "Devamını üret" : "Yapay zekâ ile taslak"}</DialogTitle>
       <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         <Box component="ul" aria-label="Yazım kuralları" sx={{ m: 0, pl: 2.5, color: "text.secondary", typography: "body2" }}>
           {RULES.map((rule) => <ListItem key={rule} sx={{ display: "list-item", py: 0, px: 0.5 }}>{rule}</ListItem>)}
         </Box>
+        {after && <Alert severity="warning">Mevcut adımlar gerçekten çalıştırılır (ör. ödeme adımı ödeme yapar). Yalnız test ortamında kullanın.</Alert>}
         <TextField autoFocus multiline minRows={5} value={sentence} onChange={(e) => setSentence(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) produce(); }}
-          placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
+          placeholder={after ? "Sonraki adımları yazın, ör. Log In butonuna tıklanır" : "Adımları buraya yazın (Ctrl+Enter ile üretilir)"}
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
         <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. 10 ve daha fazla haneli numaralar gizlenerek gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
         {stages.length > 0 && (
@@ -160,7 +163,7 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
         {error}
       </DialogContent>
       <DialogActions>
-        <Button disabled={Boolean(started) || Boolean(sentence.trim())} onClick={() => setSentence(EXAMPLE)}>Örnek ekle</Button>
+        {!after && <Button disabled={Boolean(started) || Boolean(sentence.trim())} onClick={() => setSentence(EXAMPLE)}>Örnek ekle</Button>}
         <Box sx={{ flex: 1 }} />
         <Button disabled={Boolean(started)} onClick={onClose}>Kapat</Button>
         <Button variant="contained" disabled={Boolean(started)} onClick={produce}>{started ? `Üretiliyor… ${seconds} sn` : "Taslak üret"}</Button>

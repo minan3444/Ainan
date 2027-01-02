@@ -19,6 +19,7 @@ from app.adapters.running.runners.web import WebRunner
 from app.adapters.access.vault import Vault
 from app.application.generate import ATTEMPTS, draft_test
 from app.domain.model import TestCase
+from app.domain.page import after_summary
 from test_platform import app, client, db  # noqa: F401  (fixtures)
 
 KEY = "sk-test-only-not-a-real-key"
@@ -148,6 +149,34 @@ def test_draft_progress_shows_the_real_stages(app, monkeypatch):  # noqa: F811
     assert seen[1][-3:] == ["Adımlar sayfada kontrol ediliyor", "Hata: yanıtta JSON yok",
                             "Yapay zekâ yeniden yazıyor (2. deneme)"]
     assert admin.get("/api/drafts/progress/abc").json() == {"stages": []}  # biten taslağın kaydı tutulmaz
+
+
+def test_continuation_runs_the_steps_and_returns_only_new_ones(app, monkeypatch):  # noqa: F811
+    prompts = []
+    reply = json.dumps({"name": "n", "steps": [
+        {"action": "goto", "url": "{{base_url}}"},
+        {"action": "click", "target": {"role": "button", "name": "Giriş"}}]})
+    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, s, u: prompts.append(u) or reply)
+    admin = client(app, "admin")
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
+                                        "base_url": "http://localhost:11434/v1"})
+    before = {"name": "n", "steps": [{"action": "goto", "url": "{{base_url}}"},
+                                     {"action": "fill", "target": {"label": "Kullanıcı adı"}, "value": "gizli-kullanici"}]}
+    body = {"sentence": "Giriş butonuna tıkla", "environment_id": 1, "after": json.dumps(before)}
+    response = admin.post("/api/drafts", json=body)
+    assert response.status_code == 200, response.text
+    assert [s["action"] for s in response.json()["case"]["steps"]] == ["click"]  # yalnız yeni adımlar
+    assert "DEVAMI" in prompts[0] and 'button "Giriş"' in prompts[0] and "gizli-kullanici" not in prompts[0]
+    before["steps"].append({"action": "click", "target": {"text": "Yok böyle bir yazı"}})
+    failed = admin.post("/api/drafts", json={**body, "after": json.dumps(before)})
+    assert failed.status_code == 422 and "3. adım çalışmadı" in failed.json()["detail"]
+    assert len(prompts) == 1  # adım çalışmadıysa yapay zekâya hiçbir şey gönderilmez
+
+
+def test_page_after_steps_is_sent_without_its_data():
+    seen = after_summary('- heading "Accounts" [level=1]\n- cell "13344"\n- text: $515.50\n- paragraph: "Amount: $"\n'
+                         '- textbox\n- combobox:\n  - option "13344"\n- link "john"\n- paragraph: Welcome John Smith', {"john"})
+    assert seen == '- heading "Accounts"\n- yazı "Amount:"\n- textbox\n- combobox\n- option "***"\n- link "***"'
 
 
 def test_vault_roundtrip(tmp_path):

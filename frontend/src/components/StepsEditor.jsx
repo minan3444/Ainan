@@ -128,7 +128,7 @@ function Row({ step, index, blocks, readOnly, apiOnly, home, kit, update, move, 
   );
 }
 
-export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnly, home, kit, api }) {
+export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnly, home, kit, api, extra }) {
   const [, update] = useReducer((n) => n + 1, 0);
   const [chosen, setChosen] = useState([]);
   const [name, setName] = useState("");
@@ -196,6 +196,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
               else setNotice('Henüz ortak adım yok. Adımları işaretleyip "ortak adım yap" diyerek oluşturun.');
             }}>+ Ortak adım ekle</Button>
           )}
+          {extra}
           {notice && <Message text={notice} onClose={() => setNotice("")} />}
         </Box>
       )}

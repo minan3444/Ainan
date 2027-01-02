@@ -18,6 +18,7 @@ from app.adapters.assistant.llm import LLMError
 from app.adapters.running.runners.web import WebRunner
 from app.application.generate import (MissingElement, PROMPT_VERSION, SPLIT_VERSION, draft_test, first_elements,
                                       read_images, split_requirements)
+from app.domain.page import after_summary
 
 
 PAGE_SECONDS = 300  # aynı sayfanın özeti bu süre boyunca yeniden okunmaz
@@ -44,6 +45,8 @@ class DraftRequest(BaseModel):
     sentence: str = Field(min_length=5, max_length=2000)
     environment_id: int
     progress: str = Field(default="", max_length=64)  # ekranın aşamaları soracağı numara
+    after: str = Field(default="", max_length=50_000)  # "Devamını üret": testin şimdiki hâli
+    show_browser: bool = False
 
 
 class RequirementText(BaseModel):
@@ -157,7 +160,7 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
                 stages.setdefault(own, []).append(stage)
 
         try:
-            return produce(body, user, tell)
+            return (go_on if body.after else produce)(body, user, tell)
         finally:
             stages.pop(own, None)
 
@@ -177,6 +180,63 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         except ValueError as exc:
             failed(exc, page)
             raise HTTPException(422, str(exc)) from None
+        finally:
+            record(user, model.model, PROMPT_VERSION, bool(found))
+        return found
+
+    def go_on(body: DraftRequest, user: User, tell) -> dict:
+        """Var olan adımları gerçekten çalıştırır, gelinen sayfaya bakar ve yalnız yeni adımları üretir."""
+        if config.four_eyes:
+            raise HTTPException(422, "onay zorunluluğu açıkken devamı üretilemez: onaylanmamış adımlar çalıştırılmaz")
+        model = provider()
+        with db.begin() as session:
+            environment = environment_of(session, body.environment_id)
+            variables = variables_for(environment)
+            team = library.new_item_team(session)
+            blocks = library.block_steps(session, team)
+            audit.record(session, user.username, "test.draft_continue", environment_id=environment.id)
+        try:
+            with db.begin() as session:
+                source = library.with_table(session, body.after, team)
+            case = parse_test(source, variables, blocks=blocks)
+        except (ValueError, YAMLError) as exc:
+            raise HTTPException(422, f"önce mevcut adımları tamamlayın: {str(exc).splitlines()[0]}") from None
+        done = case.setup + case.steps
+        if case.platform != "web":
+            raise HTTPException(422, "devamı yalnız web testlerinde üretilir")
+        if any(step.action == "db_value" for step in done):
+            raise HTTPException(422, "veritabanı sorgusu içeren testte devamı üretilemez")
+        browser = variables.get("browser", "")
+        local = dataclasses.replace(config, variables={**config.variables, "browser": browser})
+        found = None
+        try:
+            with WebRunner(local, artifacts / "drafts", headless=not body.show_browser) as runner:
+                for number, step in enumerate(done, 1):
+                    tell(f"{number}. adım çalıştırılıyor")
+                    result = runner.execute(number, step)
+                    if not result.passed:
+                        raise HTTPException(422, f"{number}. adım çalışmadı, devamı üretilemedi: {result.error}")
+                tell("Gelinen sayfa okunuyor")
+                try:
+                    runner.page.wait_for_load_state("networkidle")
+                except BrowserError:
+                    pass  # sürekli istek atan sayfa: o anki hâliyle okunur
+                page = after_summary(runner.page.locator("body").aria_snapshot(), runner.entered)
+
+                def verify(new):
+                    for step in first_elements(new):
+                        if not runner._field(step, runner._match(step.target)).locator("visible=true").count():
+                            raise ValueError(f"sayfada görünmüyor: {step.target.describe()}")
+
+                report: dict = {}
+                new = draft_test(patient(model.complete), body.sentence, page, (), verify, report, tell, True)
+                data = new.model_dump(exclude_none=True, exclude_defaults=True)
+                found = {"case": data, **report}
+        except ValueError as exc:  # MissingElement dahil
+            failed(exc, "")
+            raise HTTPException(422, f"{exc}. Bakılan sayfa: mevcut adımlardan sonra gelinen sayfa.") from None
+        except BrowserError:
+            raise HTTPException(422, "tarayıcı açılamadı ya da sayfa okunamadı") from None
         finally:
             record(user, model.model, PROMPT_VERSION, bool(found))
         return found

@@ -70,6 +70,9 @@ def test_user_journey(server, monkeypatch):
         expect(page.get_by_role("list", name="Yapılanlar")).to_contain_text("Yapay zekâ adımları yazıyor", timeout=20000)
         expect(page.get_by_label("Senaryo adı")).to_have_value("AI taslağı", timeout=20000)
         page.get_by_role("button", name="Tamam").click()
+        page.get_by_role("button", name="✨ Devamını üret").click()
+        expect(page.get_by_text("gerçekten çalıştırılır")).to_be_visible()
+        page.get_by_role("button", name="Kapat").click()
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Evet").click()  # taslak kaydedilmedi
         page.get_by_role("button", name="Yeni test").click()

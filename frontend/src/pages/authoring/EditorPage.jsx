@@ -106,6 +106,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
   const [tab, setTab] = useState("steps");
   const [menu, setMenu] = useState(null);
   const [drafting, setDrafting] = useState(false);
+  const [continuing, setContinuing] = useState(false);
   const [drafted, setDrafted] = useState(false);
   const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
   const pickEnvironment = (value) => { localStorage.setItem("runEnvironment", value); setEnvironment(value); };
@@ -253,6 +254,12 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
         </>} />}
       {drafting && <DraftDialog environment={environment} api={api} onClose={() => setDrafting(false)}
         onDraft={(result) => { replace(result.case); setTab("steps"); setDrafting(false); setDrafted(result); }} />}
+      {continuing && <DraftDialog environment={environment} api={api} onClose={() => setContinuing(false)}
+        after={async () => (await convert({ case: { ...data.current, name: data.current.name || "devam" } })).source}
+        onDraft={(result) => {
+          replace({ ...data.current, steps: [...data.current.steps, ...result.case.steps] });
+          setContinuing(false); setDrafted(result);
+        }} />}
       {yaml == null && (
         <Paper key={`details-${version}`} sx={{ p: 2, display: "grid", gap: 2, flexShrink: 0, alignItems: "start", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
           <Box sx={{ gridColumn: "1 / -1", display: "grid" }}>{field("Senaryo adı", d.name, (v) => (d.name = v))}</Box>
@@ -303,7 +310,11 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
                   <Box key={key} component="section">
                     <CardTitle>{title}</CardTitle>
                     <Box sx={{ mb: 1 }}><Muted>{hint}</Muted></Box>
-                    <StepsEditor steps={d[key]} blocks={blocks} readOnly={readOnly} shareable apiOnly={d.platform === "api"} home={environments.find((x) => String(x.id) === environment)?.name} kit={kit} api={api} />
+                    <StepsEditor steps={d[key]} blocks={blocks} readOnly={readOnly} shareable apiOnly={d.platform === "api"} home={environments.find((x) => String(x.id) === environment)?.name} kit={kit} api={api}
+                      extra={key === "steps" && ai && (d.platform || "web") === "web" && d.steps.length > 0 && (
+                        <Button size="small" variant="outlined" title="Mevcut adımları çalıştırır, sonrasını yazar"
+                          disabled={recording.busy} onClick={() => setContinuing(true)}>✨ Devamını üret</Button>
+                      )} />
                   </Box>
                 ))}
               </>
