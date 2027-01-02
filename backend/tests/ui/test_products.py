@@ -477,6 +477,7 @@ def test_database_settings_and_query_step(server, db, tmp_path):  # noqa: F811
 
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
+        page.get_by_role("button", name="+ Adım ekle").nth(1).click()
         choose(page.get_by_label("Eylem 2"), "db_value")
         choose(page.get_by_label("Veritabanı 2"), "Kredi Test")
         page.get_by_label("Sorgu 2").fill("SELECT bakiye FROM hesap WHERE no = 1")

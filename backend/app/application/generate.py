@@ -11,7 +11,7 @@ from app.domain.values import SECRET
 
 ATTEMPTS = 3
 # Yönlendirme metni sürümlü dosyadadır; değiştirirken yeni sürüm açıp `tap eval` ile karşılaştırın.
-PROMPT_VERSION = "draft_v7"
+PROMPT_VERSION = "draft_v8"
 SYSTEM = (Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.txt").read_text(encoding="utf-8").strip()
 SNAPSHOT_LIMIT = 8000  # bu boyda özet kesilmiş olabilir; o zaman "sayfada yok" denemez
 SPLIT_VERSION = "scenarios_v2"
@@ -76,6 +76,16 @@ def requirements(sentence: str) -> list[str]:
     return [clean for line in lines if (clean := re.sub(r"^\s*\d+\s*(?:[.)](?!\d)|\t)\s*", "", line).strip())]
 
 
+def _address_in_url(data) -> None:
+    """Model adresi bazen "value" alanına yazar. goto adresi hep {{base_url}} olduğundan kayıpsız taşınır."""
+    if not isinstance(data, dict):
+        return
+    for step in [s for part in ("setup", "steps", "teardown") for s in data.get(part) or []]:
+        if (isinstance(step, dict) and step.get("action") == "goto" and not step.get("url")
+                and step.get("value") == "{{base_url}}"):
+            step["url"] = step.pop("value")
+
+
 def _take_lines(data) -> set[int]:
     """Modelin adımlara yazdığı cümle numaraları toplanır ve adımdan çıkarılır."""
     covered: set[int] = set()
@@ -118,7 +128,8 @@ def _parse(reply: str, sentence: str, page: str = "", selectors: dict[str, str] 
         covered.clear()
         covered.update(lines)
     _resolve(data, selectors or {})
-    case = TestCase.model_validate(data)
+    _address_in_url(data)
+    case = TestCase.model_validate(data, context={"draft": True})
     for step in case.setup + case.steps + case.teardown:
         if step.action == "use":
             raise ValueError("use eylemi kullanılamaz")
@@ -170,6 +181,8 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             if verify:
                 verify(case)
             emptied = _blank_invented(case, sentence)
+            if report is not None and not any(s.action.startswith("assert_") for s in case.steps):
+                report["unverified"] = True
             if report is not None and emptied:
                 report["emptied"] = emptied
             if report is not None and len(wanted) > 1:

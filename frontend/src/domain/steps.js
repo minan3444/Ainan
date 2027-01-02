@@ -82,6 +82,6 @@ export function newStep(action, blocks) {
 }
 
 export const NEW_CASE = () => ({ name: "Yeni test", screen: "", tags: [],
-  steps: [{ action: "goto", url: "{{base_url}}" }, { action: "assert_visible", target: { text: "Giriş" } }] });
+  steps: [{ action: "goto", url: "{{base_url}}" }] });
 
 export const STEP_KIT = { ACTIONS, KEYS, SWIPES, TARGETS, NAMED_ROLES, VALUE_HINT, VALUE_ONLY, NO_FIELD, DIALOG_ANSWERS, targetKind, newStep };

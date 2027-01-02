@@ -107,6 +107,8 @@ def test_user_journey(server, monkeypatch):
         choose(page.get_by_label("Ekran / modül"), label="+ Yeni ekran…")
         page.get_by_label("Yeni ekran adı").fill("Login")
         choose(page.get_by_label("Eylem 1"), "use")
+        page.get_by_role("button", name="+ Adım ekle").nth(1).click()
+        choose(page.get_by_label("Eylem 2"), "assert_visible")
         # adı listede olan roller ayrıca "Başka rol" yazdırmaz
         choose(page.get_by_label("Öğe türü 2"), "checkbox")
         expect(page.get_by_label("Öğe türü 2")).to_have_text("Onay kutusu")

@@ -22,7 +22,7 @@ const parseHeaders = (text) => Object.fromEntries(text.split("\n").filter((line)
   return at < 0 ? [line.trim(), ""] : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
 }));
 
-function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replace, pick, tools, drag }) {
+function Row({ step, index, blocks, readOnly, apiOnly, home, kit, update, move, replace, pick, tools, drag }) {
   const n = index + 1;
   const input = (label, value, onInput, hint, extra) => (
     <TextField size="small" value={value ?? ""} placeholder={hint || label} disabled={readOnly} sx={{ flex: 1, minWidth: 150 }}
@@ -48,7 +48,9 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replac
     if (step.action in kit.VALUE_ONLY) return input("Değer", step.value, set("value"), kit.VALUE_ONLY[step.action]);
     switch (step.action) {
       case "goto":
-        return (<>{input("Adres", step.url, set("url"), "Adres")}
+        // Boş kutu "ortamın ana sayfası" demektir; {{base_url}} yazımı kullanıcıya gösterilmez.
+        return (<>{input("Adres", step.url === "{{base_url}}" ? "" : step.url, (v) => { step.url = v || "{{base_url}}"; },
+          home ? `Ortamın ana sayfası (${home})` : "Ortamın ana sayfası")}
           {tick("Açılır pencereyi kapat", "pop-up kapat", "Sayfada açılır pencere çıkarsa kapatılır", Boolean(step.close_popups),
             (on) => { if (on) step.close_popups = true; else delete step.close_popups; })}</>);
       case "assert_screenshot": return input("Referans adı", step.value, set("value"), "Referans görüntü adı (ör. ana-sayfa)");
@@ -126,7 +128,7 @@ function Row({ step, index, blocks, readOnly, apiOnly, kit, update, move, replac
   );
 }
 
-export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnly, kit, api }) {
+export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnly, home, kit, api }) {
   const [, update] = useReducer((n) => n + 1, 0);
   const [chosen, setChosen] = useState([]);
   const [name, setName] = useState("");
@@ -173,7 +175,7 @@ export default function StepsEditor({ steps, blocks, readOnly, shareable, apiOnl
   return (
     <Box>
       {steps.map((step, i) => (
-        <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} kit={kit} update={update} move={move}
+        <Row key={keyOf(step)} step={step} index={i} blocks={blocks} readOnly={readOnly} apiOnly={apiOnly} home={home} kit={kit} update={update} move={move}
           replace={(next) => { steps[i] = next; }} drag={readOnly ? null : drag}
           pick={shareable && !readOnly && step.action !== "use" && (
             <Checkbox size="small" checked={chosen.includes(step)} slotProps={{ input: { "aria-label": `${i + 1}. adımı seç` } }}

@@ -232,9 +232,10 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       )}
       {error}
       {recording.notice}
-      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied ? "warning" : "success"} onClose={() => setDrafted(false)}
+      {drafted && <Message kind={drafted.skipped?.length || drafted.unchecked || drafted.emptied || drafted.unverified ? "warning" : "success"} onClose={() => setDrafted(false)}
         text={<>
           Taslak hazır. İlk tıklamadan sonraki adımlar sayfada doğrulanamaz; kaydedip koşarak kontrol edin.
+          {drafted.unverified && <Box component="p"><Box component="b">Doğrulama adımı yok.</Box> Kaydetmeden önce ne görmeyi beklediğinizi ekleyin (ör. “Görünür olmalı”).</Box>}
           {drafted.unchecked && <Box component="p">Her cümlenizin adıma dönüp dönmediği denetlenemedi; adımları cümlelerinizle karşılaştırın.</Box>}
           {drafted.emptied && <Box component="p"><Box component="b">Değeri boş bırakılan alanlar (cümlede yazmıyordu, siz yazın):</Box> {drafted.emptied.join(", ")}</Box>}
           {drafted.skipped?.length > 0 && <>
@@ -294,7 +295,7 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
                   <Box key={key} component="section">
                     <CardTitle>{title}</CardTitle>
                     <Box sx={{ mb: 1 }}><Muted>{hint}</Muted></Box>
-                    <StepsEditor steps={d[key]} blocks={blocks} readOnly={readOnly} shareable apiOnly={d.platform === "api"} kit={kit} api={api} />
+                    <StepsEditor steps={d[key]} blocks={blocks} readOnly={readOnly} shareable apiOnly={d.platform === "api"} home={environments.find((x) => String(x.id) === environment)?.name} kit={kit} api={api} />
                   </Box>
                 ))}
               </>

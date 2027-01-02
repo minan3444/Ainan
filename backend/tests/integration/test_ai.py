@@ -18,6 +18,7 @@ from app.adapters.assistant.llm import Claude, Gemini, LLMError, OpenAICompatibl
 from app.adapters.running.runners.web import WebRunner
 from app.adapters.access.vault import Vault
 from app.application.generate import ATTEMPTS, draft_test
+from app.domain.model import TestCase
 from test_platform import app, client, db  # noqa: F401  (fixtures)
 
 KEY = "sk-test-only-not-a-real-key"
@@ -71,9 +72,18 @@ def test_draft_retries_then_succeeds():
     assert case.name == "n" and "geçersizdi" in prompts[1]
 
 
+def test_draft_without_expectation_and_with_address_in_value():
+    reply = json.dumps({"name": "n", "steps": [{"action": "goto", "value": "{{base_url}}"},
+                                               {"action": "click", "target": {"text": "Giriş"}}]})
+    report = {}
+    case = draft_test(lambda s, u: reply, "sayfayı aç ve Giriş'e tıkla", "", report=report)
+    assert case.steps[0].url == "{{base_url}}" and case.steps[0].value is None and report["unverified"]
+    with pytest.raises(ValueError, match="assert"):  # kaydederken kural aynen durur
+        TestCase.model_validate(case.model_dump(exclude_none=True))
+
+
 @pytest.mark.parametrize("bad", [
     GOOD.replace("{{base_url}}", "https://evil.test"),
-    GOOD.replace('"assert_visible"', '"click"'),
     GOOD.replace('"steps": [', '"steps": [{"action":"fill","target":{"label":"a"},"value":"{{secret:x}}"},'),
 ])
 def test_unsafe_draft_is_rejected(bad):

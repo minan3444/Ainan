@@ -88,6 +88,12 @@ def test_new_step_types_can_be_written_in_the_form(app):  # noqa: F811
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
+        # yeni testte yalnız "sayfaya git" gelir; kutu {{base_url}} yerine ortamın ana sayfasını söyler
+        address = page.get_by_label("Adres 1", exact=True)
+        expect(address).to_have_value("")
+        expect(address).to_have_attribute("placeholder", re.compile("^Ortamın ana sayfası"))
+        expect(page.get_by_label("Eylem 2", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="+ Adım ekle").nth(1).click()
         choose(page.get_by_label("Eylem 2", exact=True), "switch_window")
         expect(page.get_by_label("Değer 2", exact=True)).to_have_value("new")
         choose(page.get_by_label("Eylem 2", exact=True), "assert_dialog")
