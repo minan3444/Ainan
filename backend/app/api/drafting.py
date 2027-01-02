@@ -43,6 +43,7 @@ def patient(complete):
 class DraftRequest(BaseModel):
     sentence: str = Field(min_length=5, max_length=2000)
     environment_id: int
+    progress: str = Field(default="", max_length=64)  # ekranın aşamaları soracağı numara
 
 
 class RequirementText(BaseModel):
@@ -58,6 +59,8 @@ class DryRun(BaseModel):
 def router(db, require, provider, config: Config, artifacts) -> APIRouter:
     routes = APIRouter(prefix="/api/drafts")
     pages: dict[tuple[str, bool], tuple[float, tuple]] = {}  # (adres, görüntülü) -> (okunma anı, sayfa)
+
+    stages: dict[tuple[str, str], list[str]] = {}  # (kullanıcı, numara) -> süren taslağın aşamaları
 
     def environment_of(session, environment_id: int) -> Environment:
         environment = session.get(Environment, environment_id)
@@ -108,18 +111,19 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         with db.begin() as session:
             proposals.decision(session, user.username, "draft", model, prompt, "proposed" if ok else "invalid")
 
-    def draft(model, sentence: str, seen: tuple, url: str) -> dict:
+    def draft(model, sentence: str, seen: tuple, url: str, tell=lambda stage: None) -> dict:
         """Önce yalnız metinle denenir; bulunamazsa ve ayar açıksa adsız öğelerin görüntüsü okutulur."""
         page, unnamed, popups_closed = seen
         ask, verify = patient(model.complete), verifier(url)
         report: dict = {}
         try:
-            case = draft_test(ask, sentence, page, unnamed, verify, report)
+            case = draft_test(ask, sentence, page, unnamed, verify, report, tell)
         except ValueError as exc:
             if not any(item.image for item in unnamed):
                 raise
             failed(exc, page)
-            case = draft_test(ask, sentence, page, read_images(ask, unnamed), verify, report)
+            tell("Resimli öğeler okunuyor")
+            case = draft_test(ask, sentence, page, read_images(ask, unnamed), verify, report, tell)
         data = case.model_dump(exclude_none=True, exclude_defaults=True)
         if popups_closed:  # sayfayı okurken kapatılan pencere koşumda da kapatılır
             for step in [s for part in ("setup", "steps", "teardown") for s in data.get(part, [])]:
@@ -140,14 +144,31 @@ def router(db, require, provider, config: Config, artifacts) -> APIRouter:
         log.warning("draft_failed", extra={"data": {"reason": type(exc).__name__, "missing": missing,
                                                      "page_chars": len(page), "page_cut": len(page) >= 8000}})
 
+    @routes.get("/progress/{key}")
+    def progress(key: str, user: User = require("designer")):
+        return {"stages": list(stages.get((user.username, key), []))}
+
     @routes.post("")
     def create_draft(body: DraftRequest, user: User = require("designer")):
+        own = (user.username, body.progress)
+
+        def tell(stage: str) -> None:
+            if body.progress:
+                stages.setdefault(own, []).append(stage)
+
+        try:
+            return produce(body, user, tell)
+        finally:
+            stages.pop(own, None)
+
+    def produce(body: DraftRequest, user: User, tell) -> dict:
         model, found = provider(), None
         url = address(body.environment_id)
+        tell("Sayfa okunuyor")
         seen = read_page(url, model.vision)
         page = seen[0]
         try:
-            found = draft(model, body.sentence, seen, url)
+            found = draft(model, body.sentence, seen, url, tell)
         except MissingElement as exc:
             failed(exc, page)
             raise HTTPException(422, f"{exc}. {where(body.environment_id, url)} Buton yazı yerine resimse "

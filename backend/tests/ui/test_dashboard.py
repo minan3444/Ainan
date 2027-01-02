@@ -1,5 +1,6 @@
 """Uçtan uca: gerçek sunucu + tarayıcı ile giriş, test kaydet, çalıştır, sonucu gör."""
 import re
+import time
 import socket
 import threading
 
@@ -42,7 +43,7 @@ def server(db, tmp_path):  # noqa: F811
 def test_user_journey(server, monkeypatch):
     draft = ('{"name": "AI taslağı", "steps": [{"action": "goto", "url": "{{base_url}}"},'
              ' {"action": "assert_visible", "target": {"role": "button", "name": "Giriş"}}]}')
-    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, system, user: draft)
+    monkeypatch.setattr(OpenAICompatible, "complete", lambda self, system, user: time.sleep(3) or draft)
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=load_config().browser_channel)
@@ -66,6 +67,7 @@ def test_user_journey(server, monkeypatch):
         expect(page.get_by_label("Ne test etmek istiyorsun?")).to_have_value(re.compile("Giriş butonuna tıkla"))
         page.get_by_label("Ne test etmek istiyorsun?").fill("Giriş butonu görünsün")
         page.get_by_role("button", name="Taslak üret").click()
+        expect(page.get_by_role("list", name="Yapılanlar")).to_contain_text("Yapay zekâ adımları yazıyor", timeout=20000)
         expect(page.get_by_label("Senaryo adı")).to_have_value("AI taslağı", timeout=20000)
         page.get_by_role("button", name="Tamam").click()
         page.get_by_role("link", name="Testler").click()

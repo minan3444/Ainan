@@ -131,6 +131,25 @@ def test_draft_endpoint(app, monkeypatch):  # noqa: F811
     assert "Giriş" in pages[0]  # gerçek sayfanın özeti gönderildi
 
 
+def test_draft_progress_shows_the_real_stages(app, monkeypatch):  # noqa: F811
+    admin, seen = client(app, "admin"), []
+    admin.put("/api/settings/ai", json={"provider": "openai_compatible", "model": "m",
+                                        "base_url": "http://localhost:11434/v1"})
+    replies = iter(["bozuk", GOOD])
+
+    def answer(self, system, user):
+        seen.append(admin.get("/api/drafts/progress/abc").json()["stages"])
+        return next(replies)
+
+    monkeypatch.setattr(OpenAICompatible, "complete", answer)
+    response = admin.post("/api/drafts", json={"sentence": "giriş görünsün", "environment_id": 1, "progress": "abc"})
+    assert response.status_code == 200
+    assert seen[0] == ["Sayfa okunuyor", "Yapay zekâ adımları yazıyor"]
+    assert seen[1][-3:] == ["Adımlar sayfada kontrol ediliyor", "Hata: yanıtta JSON yok",
+                            "Yapay zekâ yeniden yazıyor (2. deneme)"]
+    assert admin.get("/api/drafts/progress/abc").json() == {"stages": []}  # biten taslağın kaydı tutulmaz
+
+
 def test_vault_roundtrip(tmp_path):
     vault = Vault(tmp_path / "k")
     token = vault.encrypt(KEY)

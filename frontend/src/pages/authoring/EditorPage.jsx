@@ -9,6 +9,8 @@ import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import { useContext, useEffect, useReducer, useRef, useState } from "react";
@@ -108,6 +110,9 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
   const [environment, setEnvironment] = useState(() => lastEnvironment(environments));
   const pickEnvironment = (value) => { localStorage.setItem("runEnvironment", value); setEnvironment(value); };
   const [browser, setBrowser] = useState("");
+  // Testler listesindeki "Koşum ayarları" ile aynı seçim.
+  const [show, setShow] = useState(() => localStorage.getItem("showBrowser") === "1");
+  const pickShow = (on) => { localStorage.setItem("showBrowser", on ? "1" : "0"); setShow(on); };
   const [error, attempt] = useAttempt();
   const top = useRef(null);
   useEffect(() => { if (error) top.current?.scrollIntoView({ block: "nearest" }); }, [error]);
@@ -213,6 +218,8 @@ export default function EditorPage({ tables = [], id, test, blocks, projects, en
       <Header title={test.code ? `${test.code} · ${test.name}` : test.name} noTeam={canRun || !readOnly}>
         {test.approval === "pending" && <Chip color="warning" variant="outlined" label="Onay bekliyor" />}
         {!readOnly && test.approval === "pending" && <Button variant="outlined" disabled={recording.busy} onClick={approve}>Onayla</Button>}
+        {canRun && <FormControlLabel title="Pencere, testi koşan bilgisayarın ekranında açılır" label="Tarayıcıyı göster" sx={{ m: 0 }}
+          control={<Checkbox size="small" checked={show} onChange={(x) => pickShow(x.target.checked)} />} />}
         {canRun && <Button variant="outlined" title="Değişiklik varsa önce kaydeder" disabled={recording.busy} onClick={run}>Çalıştır</Button>}
         {!readOnly && <Button variant="contained" disabled={recording.busy} onClick={save}>Kaydet</Button>}
         <IconButton aria-label="Diğer işlemler" onClick={(e) => setMenu(e.currentTarget)}><MoreVertIcon /></IconButton>

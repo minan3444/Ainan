@@ -43,6 +43,14 @@ def test_unlinked_caption_is_accepted_as_a_field_label():
         draft_test(lambda s, u: reply({**fill, "target": {"label": "User"}}), "User alanına john yaz", page)
 
 
+def test_failure_reason_is_shown_without_program_details():
+    stages = []
+    with pytest.raises(ValueError, match="Neden: 2. adımda click: gerekli alanlar") as failed:
+        draft_test(lambda s, u: reply({"action": "click"}), "bir şeye tıkla", PAGE, tell=stages.append)
+    assert "validation error" not in str(failed.value) and "input_value" not in " ".join(stages)
+    assert sum(stage.startswith("Hata: ") for stage in stages) == 3
+
+
 def test_prompt_is_versioned():
     assert PROMPT_VERSION == "draft_v8" and SYSTEM.startswith("Sen bir web testi taslağı yazarısın")
 

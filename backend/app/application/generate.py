@@ -5,6 +5,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from app.domain.model import TestCase
 from app.domain.page import captioned, on_page
 from app.domain.values import SECRET
@@ -164,8 +166,20 @@ def _menu_hint(item, sentence: str) -> str:
             f'sonra {{"text": "{asked[0]}"}} tıkla (adı aynen böyle yaz)')
 
 
+def plain(exc: ValueError) -> str:
+    """Kullanıcıya gösterilen neden: program ayrıntısı ve girilen veri olmadan, kısa."""
+    if isinstance(exc, json.JSONDecodeError):
+        return "yapay zekânın yanıtı okunamadı"
+    if isinstance(exc, ValidationError):
+        first = exc.errors()[0]
+        where = next((f"{part + 1}. adımda " for part in first["loc"] if isinstance(part, int)), "")
+        return (where + first["msg"].removeprefix("Value error, "))[:200]
+    return str(exc)[:200]
+
+
 def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, unnamed: tuple = (),
-               verify: Callable[[TestCase], None] | None = None, report: dict | None = None) -> TestCase:
+               verify: Callable[[TestCase], None] | None = None, report: dict | None = None,
+               tell: Callable[[str], None] = lambda stage: None) -> TestCase:
     """Geçersiz yanıtta hatayı modele bildirip yeniden dener. verify, taslağı canlı sayfada sınar.
     report: "skipped" adıma dönmeyen cümleler; model numara yazmadıysa "unchecked"."""
     listed = "".join(f"\n- {u.ref}: {u.about}{_menu_hint(u, sentence)}" for u in unnamed)
@@ -178,7 +192,10 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
     prompt, asked_again = request, False
     for attempt in range(ATTEMPTS):
         try:
-            case = _parse(complete(SYSTEM, prompt), sentence, page, selectors, covered)
+            tell(f"Yapay zekâ yeniden yazıyor ({attempt + 1}. deneme)" if attempt else "Yapay zekâ adımları yazıyor")
+            reply = complete(SYSTEM, prompt)
+            tell("Adımlar sayfada kontrol ediliyor")
+            case = _parse(reply, sentence, page, selectors, covered)
             if verify:
                 verify(case)
             emptied = _blank_invented(case, sentence)
@@ -193,12 +210,14 @@ def draft_test(complete: Callable[[str, str], str], sentence: str, page: str, un
             if not unnamed or asked_again or attempt + 1 == ATTEMPTS:
                 raise
             asked_again, error = True, str(exc)[:200]
+            tell(f"Hata: {error}")
             prompt = f"{request}\n\n{LOOK_AGAIN.format(error)}"
         except ValueError as exc:  # JSON ve şema hataları
-            error = str(exc)[:500]
-            prompt = (f"{request}\n\nÖnceki yanıtın geçersizdi: {error}\nDüzeltip yalnız JSON ver; yalnız sayfada "
+            error = plain(exc)  # kullanıcıya; modele ayrıntılısı gider
+            tell(f"Hata: {error}")
+            prompt = (f"{request}\n\nÖnceki yanıtın geçersizdi: {str(exc)[:500]}\nDüzeltip yalnız JSON ver; yalnız sayfada "
                       'görünen öğeleri ya da "Adsız öğeler" listesindekileri kullan.')
-    raise ValueError(f"model geçerli bir test üretemedi; isteği daha açık yazın ({error[:200]})")
+    raise ValueError(f"model geçerli bir test üretemedi; isteği daha açık yazın. Neden: {error}")
 
 
 READ_IMAGE = ("Resim bir web sayfasındaki tıklanabilir öğedir. Üzerinde yazı varsa yalnız o yazıyı aynen ver; "

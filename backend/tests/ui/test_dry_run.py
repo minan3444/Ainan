@@ -87,6 +87,10 @@ def test_back_after_running_a_new_test_returns_to_the_saved_test(app):  # noqa: 
         page.get_by_role("link", name="Testler").click()
         page.get_by_role("button", name="Yeni test").click()
         page.get_by_label("Senaryo adı").fill("Geri dönüş")
+        shown = page.get_by_label("Tarayıcıyı göster")  # Testler listesindeki ayarla aynı; test penceresiz koşar
+        shown.check()
+        assert page.evaluate("localStorage.getItem('showBrowser')") == "1"
+        shown.uncheck()
         page.get_by_role("button", name="Çalıştır").click()
         expect(page).to_have_url(re.compile(r"#/(runs|batches)/\d+"))
         page.go_back()

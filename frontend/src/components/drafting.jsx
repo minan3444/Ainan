@@ -1,6 +1,7 @@
 // Test düzenleyicinin yardımcı kartları: yapay zekâ taslağı ve kuru koşum.
 // Test taslağı ve deneme: yapay zekâ pencereleri ile kuru koşum.
 import ListItem from "@mui/material/ListItem";
+import CircularProgress from "@mui/material/CircularProgress";
 import List from "@mui/material/List";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -14,7 +15,7 @@ import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import TextField from "@mui/material/TextField";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FilePick, Fold } from "./parts.jsx";
 import { Muted } from "./sections.jsx";
 import { DataTable, bar, useAttempt } from "./ui.jsx";
@@ -106,19 +107,27 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
   const [sentence, setSentence] = useState("");
   const [started, setStarted] = useState(null);
   const [seconds, setSeconds] = useState(0);
+  const [stages, setStages] = useState([]);
+  const progress = useRef("");
   const [error, attempt] = useAttempt();
   const close = () => { if (!started) onClose(); }; // üretim sürerken pencere kapanmaz
   useCloseOnNavigate(onClose);
   useEffect(() => {
     if (!started) return undefined;
-    const timer = setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000);
+    const timer = setInterval(() => {
+      setSeconds(Math.round((Date.now() - started) / 1000));
+      // Aşamalar sunucudan gelir; sorulamazsa üretim etkilenmez.
+      api(`/drafts/progress/${progress.current}`).then(({ stages: now }) => { if (now.length) setStages(now); }).catch(() => {});
+    }, 1000);
     return () => clearInterval(timer);
-  }, [started]);
+  }, [started, api]);
   const produce = async () => {
     if (started) return;
     setSeconds(0);
+    setStages([]);
+    progress.current = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`; // http'de de çalışır
     setStarted(Date.now());
-    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment) })))();
+    await attempt(async () => onDraft(await api("/drafts", "POST", { sentence, environment_id: Number(environment), progress: progress.current })))();
     setStarted(null);
   };
   return (
@@ -133,6 +142,21 @@ export function DraftDialog({ environment, api, onDraft, onClose }) {
           placeholder="Adımları buraya yazın (Ctrl+Enter ile üretilir)"
           slotProps={{ htmlInput: { "aria-label": "Ne test etmek istiyorsun?" } }} sx={{ mt: 0.5 }} />
         <Muted>Cümle ve sayfanın yapısı seçili sağlayıcıya gönderilir. 10 ve daha fazla haneli numaralar gizlenerek gönderilir. Taslağı inceleyip siz kaydedersiniz.</Muted>
+        {stages.length > 0 && (
+          <Box component="ol" aria-label="Yapılanlar" aria-live="polite" sx={{ m: 0, p: 0, listStyle: "none", typography: "body2" }}>
+            {stages.map((stage, i) => {
+              const now = Boolean(started) && i === stages.length - 1;
+              return (
+                <Box component="li" key={`${i}-${stage}`} sx={{ display: "flex", gap: 1, alignItems: "center", py: 0.25 }}>
+                  <Box sx={{ width: 16, display: "flex", justifyContent: "center" }}>
+                    {now ? <CircularProgress size={12} /> : "•"}
+                  </Box>
+                  {stage}
+                </Box>
+              );
+            })}
+          </Box>
+        )}
         {error}
       </DialogContent>
       <DialogActions>
